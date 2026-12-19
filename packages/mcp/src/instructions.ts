@@ -15,9 +15,11 @@ To make a document:
 2. \`doc_edit\` with \`ops: [{ "op": "insert", "at": { "root": true }, "side": "end", "content": { "markdown": "…" } }]\`. Leave the title out of the text.
 3. Give the person the \`url\`.
 
-To change one, use \`doc_edit\` alone: \`ops: [{ "op": "replace", "target": { "find": "old words" }, "content": { "text": "new words" } }]\`.
+To change one, use \`doc_edit\` alone: \`ops: [{ "op": "replace", "target": { "find": "old words" }, "content": { "text": "new words" } }]\`. With \`suggest: true\` the edit is a suggestion that people accept or reject.
 
-\`types_guide\` of \`doc\` teaches more: \`editing\` before you change or move whole blocks or sections, \`tables\` before you change a table, \`styling\` before you set colours, alignment or fonts, or write a footnote or a toggle, \`chips\` before you write a date, a mention or a dropdown, \`tabs\` before you make a tab or a file of one, \`visuals\` before you show a picture, a chart, a drawing, a formula, a diagram or another page, \`comments\` before you answer people.`;
+\`types_guide\` of \`doc\` teaches more: \`editing\` before you change or move whole blocks or sections, \`tables\` before you change a table, \`styling\` before you set colours, alignment or fonts, or write a footnote or a toggle, \`chips\` before you write a date, a mention or a dropdown, \`tabs\` before you make a tab or a file of one, \`visuals\` before you show a picture, a chart, a drawing, a formula, a diagram or another page, \`comments\` before you answer people, suggest a change or decide on a suggestion.
+
+People comment on words and may send a thread to you: \`comments_list\` with \`to: "agent"\` lists those that wait.`;
 
 const BOARDS = `Make a whiteboard of what is better drawn than written, such as a diagram, a map or notes to sort: publish it the same way with \`"typeId": "whiteboard"\`, then draw it in one \`board_edit\` with \`ops: [{ "op": "insert", "elements": […], "arrange": { "as": "flow" } }]\`. To change one, name elements by the ids that \`board_read\` and \`board_edit\` return.
 

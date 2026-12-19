@@ -5,7 +5,7 @@ import { createViewing } from "./viewing.js";
 /** The shell around one page for one viewer, without a DOM. Nothing happens before `open`. */
 export const createShell = (ports: ShellPorts): Shell => {
   const model = createModel(ports);
-  const { toggleComments, write, send, resolve } = model.comments;
+  const { toggleComments, write, send, resolve, reopen, react, select, compose } = model.comments;
   return {
     ...createViewing(ports, model),
     reach: (reached) => {
@@ -16,5 +16,9 @@ export const createShell = (ports: ShellPorts): Shell => {
     write,
     send,
     resolve,
+    reopen,
+    react,
+    select,
+    compose,
   };
 };

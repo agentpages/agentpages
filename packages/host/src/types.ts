@@ -1,4 +1,4 @@
-import type { Answer, Cancel, Capability, HostRequest, PageInfo, Port, Timers, ViewerAccess, ViewRequest } from "@agentpages/protocol";
+import type { Answer, Cancel, Capability, CommentsCompose, HostRequest, PageInfo, Port, Timers, ViewerAccess, ViewRequest, ViewThreads } from "@agentpages/protocol";
 
 /** The way to the Store, for one viewer. Neither function rejects: a transport failure is `Unavailable`. */
 export interface StoreLink {
@@ -14,6 +14,8 @@ export type HostEvent =
   | { kind: "closed"; error: "NotFound" | "Forbidden" }
   | { kind: "comments"; comments: number }
   | { kind: "unresponsive" }
+  | ({ kind: "compose" } & CommentsCompose)
+  | { kind: "select"; threadId: string }
   | { kind: "link"; url: string };
 
 /** A page opened by its link to be shown in a frame of a view, with what the viewer may do to it, or why it could not be. */
@@ -33,9 +35,9 @@ export interface Serving {
   link: StoreLink;
   /**
    * `version`: mount the new version. `closed`: close the view. `comments`, which follows the first heads too: list
-   * the threads. `unresponsive`: offer a reload. `link`: the view asks to open this `https:`, `http:` or `mailto:` URL;
-   * open it only if the viewer has just clicked, and with no opener. After `version` or `closed` the host no longer
-   * asks the Store for changes.
+   * the threads. `unresponsive`: offer a reload. `compose`: let the viewer write a comment on those letters. `select`:
+   * show that thread. `link`: the view asks to open this `https:`, `http:` or `mailto:` URL; open it only if the viewer
+   * has just clicked, and with no opener. After `version` or `closed` the host no longer asks the Store for changes.
    */
   on: (event: HostEvent) => void;
   /** Opens a page by its link for the same viewer, to be shown in a frame of the view. Without it, a view has no frames. */
@@ -67,6 +69,8 @@ export interface HostPorts {
 }
 
 export interface Mounted {
+  /** Tells the view which threads on its words are open, once it is initialized and whenever this is called again. */
+  threads(threads: ViewThreads): void;
   /**
    * Stops asking the Store, sends `ui/resource-teardown` to a view that is initialized and responsive, waits for its
    * answer at most `requestTimeoutMs`, then stops listening. A second call does nothing more.

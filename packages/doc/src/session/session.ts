@@ -1,11 +1,14 @@
 import type { CallResult, LiveHandle, State } from "@agentpages/client";
 import { AGAIN, BODY, TEXT } from "@agentpages/prose";
-import type { Cancel, Commit } from "@agentpages/protocol";
+import type { Cancel, Commit, Timers } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { readInto, STORE } from "./copy.js";
 import { createGate, type ActGate } from "./gate.js";
 import { createOutbox, type Outbox } from "./outbox.js";
 import type { DocPorts, DocSession, DocStatus } from "./types.js";
+
+/** How long a person is shown what the Store repaired. */
+const NOTICE_MS = 10_000;
 
 type Listen = Parameters<DocSession["watch"]>[0];
 
@@ -17,6 +20,8 @@ interface Run {
   gate: ActGate;
   listeners: Set<Listen>;
   readOnly: boolean;
+  /** What the Store repaired of a save, while the person is shown it. */
+  notices: readonly string[];
   /** What keeps the document from being current: the live document when its follower is not, or the state when saves go without an answer. */
   behind: Set<LiveHandle | State>;
   /** The oldest update of the last save that did not fit the document, until one fits. */
@@ -24,12 +29,15 @@ interface Run {
   /** Whether the listeners are about to be told. */
   telling: boolean;
   stop: Cancel;
+  timers: Timers;
+  /** Ends the wait until what the Store repaired is shown no more. */
+  forget: Cancel;
   unwatch: Cancel;
 }
 
 const bodyOf = ({ doc }: Run): Y.Text | null => doc?.getText(TEXT) ?? null;
 
-const statusOf = ({ readOnly, behind, outbox }: Run): DocStatus => ({ readOnly, current: behind.size === 0, saved: outbox.unsent().length === 0 });
+const statusOf = ({ readOnly, behind, outbox, notices }: Run): DocStatus => ({ readOnly, notices, current: behind.size === 0, saved: outbox.unsent().length === 0 });
 
 const tell = (run: Run): void => {
   run.listeners.forEach((listen) => {
@@ -112,6 +120,18 @@ const failed = (run: Run, [outcome, oldest]: [Failed, Uint8Array | undefined]): 
   if (!run.readOnly) follow(run);
 };
 
+/** Shows what the Store repaired of a save for a while. */
+const notice = (run: Run, { changes }: Commit): void => {
+  const notices = changes.flatMap((change) => change.notices ?? []);
+  if (notices.length === 0) return;
+  run.forget();
+  run.notices = notices;
+  run.forget = run.timers.after(NOTICE_MS, () => {
+    run.notices = [];
+    tell(run);
+  });
+};
+
 const begin = ({ state, timers, access }: DocPorts, tab: string): Run => {
   const live = state.live({ collection: BODY, id: tab });
   const run: Run = {
@@ -122,7 +142,8 @@ const begin = ({ state, timers, access }: DocPorts, tab: string): Run => {
       timers,
       maxUpdateBytes: state.limits.maxUpdateBytes,
       ended: (outcome, oldest) => {
-        if (!outcome.ok) failed(run, [outcome, oldest]);
+        if (outcome.ok) notice(run, outcome.value);
+        else failed(run, [outcome, oldest]);
         tell(run);
       },
     }),
@@ -130,9 +151,12 @@ const begin = ({ state, timers, access }: DocPorts, tab: string): Run => {
     listeners: new Set(),
     readOnly: access === "read",
     behind: new Set([live]),
+    notices: [],
     misfit: undefined,
     telling: false,
     stop: () => {},
+    timers,
+    forget: () => {},
     unwatch: () => {},
   };
   run.unwatch = state.watchUnsent((_unsent, answered) => {
@@ -159,6 +183,7 @@ export const createDocSession = (ports: DocPorts, tab: string): DocSession => {
     },
     close: () => {
       run.stop();
+      run.forget();
       run.unwatch();
       run.outbox.close();
       run.listeners.clear();

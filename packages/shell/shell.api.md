@@ -6,18 +6,24 @@
 
 import { Answer } from '@agentpages/protocol';
 import { Capability } from '@agentpages/protocol';
+import { CommentsCompose } from '@agentpages/protocol';
 import { HostEvent } from '@agentpages/host';
 import { McpUiPermissions } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
+import { Reaction } from '@agentpages/protocol';
 import { StoreLink } from '@agentpages/host';
 import { Thread } from '@agentpages/protocol';
 import { ViewerAccess } from '@agentpages/protocol';
+import { ViewThreads } from '@agentpages/protocol';
 
 // @public (undocumented)
 export interface CommentsScreen {
     problem?: string;
+    selected?: string;
     shown: boolean;
-    start: Draft;
+    start: Draft & {
+        quote?: string;
+    };
     threads: ThreadScreen[];
 }
 
@@ -39,6 +45,7 @@ export type DraftTarget = string | null;
 export interface Embedded {
     close(): Promise<void>;
     remove(): void;
+    threads(threads: ViewThreads): void;
 }
 
 // @public
@@ -103,11 +110,18 @@ export const SESSION_SCHEME = "Session";
 
 // @public (undocumented)
 export interface Shell {
+    compose: (chosen?: CommentsCompose) => void;
     dismissLink: () => void;
     open: () => void;
     reach: (reached: boolean) => void;
+    react: (threadId: string, reaction: {
+        entryId: string;
+        emoji: Reaction["emoji"];
+    }) => void;
+    reopen: (threadId: string) => void;
     resolve: (threadId: string) => void;
-    send: (target: DraftTarget) => void;
+    select: (threadId: string) => void;
+    send: (target: DraftTarget, toAgent?: boolean) => void;
     signOut: () => void;
     toggleComments: () => void;
     write: (target: DraftTarget, text: string) => void;

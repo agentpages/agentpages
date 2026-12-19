@@ -9,6 +9,7 @@
   --accent: #2b5fc7;
   --on-accent: #ffffff;
   --danger: #b3261e;
+  --mark: #e8b931;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,6 +23,7 @@
     --accent: #8ab0ff;
     --on-accent: #10213f;
     --danger: #ff9d94;
+    --mark: #b8901e;
   }
 }
 
@@ -346,4 +348,72 @@ form button:not([type="button"]) {
   textarea {
     font-size: 16px;
   }
+}
+
+blockquote {
+  margin-bottom: 8px;
+  padding: 2px 0 2px 10px;
+  border-left: 3px solid var(--mark);
+  color: var(--muted);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+blockquote.gone {
+  border-left-style: dashed;
+  text-decoration: line-through;
+}
+
+aside > ol > li.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+em.asked {
+  color: var(--accent);
+}
+
+.chosen {
+  display: flex;
+  width: 100%;
+  align-items: start;
+  gap: 8px;
+}
+
+.chosen blockquote {
+  flex: 1;
+  margin: 0;
+}
+
+.chosen button {
+  border-color: transparent;
+  background: none;
+  font-size: 12px;
+}
+
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.reactions button,
+.reactions summary {
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.reactions summary {
+  border: 1px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.reactions details[open] {
+  display: flex;
+  gap: 4px;
 }

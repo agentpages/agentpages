@@ -45,6 +45,7 @@ The page a picture is taken of has `url`, `version`, `src` and `pass` beside the
 - A comment with the same text keeps its `opId` until it succeeds, so sending it again never adds it twice.
 - It opens a link of the page in a new tab when the viewer has just clicked or typed (`navigator.userActivation`). Otherwise it shows the address over the page, one at a time, for them to open or dismiss.
 - A viewer who is signed out loses the frame, and keeps the comments with what they were writing.
+- It tells the view which threads on its words are open and which one the viewer chose, and opens a comment on the letters the viewer chose in the view. A thread shows the words it is on now, or those it was on, struck through, once they are gone. A comment or a reply can be sent to the agent too.
 
 ## Where things are
 

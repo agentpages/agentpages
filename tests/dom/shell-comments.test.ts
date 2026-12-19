@@ -1,8 +1,8 @@
-import type { Answer, Entry } from "@agentpages/protocol";
+import { type Answer, type Entry, REACTIONS } from "@agentpages/protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CAPABILITY, failed, gate, heads, settle } from "../support/host.ts";
 import { FIRST, listed, result, SECOND, thread } from "../support/shell.ts";
-import { A_UUID, ADDRESS, boxIn, button, changesOf, comment, discard, find, mounted, mountedAnonymously, pass, prepare, REPLY, START, textOf, type } from "../support/shell-dom.ts";
+import { A_UUID, ADDRESS, boxIn, button, changesOf, comment, discard, find, FRAME_ORIGIN, frameView, mounted, mountedAnonymously, pass, prepare, REPLY, START, textOf, type } from "../support/shell-dom.ts";
 
 const CREATED = "2026-01-01T12:00:00.000Z";
 
@@ -45,6 +45,13 @@ test("[SHELL-8] a thread shows who wrote what and when, as text", async () => {
   expect([find("time").getAttribute("datetime"), textOf("time")]).toStrictEqual([CREATED, local]);
 });
 
+test("[SHELL-8] [PROSE-41] a thread shows the words it is on, and says when its block has none", async () => {
+  const anchor = { collection: "body", id: "main" };
+  await mounted({ list: listed(thread({ anchor, quote: "Friday", words: "Monday" }), thread({ id: SECOND, anchor, quote: "", words: "" })) });
+
+  expect([...document.querySelectorAll("aside li blockquote")].map(({ textContent }) => textContent)).toStrictEqual(["Monday", "A block without words"]);
+});
+
 test("[SHELL-8] a thread that gets an entry keeps its element and the entries it had", async () => {
   const server = await mounted({ list: listed(thread({ entries: [entry({})] })) });
   const [first, form] = [find("li li"), find(REPLY)];
@@ -56,12 +63,14 @@ test("[SHELL-8] a thread that gets an entry keeps its element and the entries it
   expect([...document.querySelectorAll("aside > ol > li")].map((item) => item.querySelectorAll("li").length)).toStrictEqual([2, 1]);
 });
 
+const resolveIn = (item: Element): HTMLElement | undefined => [...item.querySelectorAll("button")].find((each) => each.textContent === "Resolve");
+
 test("[SHELL-10] only an open thread can be resolved, and a resolved one says it is", async () => {
   await mounted({ list: listed(thread(), RESOLVED) });
   const items = [...document.querySelectorAll("aside > ol > li")];
   expect(items.map((item) => item.querySelector("em")?.hidden)).toStrictEqual([true, false]);
   expect(textOf("em")).toBe("Resolved");
-  expect(items.map((item) => item.querySelector<HTMLElement>("button[type=button]")?.hidden)).toStrictEqual([false, true]);
+  expect(items.map((item) => resolveIn(item)?.hidden)).toStrictEqual([false, true]);
 });
 
 test("[HOST-2] a viewer starts a thread", async () => {
@@ -154,4 +163,77 @@ test("[COMMENTS-11] an anonymous viewer reads the threads and is told to sign in
 test("[SHELL-9] a signed-in viewer can comment, and is not told to sign in", async () => {
   await mounted();
   expect([find(START).hidden, find(REPLY).hidden, find("aside > p:last-child").hidden]).toStrictEqual([false, false, true]);
+});
+
+test("[COMMENTS-19] the Ask the agent button checks the box and sends the comment to the agent", async () => {
+  const server = await mounted();
+  const ask = button("Ask the agent", START);
+  expect(ask.title).toBe("Sends this, and asks the agent to act on it");
+  type(START, "Please review");
+  vi.spyOn(boxIn(START), "reportValidity").mockReturnValueOnce(false);
+  ask.click();
+  await settle();
+  expect(changesOf(server)).toStrictEqual([]);
+  ask.click();
+  await settle();
+  expect(changesOf(server)).toMatchObject([{ operation: "comments_start", input: { body: "Please review", to: "agent" } }]);
+});
+
+test("[COMMENTS-21] reactions show their counts and who gave them, and toggle on click", async () => {
+  const reactions = [{ emoji: "👍" as const, by: [{ id: "v1", name: "Ada" }, null, { id: "v2" }] }];
+  const server = await mounted({ list: listed(thread({ entries: [entry({ reactions })] })) });
+  button("Comments").click();
+  const given = button("👍 3", "aside .reactions");
+  expect(given.title).toBe("Ada, Agent, Someone");
+  const summary = find("aside .reactions details > summary");
+  expect([summary.getAttribute("aria-label"), summary.textContent]).toStrictEqual(["React", "＋"]);
+  expect([...find("aside .reactions").querySelectorAll("details button")].map(({ textContent }) => textContent)).toStrictEqual([...REACTIONS]);
+  given.click();
+  await settle();
+  button("❤️", "aside .reactions details").click();
+  await settle();
+  const reacts = server.asked.map(({ body }) => body).filter(({ operation }) => operation === "comments_react");
+  expect(reacts).toStrictEqual(
+    ["👍", "❤️"].map((emoji) => ({ operation: "comments_react", input: { threadId: FIRST, entryId: FIRST, emoji, url: ADDRESS, opId: A_UUID }, requestId: A_UUID })),
+  );
+});
+
+const tell = (view: ReturnType<typeof frameView>, [method, params]: [string, object]): void => {
+  view.say({ jsonrpc: "2.0", method, params });
+};
+
+test("[VIEW-11] composing on chosen words shows the quote, focuses the box once, and drops back to the whole page", async () => {
+  const server = await mounted();
+  const view = frameView();
+  const say = (method: string, params: object): void => {
+    tell(view, [method, params]);
+  };
+  const [chosen, quote, drop] = [find(`${START} > .chosen`), find(`${START} > .chosen > blockquote`), button("On the whole page", `${START} > .chosen`)];
+  expect(find(START).firstElementChild).toBe(chosen);
+  expect([chosen.hidden, quote.textContent]).toStrictEqual([true, ""]);
+  say("agentpages/comments/compose", { anchor: { chars: ["a.1", "a.4"] }, quote: "Friday" });
+  expect([chosen.hidden, quote.textContent, document.activeElement]).toStrictEqual([false, "Friday", boxIn(START)]);
+  drop.focus();
+  say("agentpages/comments/compose", { anchor: { chars: ["a.1", "a.4"] }, quote: "Friday" });
+  expect(document.activeElement).toBe(drop);
+  say("agentpages/comments/compose", { anchor: { chars: ["a.1", "a.4"] }, quote: "" });
+  expect([quote.textContent, document.activeElement]).toStrictEqual(["A block without words", boxIn(START)]);
+  drop.focus();
+  drop.click();
+  expect([chosen.hidden, quote.textContent, document.activeElement]).toStrictEqual([true, "", drop]);
+  await comment("Whole page");
+  expect(changesOf(server)).toStrictEqual([{ operation: "comments_start", input: { body: "Whole page", url: ADDRESS, opId: A_UUID }, requestId: A_UUID }]);
+});
+
+test("[VIEW-10] [VIEW-12] the thread chosen in the view is the one marked, and the view is told of it", async () => {
+  const first = thread({ anchor: { collection: "body", id: "t1" }, words: "Alpha" });
+  await mounted({ list: listed(first, thread({ id: SECOND, anchor: { collection: "body", id: "t2" }, words: "Beta" })) });
+  const view = frameView();
+  const { posted } = view;
+  tell(view, ["ui/notifications/initialized", {}]);
+  await settle();
+  expect(posted).toContainEqual([{ jsonrpc: "2.0", method: "agentpages/view/threads", params: { open: [FIRST, SECOND] } }, FRAME_ORIGIN]);
+  tell(view, ["agentpages/comments/select", { threadId: SECOND }]);
+  expect([...document.querySelectorAll("aside > ol > li")].map((item) => item.classList.contains("selected"))).toStrictEqual([false, true]);
+  expect(posted.at(-1)).toStrictEqual([{ jsonrpc: "2.0", method: "agentpages/view/threads", params: { open: [FIRST, SECOND], selected: SECOND, tab: "t2" } }, FRAME_ORIGIN]);
 });

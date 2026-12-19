@@ -74,7 +74,7 @@ test("[DOC-7] link popover edit button and read-only mode work cleanly", () => {
   dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   const afterEsc = [dialog.hidden, document.activeElement === box(editor)];
 
-  const reader = mounted("read");
+  const reader = mounted({ access: "read" });
   write(textIn(reader.stored), ["go rest"]);
   reset(reader);
   addLink(reader.view, { from: 1, to: 3, href: "https://example.com" });

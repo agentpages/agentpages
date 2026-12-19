@@ -65,7 +65,7 @@ export const isTyping = ({ steps, docs, doc }: Transform): boolean => steps.ever
 
 /** What of some edits cannot be written with no change above so many bytes, if anything cannot. */
 export const tooLargeOf = (text: Y.Text, [edits, most]: [readonly Transform[], number]): TooLarge | undefined => {
-  const editing = { edits, moves: noMoves(), most };
+  const editing = { edits, moves: noMoves(text), most };
   const each = writesOfEach(text, editing);
   return isOneChange(each.flat(), most) ? undefined : tooLargeIn(cutWrites(text, [editing, each.some(isOfTable)]), most);
 };

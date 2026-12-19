@@ -1,5 +1,5 @@
 import type { Client } from "@agentpages/client";
-import { type HostCapability, METHOD_NOT_FOUND, PING, UI_INITIALIZE, UI_INITIALIZED, UI_OPEN_LINK, UI_TEARDOWN } from "@agentpages/protocol";
+import { type HostCapability, METHOD_NOT_FOUND, PING, UI_INITIALIZE, UI_INITIALIZED, UI_OPEN_LINK, UI_TEARDOWN, type ViewThreads } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { admit, AT_REST, CAPABILITY, connected, failed, FEATURES, initialized, later, CLOSED, opening, type Opening, restAfterEnd, TIMEOUT_MS } from "./support/client.ts";
 
@@ -29,12 +29,12 @@ test("[EXT-7] a view opens with ui/initialize at protocol version 2026-01-26, an
 });
 
 test.each<[string, HostCapability]>([
-  ["capability,state,identity,files", CAPABILITY],
-  ["capability", NO_FEATURES],
-  ["capability,state", { ...NO_FEATURES, state }],
-  ["capability,identity", { ...NO_FEATURES, identity }],
-  ["capability,files", { ...NO_FEATURES, files }],
-  ["capability,presence", { ...NO_FEATURES, presence: { maxDataBytes: 1024, maxViews: 10 } }],
+  ["capability,threads,state,identity,files", CAPABILITY],
+  ["capability,threads", NO_FEATURES],
+  ["capability,threads,state", { ...NO_FEATURES, state }],
+  ["capability,threads,identity", { ...NO_FEATURES, identity }],
+  ["capability,threads,files", { ...NO_FEATURES, files }],
+  ["capability,threads,presence", { ...NO_FEATURES, presence: { maxDataBytes: 1024, maxViews: 10 } }],
 ])("[EXT-3] a client has exactly %s when its host advertises exactly those features", async (keys, capability) => {
   const { client } = await connected(capability);
 
@@ -134,4 +134,16 @@ test("[EXT-8] a view torn down before its handshake ends answers {}, connect rej
   expect(answer).toStrictEqual({ jsonrpc: "2.0", id: "host-1", result: {} });
   expect(await outcome).toStrictEqual(new Error("The host tore the view down before it was connected."));
   expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
+});
+
+test("[VIEW-10] a view hears which threads the host says are open, and nothing that is malformed", async () => {
+  const { client, host } = await connected();
+  const heard: ViewThreads[] = [];
+  client.threads.watch((threads) => {
+    heard.push(threads);
+  });
+  await host.send({ jsonrpc: "2.0", method: "agentpages/view/threads", params: { open: ["t1"], selected: "t1" } });
+  await host.send({ jsonrpc: "2.0", method: "agentpages/view/threads", params: { open: "t1" } });
+
+  expect(heard).toStrictEqual([{ open: ["t1"], selected: "t1" }]);
 });

@@ -249,7 +249,7 @@ test("[THING-8] a thing that is there keeps its kind, and one that is gone can b
   merging(sheet, personDoes(sheet, drop("b")), personPuts(sheet, { "a/kind": "text" }), personPuts(sheet, { "b/kind": "line", "b/gone": true }));
   merging(sheet, updateOf(opened(sheet), (yjs) => { yjs.getMap("elements").delete("b/gone"); }));
 
-  expect(refusalOf(SHEETS.model.merge(sheet, personPuts(sheet, { "a/kind": "line" })))).toStrictEqual({ error: "InvalidParams", code: "id_taken", message: "a is a text, and stays one. Give the line an id of its own." });
+  expect(refusalOf(SHEETS.model.merge(sheet, { update: personPuts(sheet, { "a/kind": "line" }), by: { id: "agent" } }))).toStrictEqual({ error: "InvalidParams", code: "id_taken", message: "a is a text, and stays one. Give the line an id of its own." });
   expect(readingOf(sheet).elements.map(({ id, kind }) => [id, kind])).toStrictEqual([["a", "text"], ["b", "line"]]);
 });
 

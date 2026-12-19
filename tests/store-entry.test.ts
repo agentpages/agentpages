@@ -11,7 +11,7 @@ const UNKNOWN = { kind: "unknown-method", code: METHOD_NOT_FOUND };
 const PAGE_TOOLS = ["pages_publish", "pages_get", "pages_list", "pages_versions", "pages_set_access", "pages_delete"];
 const STATE_TOOLS = ["state_get", "state_list", "state_commit", "state_commits", "state_history"];
 const FILE_TOOLS = ["files_put", "files_get", "files_list", "files_delete"];
-const COMMENT_TOOLS = ["comments_list", "comments_reply", "comments_resolve"];
+const COMMENT_TOOLS = ["comments_start", "comments_list", "comments_reply", "comments_resolve", "comments_reopen", "comments_react"];
 const TYPE_TOOLS = ["types_publish", "types_get", "types_list", "types_guide"];
 
 test("[EXT-1] the Store exposes the limits and features it was given, under the version of the protocol", () => {
@@ -114,7 +114,7 @@ const TO_THE_VIEW = ["agentpages/view/reveal","agentpages/state/committed"];
 test("[SERVER-7] a tool, host operation or view method the Store does not have is the JSON-RPC method not found", async () => {
   const target = world();
   const later = ["pages_render"];
-  const notTools = [...later, "pages_open", "comments_start", "agentpages/state/get", "pages", "toString", "constructor", ""];
+  const notTools = [...later, "pages_open", "agentpages/state/get", "pages", "toString", "constructor", ""];
   const operations = [...PAGE_TOOLS, ...TYPE_TOOLS, ...STATE_TOOLS, ...FILE_TOOLS, ...later, "toString", ""];
   const notMethods = [...TO_THE_VIEW, ...FILE_TOOLS, ...STATE_TOOLS, "pages_get", "pages_open", "agentpages/state", "toString", "constructor", ""];
   const answers = [

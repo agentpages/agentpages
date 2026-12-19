@@ -1,8 +1,9 @@
-import { blocksIn, runsIn, schema, stepsWritten, TEXT } from "@agentpages/prose";
+import { blocksIn, commented, runsIn, schema, stepsWritten, TEXT } from "@agentpages/prose";
 import { fromBase64, toBase64 } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import * as Y from "yjs";
+import { NAMES } from "./prose.ts";
 
 /** The text of a document. */
 export type Body = Y.Text;
@@ -53,6 +54,11 @@ const blockOf = (id: string, said: Said): Node => {
   return schema.node("textblock", { id }, words === "" ? [] : [schema.text(words, marks)]);
 };
 
+/** Writes an edit into a text as one change. */
+export const writeEdit = (text: Y.Text, edit: Transform): void => {
+  stepsWritten(text, [[edit], { most: Infinity }]);
+};
+
 /** Writes the paragraph of an id: at the end of the document, or in place of what it says. */
 export const writeIn = (body: Maybe, [id, said]: [string, Said]): void => {
   if (body === null || body === undefined) return;
@@ -60,7 +66,18 @@ export const writeIn = (body: Maybe, [id, said]: [string, Said]): void => {
   const at = edit.doc.children.findIndex((block) => block.attrs.id === id);
   const from = edit.doc.children.slice(0, at === -1 ? undefined : at).reduce((pos, { nodeSize }) => pos + nodeSize, 0);
   edit.replaceWith(from, from + (edit.doc.children[at]?.nodeSize ?? 0), blockOf(id, said));
-  body.doc?.transact(() => { stepsWritten(body, [[edit], { most: Infinity }]); });
+  body.doc?.transact(() => { writeEdit(body, edit); });
+};
+
+/** Puts the comment of a thread on some letters, as the Store writes it. */
+export const commentIn = (body: Body, [thread, from, to]: [string, number, number]): void => {
+  const doc = schema.node("doc", null, blocksIn(body));
+  writeEdit(body, commented(doc, { thread, on: { from, to }, names: NAMES }).transform);
+};
+
+/** Puts the comment of a thread on the first block as a whole. */
+export const commentOnFirst = (body: Body, thread: string): void => {
+  writeEdit(body, commented(schema.node("doc", null, blocksIn(body)), { thread, on: { pos: 0 }, names: NAMES }).transform);
 };
 
 /** The text of a live document. */

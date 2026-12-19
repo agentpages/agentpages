@@ -62,3 +62,20 @@ export const hunksBetween = (was: readonly string[], now: readonly string[]): Hu
   }
   return hunks.map(trimmed([was, now], areOne));
 };
+
+/** Letters of a text that go, from a place on, and those that come in their place. */
+interface Rewording {
+  at: number;
+  gone: string;
+  come: string;
+}
+
+/** What differs between two texts, first to last. */
+export const rewordingsOf = (was: string, now: string): Rewording[] => {
+  const [before, after] = [lettersIn(was), lettersIn(now)];
+  return hunksBetween(before, after).map((hunk) => ({
+    at: before.slice(0, hunk.was).join("").length,
+    gone: before.slice(hunk.was, hunk.was + hunk.gone).join(""),
+    come: after.slice(hunk.now, hunk.now + hunk.come).join(""),
+  }));
+};

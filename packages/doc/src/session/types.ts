@@ -18,6 +18,8 @@ export interface DocStatus {
   current: boolean;
   /** Whether nothing typed is saved, or not any more: the person may not write, or the host took the view down. */
   readOnly: boolean;
+  /** What the Store repaired of what the person saved, in words, for a while after it did. */
+  notices: readonly string[];
 }
 
 /** The text of a page as a live Yjs document, which a person edits and which is kept equal to the Store's. */

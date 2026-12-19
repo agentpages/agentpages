@@ -65,8 +65,11 @@ What each word means in the spec, the code and everything we write. A word has o
 | Word | In code | Meaning |
 |---|---|---|
 | **File** | `FileInfo` | Bytes with a name that belong to a page, such as a picture. |
-| **Thread** | `Thread` | A conversation about a page: the comment that began it and the replies, open or resolved. |
+| **Thread** | `Thread`, `ViewThreads`, `CommentsCompose`, `CommentsSelect` | A conversation about a page: the comment that began it and the replies, open or resolved. A view and its host tell each other of the threads on the view's words. |
+| **Anchor** | `ThreadAnchor`, `DocAnchor`, `DocLetters` | The words of a prose document that a thread is on. They carry its mark wherever they go. A thread whose words are all gone is detached. |
 | **Entry** | `Entry` | One comment or reply in a thread. |
+| **Reaction** | `Reaction` | An emoji that viewers and agents add to an entry. |
+| **Suggestion** | `Suggestion`, `AuthoredSuggestion` | An edit of a prose document that changes nothing until someone accepts it: what it removes stays, struck through, and what it adds is marked. |
 
 ## Requests
 

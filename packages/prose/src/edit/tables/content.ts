@@ -45,8 +45,12 @@ export const textsFrom = (content: DocContent): { texts: Node[]; notices: string
   return { texts: fitting(blocks), notices };
 };
 
-const idAt = (cell: Node, at: number): unknown => cell.maybeChild(at)?.attrs.id ?? null;
+/** A text in the place of another, if there was one. */
+const inPlaceOf = (text: Node, was: Node | null): Node => {
+  const id: unknown = was?.attrs.id ?? null;
+  return withAttrs(text, { id });
+};
 
 /** A cell with other texts, which take the place of those it had one by one. */
 export const retexted = (cell: Node, texts: readonly Node[]): Node =>
-  cell.copy(Fragment.from(texts.map((text, at) => withAttrs(text, { id: idAt(cell, at) }))));
+  cell.copy(Fragment.from(texts.map((text, at) => inPlaceOf(text, cell.maybeChild(at)))));

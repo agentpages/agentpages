@@ -1,4 +1,4 @@
-import { fromBase64, type LiveChange, type LiveDocument, type LiveEdited, type LiveModel, type LiveVerdict, type StateLimits } from "@agentpages/protocol";
+import { fromBase64, type LiveAuthor, type LiveChange, type LiveDocument, type LiveEdited, type LiveModel, type LiveVerdict, type StateLimits } from "@agentpages/protocol";
 import type { Key, Reader } from "@agentpages/storage";
 import { type Deps, inTurn, ok, type Outcome, type Refusal, refuse } from "../pipeline/index.js";
 import type { Before, Pending, StoreOp } from "../state/records.js";
@@ -36,6 +36,8 @@ export interface Revising {
   limits: StateLimits;
   scope: Key;
   principal: Principal;
+  /** In whose name they write. */
+  author: LiveAuthor;
   /** The model of each live collection of the page. */
   models: ReadonlyMap<string, string>;
 }
@@ -55,11 +57,11 @@ const NONE: Claims = new Map();
 
 const silent = (change: LiveChange | null): Outcome<Changed> => ok({ change, answer: null, claims: NONE });
 
-const merged = async ({ scope, principal, tx }: Live, { model, document, op }: { model: LiveModel; document: LiveDocument; op: Merge }): Promise<Outcome<Changed>> => {
+const merged = async ({ scope, principal, author, tx }: Live, { model, document, op }: { model: LiveModel; document: LiveDocument; op: Merge }): Promise<Outcome<Changed>> => {
   const update = fromBase64(op.update);
   const claims = await claimed(tx, { scope, named: op, principal, writers: model.writers(document, update) });
   if (!claims.ok) return claims;
-  const verdict = model.merge(document, update);
+  const verdict = model.merge(document, { update, by: author });
   return verdict.ok ? ok({ change: verdict.value, answer: null, claims: claims.value }) : verdict;
 };
 
@@ -70,7 +72,7 @@ const changed = async (live: Live, [op, { held, document }]: [Changing, FoundLiv
   const { deps, scope, tx } = live;
   const model = modelOf(deps, held.model);
   if (op.op === "merge") return merged(live, { model, document, op });
-  if (op.op === "edit") return edited(model.edit(document, { edit: op.edit, maxUpdateBytes: live.limits.maxUpdateBytes }));
+  if (op.op === "edit") return edited(model.edit(document, { edit: op.edit, by: live.author, maxUpdateBytes: live.limits.maxUpdateBytes }));
   if (op.op === "delete") return silent(model.restore(document, []));
   const earlier = await foundAt(tx, { scope, named: op, revision: op.revision });
   return earlier.ok ? silent(model.restore(document, earlier.value.document.parts)) : earlier;

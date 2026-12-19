@@ -5,6 +5,7 @@ import { least, most } from "../model/numbers.js";
 import { type Block, deeperBy, depthOf, endOf, isKind, isTable, withAttrs } from "../model/places.js";
 import type { LetterRange, Splice } from "./change.js";
 import { tableSucceeding } from "./tables/successor.js";
+import { withThreads } from "./threads.js";
 
 const hashes = (nodes: readonly Node[]): string[] => nodes.map((node) => hashOf([node]));
 
@@ -17,7 +18,7 @@ const succeeded = (node: Node, was: Node): Node => (isTable(node) ? tableSucceed
 const namedAs = (node: Node, was: Node | undefined): Node => {
   if (was === undefined) return node;
   const id: unknown = node.attrs.id ?? was.attrs.id;
-  return withAttrs(succeeded(node, was), goesOn(was) ? { id, start: null } : { id });
+  return withAttrs(withThreads(succeeded(node, was), was), goesOn(was) ? { id, start: null } : { id });
 };
 
 /** New blocks with the ids of those they replace: the same blocks first, and then one by one what is between them. */

@@ -44,6 +44,10 @@ await live.merge(update);
 
 `follow` calls `reset` with the state, or with `null` while there is no document, and `merge` with each update once, in order. `live.merge` queues an update as `commit` queues its ops, and every update queued is a commit of its own: an editor merges those it makes while one is on its way. What the Store saved comes back to the follower, the page's own included, with whatever the model repaired. After a resync `reset` is called again, and the editor rebuilds from that state. `history` lists the revisions, and `at` reads the state one left.
 
+## Threads
+
+`threads.watch` hears which threads on the page's words the host says are open. `compose` and `select` tell the host what the viewer chose (section 4.8 of the spec).
+
 ## Files
 
 `files.put` and `files.get` take and give a `Uint8Array`. The client turns it into the `blob` of the wire. `files.export` saves a file that the Store makes of the page, and `files.download` hands it to the caller instead, also for a viewer who may only read.

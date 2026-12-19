@@ -73,10 +73,15 @@ export const toolRows: Exchange[] = exchanges.filter((row) => isOperation(row) &
 
 const forViewer = (row: Exchange): Exchange => ({ ...row, params: row.params.replace("pageId", "url") });
 
-/** Section 5.6: what a host asks of its Store, and the comments tools with `url` in place of `pageId`. These are not tools. */
+const hostOnly: Exchange[] = exchanges.filter((row) => isOperation(row) && isForHost(row));
+
+/**
+ * Section 5.6: what a host asks of its Store, and the comments tools with `url` in place of `pageId`, but for those the
+ * section gives in a form of their own. These are not tools.
+ */
 export const hostRows: Exchange[] = [
-  ...exchanges.filter((row) => isOperation(row) && isForHost(row)),
-  ...toolRows.filter((row) => row.section.includes("Comments")).map(forViewer),
+  ...hostOnly,
+  ...toolRows.filter((row) => row.section.includes("Comments") && !hostOnly.some(({ name }) => name === row.name)).map(forViewer),
 ];
 
 const errorOf = ({ cells }: Row): ErrorRow => {

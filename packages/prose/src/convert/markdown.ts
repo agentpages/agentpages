@@ -7,7 +7,7 @@ import { type Making, plainBlocks } from "./plain.js";
 const KEPT: ReadonlySet<Carried> = new Set(["toggle"]);
 
 /** A document as plain Markdown, and what it could not carry. */
-export const markdownFile = (doc: Node, { names }: Pick<Making, "names">): { text: string; losses: string[] } => ({
-  text: printMarkdown(plainBlocks(doc, { names, kept: KEPT })),
+export const markdownFile = (doc: Node, { names }: Pick<Making, "names">): { blob: Uint8Array; losses: string[] } => ({
+  blob: new TextEncoder().encode(printMarkdown(plainBlocks(doc, { names, kept: KEPT }))),
   losses: lossesIn(doc, KEPT),
 });

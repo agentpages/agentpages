@@ -1,7 +1,7 @@
 import type { Draft, DraftTarget, Shell } from "../../types.js";
-import { createLive } from "../live.js";
-import type { Make } from "../make.js";
 import type { Part } from "../part.js";
+import { type Make, makeButton } from "../make.js";
+import { createLive } from "../live.js";
 
 export interface Drafting {
   shell: Shell;
@@ -12,13 +12,20 @@ export interface Drafting {
   action: string;
 }
 
-/** The box a viewer writes in. */
-export const createDraft = (make: Make, { shell, target, label, action }: Drafting): Part<Draft> => {
+export interface DraftPart extends Part<Draft> {
+  /** Puts the viewer in the box. */
+  focus: () => void;
+}
+
+/** The box a viewer writes in, which sends what they wrote, or sends it to the agent as well. */
+export const createDraft = (make: Make, { shell, target, label, action }: Drafting): DraftPart => {
   const text = make("textarea", { attributes: { "aria-label": label, placeholder: label, rows: "1" } });
   text.required = true;
   const problem = createLive(make, "alert");
   const button = make("button", { children: [action] });
-  const form = make("form", { children: [text, problem.element, button] });
+  const ask = makeButton(make, ["Ask the agent", () => { if (text.reportValidity()) shell.send(target, true); }]);
+  ask.title = "Sends this, and asks the agent to act on it";
+  const form = make("form", { children: [text, problem.element, button, ask] });
   text.addEventListener("input", () => {
     shell.write(target, text.value);
   });
@@ -33,6 +40,9 @@ export const createDraft = (make: Make, { shell, target, label, action }: Drafti
       text.readOnly = draft.sending;
       form.setAttribute("aria-busy", String(draft.sending));
       problem.show(draft.problem);
+    },
+    focus: () => {
+      text.focus();
     },
   };
 };

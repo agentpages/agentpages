@@ -2,7 +2,7 @@ import { blockOf, blocksIn, proseModel, readOr, runsIn, sayRedone, TEXT, Unreada
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { idBytes, structUpdate, varString } from "./support/forged.ts";
-import { blocksOf, docFrom, doneBy, idAt, idsOf, type Kept, markerOf, mergedInto, readings, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, idAt, idsOf, type Kept, markerOf, mergedInto, merging, readings, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
 import { below, type Random, seeded } from "./support/random.ts";
 
 const REFUSED = { error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown };
@@ -13,7 +13,7 @@ test.each(["type", "kind"])("[PROSE-12] a merge that makes the `%s` of a marker 
   const document = writtenAs("one\n\ntwo");
   const update = doneBy(document, (text) => { runsIn(text)[0]?.marker?.set(name, "chart"); });
 
-  expect(refusalOf(proseModel.merge(document, update))).toStrictEqual(REFUSED);
+  expect(refusalOf(merging(document, update))).toStrictEqual(REFUSED);
 });
 
 test.each<[string, (text: Y.Text) => void]>([
@@ -28,7 +28,7 @@ test.each<[string, (text: Y.Text) => void]>([
 ])("[PROSE-12] what a document has not is named in the refusal of the merge that brings it: %s", (what, act) => {
   const document = writtenAs("one\n\ntwo");
 
-  expect(refusalOf(proseModel.merge(document, doneBy(document, act)))).toStrictEqual({ error: "InvalidParams", message: `The update is not one of a document: A document has ${what}.` });
+  expect(refusalOf(merging(document, doneBy(document, act)))).toStrictEqual({ error: "InvalidParams", message: `The update is not one of a document: A document has ${what}.` });
 });
 
 test.each<[string, (text: Y.Text, yjs: Y.Doc) => void]>([
@@ -43,7 +43,7 @@ test.each<[string, (text: Y.Text, yjs: Y.Doc) => void]>([
 ])("[PROSE-12] a merge that puts something where a document has no place for it is refused: %s", (_what, act) => {
   const document = writtenAs("one\n\ntwo");
 
-  expect(refusalOf(proseModel.merge(document, doneBy(document, act)))).toStrictEqual(REFUSED);
+  expect(refusalOf(merging(document, doneBy(document, act)))).toStrictEqual(REFUSED);
   expect(blocksOf(document)).toStrictEqual(["one", "two"]);
 });
 
@@ -54,8 +54,8 @@ test("[PROSE-12] a merge that deletes the `type` of a marker is refused, and one
     doneBy(document, (text) => { runsIn(text)[0]?.marker?.delete("type"); text.delete(0, 4); }),
   ];
 
-  expect(refusalOf(proseModel.merge(document, bare))).toStrictEqual(REFUSED);
-  expect(refusalOf(proseModel.merge(document, gone))).toBe("done");
+  expect(refusalOf(merging(document, bare))).toStrictEqual(REFUSED);
+  expect(refusalOf(merging(document, gone))).toBe("done");
   expect(blocksOf(document)).toStrictEqual(["one", "two"]);
 });
 
@@ -66,7 +66,7 @@ test("[PROSE-12] letters right before a marker whose `type` the same update dele
     doneBy(document, (text) => { text.insert(3, "x"); runsIn(text)[0]?.marker?.set("type", ["divider"]); }),
   ];
 
-  expect(updates.map((update) => refusalOf(proseModel.merge(document, update)))).toStrictEqual([REFUSED, REFUSED]);
+  expect(updates.map((update) => refusalOf(merging(document, update)))).toStrictEqual([REFUSED, REFUSED]);
   expect(blocksOf(document)).toStrictEqual(["one", "two"]);
 });
 
@@ -133,7 +133,7 @@ test("[LIVE-5] a document that refused updates goes on as one that never got the
       BAD[below(random, BAD.length)]?.(text, yjs);
     });
     const good = doneBy(document, (text) => { GOOD[below(random, GOOD.length)]?.(text, random); });
-    const refused = [bad, reversed(document, good)].map((update) => proseModel.merge(document, update).ok);
+    const refused = [bad, reversed(document, good)].map((update) => merging(document, update).ok);
     mergedInto(document, good);
     return refused;
   });
@@ -154,7 +154,7 @@ const sayNine = (text: Y.Text, yjs: Y.Doc): void => {
 test("[PROSE-26] an update that says more letters are written again than their writer wrote is refused, however many the document has", () => {
   const document = writtenAs("more than nine letters");
 
-  expect(refusalOf(proseModel.merge(document, doneBy(document, sayNine)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("letters written again") as unknown });
+  expect(refusalOf(merging(document, doneBy(document, sayNine)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("letters written again") as unknown });
   expect(blocksOf(document)).toStrictEqual(["more than nine letters"]);
 });
 
@@ -197,7 +197,7 @@ const withLetterOf = (client: number): { document: Kept; first: Y.ID; last: Y.ID
 test("[PROSE-12] letters that name one whose writer had another between are refused, be that the last their own writer had of it", () => {
   const { document, first, last } = withLetterOf(50);
 
-  expect(refusalOf(proseModel.merge(document, between([first, last])))).toStrictEqual(OUT_OF_PLACE);
+  expect(refusalOf(merging(document, between([first, last])))).toStrictEqual(OUT_OF_PLACE);
   expect(blocksOf(document)).toStrictEqual(["xby"]);
 });
 
@@ -212,7 +212,7 @@ test("[PROSE-12] letters at the end that say they were made left of the first on
   const document = writtenAs("words");
   const text = docFrom(proseModel.state(document)).getText(TEXT);
 
-  expect(refusalOf(proseModel.merge(document, between([idAt(text, 5), idAt(text, 0)])))).toStrictEqual(OUT_OF_PLACE);
+  expect(refusalOf(merging(document, between([idAt(text, 5), idAt(text, 0)])))).toStrictEqual(OUT_OF_PLACE);
 });
 
 /** A document whose first block was removed, and what Yjs collected of it: an attribute of its marker. */
@@ -231,7 +231,7 @@ test.each<[string, (ids: ReturnType<typeof withCollected>) => [Y.ID, Y.ID]]>([
   const held = withCollected();
   const { document, collected } = held;
   const isCollected = Y.getItem(docFrom(proseModel.state(document)).store, collected) instanceof Y.Item;
-  const verdict = refusalOf(proseModel.merge(document, between(idsOfSides(held))));
+  const verdict = refusalOf(merging(document, between(idsOfSides(held))));
 
   expect([isCollected, verdict]).toStrictEqual([false, "done"]);
   mergedInto(document, between(idsOfSides(held)));

@@ -6,11 +6,11 @@ import { changeOf, type OpChange, partsOf, withNotes } from "./change.js";
 import { blocksFrom, textNotices } from "./content.js";
 import { deeper } from "./identity.js";
 import { typed } from "./letters.js";
-import { type Anchor, anchorOf, contentAt, lineSpot, spotOf } from "./spots.js";
+import { anchorOf, type Landing, contentAt, lineSpot, spotOf } from "./spots.js";
 
 type Insert = Extract<DocOp, { op: "insert" }>;
 
-const textInserted = (doc: Node, { anchor, pos, text }: { anchor: Anchor; pos: number; text: string }): OpChange =>
+const textInserted = (doc: Node, { anchor, pos, text }: { anchor: Landing; pos: number; text: string }): OpChange =>
   changeOf(typed(doc, { from: pos, to: pos, text }), isKind(anchor.block.node, "code") ? [] : textNotices(text));
 
 /** Whether the written blocks are a single textblock of inline atoms. */

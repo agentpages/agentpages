@@ -1,43 +1,23 @@
-import type { Mark, Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { idsAt, itemOf, yjsOf } from "./again.js";
-import { startOf } from "./flat.js";
-import { lengthOf, piecesOf } from "./pieces.js";
+import { itemOf } from "./again.js";
 import type { IdRun } from "./ranges.js";
 import { rootsOf } from "./roots.js";
-import { entryOf, isSpanName, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
-import { blocksBetween } from "./between.js";
+import type { Cover } from "./schema.js";
+import { entryOf, isSameCover, type Over, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
 import { BARE, entryWritten, type YjsWrite } from "./writing.js";
 
-type Cover = Spanned[number];
+/** The most runs of letters that one entry says something of. A change says it of more in several entries. */
+const MOST_RUNS = 400;
 
-/** A letter whose spans are not those it should have. */
-interface Change {
+/** A letter or a marker whose spans are not those it should have. */
+export interface Respanned {
   id: Y.ID;
   gone: Spanned;
   come: Spanned;
 }
 
-const isSame = (one: Cover, other: Cover): boolean => JSON.stringify([one.kind, one.fields]) === JSON.stringify([other.kind, other.fields]);
-
-const without = (spans: Spanned, others: Spanned): Spanned => spans.filter((span) => !others.some((other) => isSame(span, other)));
-
-const coverIn = ({ type: { name: kind }, attrs: fields }: Mark): Spanned => (isSpanName(kind) ? [{ kind, fields }] : []);
-
-/** The spans that each place of some blocks should have: those of its letter, and none for a marker. */
-const wantedIn = (blocks: readonly Node[]): Spanned[] =>
-  piecesOf(blocks).flatMap((piece) => {
-    const letters = piece.node.children.flatMap(({ marks, nodeSize }) => Array.from({ length: nodeSize }, () => marks.flatMap(coverIn)));
-    return Array.from({ length: lengthOf(piece) }, (_each, at) => letters[at] ?? []);
-  });
-
-const changesIn = (text: Y.Text, [at, blocks]: [number, readonly Node[]]): Change[] => {
-  const yjs = yjsOf(text);
-  const [wanted, spansAt, rootOf] = [wantedIn(blocks), spannedIn(yjs), rootsOf(yjs)];
-  return idsAt(text, [at, startOf(blocks)])
-    .map((id, offset) => [rootOf(id), spansAt(id), wanted[offset] ?? []] as const)
-    .map(([id, has, wants]) => ({ id, gone: without(has, wants), come: without(wants, has) }));
-};
+/** The spans that are not among others. */
+export const without = (spans: Spanned, others: Spanned): Spanned => spans.filter((span) => !others.some((other) => isSameCover(span, other)));
 
 /** Letters in runs, as they follow each other for Yjs. */
 const runsOf = (ids: readonly Y.ID[]): IdRun[] =>
@@ -54,13 +34,20 @@ const cut = (run: IdRun, { client, from, to }: IdRun): IdRun[] => {
   return [{ ...run, to: Math.min(run.to, from) }, { ...run, from: Math.max(run.from, to) }].filter((left) => left.from < left.to);
 };
 
-/** What takes letters out of every entry that says they have a span. */
-const uncovered = (yjs: Y.Doc, [span, ids]: [Cover, readonly Y.ID[]]): YjsWrite[] => {
+/** Some letters and markers, and a span that they get or lose, or of which they are said that it is over. */
+interface Covering {
+  span: Cover;
+  ids: readonly Y.ID[];
+  over: Over;
+}
+
+/** What takes letters out of every entry that says they have a span, or that it is over. */
+export const cutOut = (yjs: Y.Doc, { span, ids, over }: Covering): YjsWrite[] => {
   const [gone, spans] = [runsOf(ids), spansOf(yjs)];
   return [...spans.entries()].flatMap(([key, value]): YjsWrite[] => {
     const entry = spanIn(value);
     const runs = gone.reduce((left, each) => left.flatMap((run) => cut(run, each)), entry.runs);
-    if (!isSame(entry, span) || JSON.stringify(runs) === JSON.stringify(entry.runs)) return [];
+    if (entry.over !== over || !isSameCover(entry, span) || JSON.stringify(runs) === JSON.stringify(entry.runs)) return [];
     return [runs.length === 0 ? { bytes: BARE, act: () => { spans.delete(key); } } : entryWritten(spans, [key, entryOf({ ...entry, runs })])];
   });
 };
@@ -72,26 +59,46 @@ const isNext = (yjs: Y.Doc, [last, next]: [IdRun, IdRun]): boolean => {
 };
 
 /** The entry of this writer that says the same span of the letters before some others, and says it of those too. */
-const extended = (yjs: Y.Doc, { kind, fields, runs }: Span): [string, Span] | undefined => {
+const extended = (yjs: Y.Doc, { runs: [first, ...more], ...said }: Span): [string, Span] | undefined => {
   const own = [...spansOf(yjs).entries()].filter(([key]) => key.startsWith(`${String(yjs.clientID)}.`));
-  return runs.slice(0, 1).flatMap((first) =>
-    own.flatMap(([key, value]): [string, Span][] => {
-      const entry = spanIn(value);
-      const last = entry.runs.slice(-1).find((run) => isNext(yjs, [run, first]));
-      return !isSame(entry, { kind, fields }) || last === undefined ? [] : [[key, { ...entry, runs: [...entry.runs.slice(0, -1), { ...last, to: first.to }, ...runs.slice(1)] }]];
-    }),
-  )[0];
+  for (const [key, value] of own) {
+    const entry = spanIn(value);
+    const last = entry.runs.at(-1);
+    if (first === undefined || last === undefined || entry.over !== said.over || !isSameCover(entry, said) || !isNext(yjs, [last, first])) continue;
+    if (entry.runs.length + more.length <= MOST_RUNS) return [key, { ...entry, runs: [...entry.runs.slice(0, -1), { ...last, to: first.to }, ...more] }];
+  }
+  return undefined;
 };
 
-/** What says of letters that they have a span. */
-const covered = (yjs: Y.Doc, [{ kind, fields }, ids]: [Cover, readonly Y.ID[]]): YjsWrite => {
-  const span = { kind, fields, runs: runsOf(ids) };
-  const [key, entry] = extended(yjs, span) ?? [`${String(yjs.clientID)}.${String(Y.getState(yjs.store, yjs.clientID))}`, span];
-  return entryWritten(spansOf(yjs), [key, entryOf(entry)]);
+/** What says of letters that they have a span, or that it is over. */
+export const said = function* (yjs: Y.Doc, { span: { kind, fields }, ids, over }: Covering): Generator<YjsWrite> {
+  const runs = runsOf(ids);
+  for (let at = 0; at < runs.length; at += MOST_RUNS) {
+    const entered = { kind, fields, over, runs: runs.slice(at, at + MOST_RUNS) };
+    const key = `${String(yjs.clientID)}.${String(Y.getState(yjs.store, yjs.clientID))}`;
+    const [to, entry] = extended(yjs, entered) ?? [key, entered];
+    yield entryWritten(spansOf(yjs), [to, entryOf(entry)]);
+  }
 };
+
+/** What says of letters that they have a span, also where a decision ended it. */
+export const covered = function* (yjs: Y.Doc, [span, ids]: [Cover, readonly Y.ID[]]): Generator<YjsWrite> {
+  yield* cutOut(yjs, { span, ids, over: true });
+  const spansAt = spannedIn(yjs);
+  yield* said(yjs, { span, ids: ids.filter((id) => !spansAt(id).some((has) => isSameCover(has, span))), over: null });
+};
+
+const isSuggesting = ({ kind }: Cover): boolean => kind !== "link" && kind !== "comment";
+
+/**
+ * What takes a span from letters. That of a suggestion is said to be over, so that it is whatever its author goes on to
+ * write in the entry that says it.
+ */
+export const uncovered = (yjs: Y.Doc, [span, ids]: [Cover, readonly Y.ID[]]): Iterable<YjsWrite> =>
+  isSuggesting(span) ? said(yjs, { span, ids, over: true }) : cutOut(yjs, { span, ids, over: null });
 
 /** The spans that letters lose or get, each once with all its letters. */
-const lettersOf = (changes: readonly Change[], of: "gone" | "come"): [Cover, Y.ID[]][] => {
+export const lettersOf = <Of extends "gone" | "come">(changes: readonly (Pick<Respanned, "id"> & Record<Of, Spanned>)[], of: Of): [Cover, Y.ID[]][] => {
   const letters = new Map<string, [Cover, Y.ID[]]>();
   for (const [span, id] of changes.flatMap((change) => change[of].map((each) => [each, change.id] as const))) {
     const key = JSON.stringify([span.kind, span.fields]);
@@ -102,15 +109,15 @@ const lettersOf = (changes: readonly Change[], of: "gone" | "come"): [Cover, Y.I
   return [...letters.values()];
 };
 
-/**
- * What says which letters have which spans, once a change of a document is in its text and its moves are said: only of
- * the blocks it touched, and only what is not said already.
- */
-export const spansWritten = function* (text: Y.Text, [was, now]: [Node, Node]): Generator<YjsWrite> {
-  const between = blocksBetween(was, now);
-  if (between === null) return;
-  const [yjs, { first, blocks: [, after] }] = [yjsOf(text), between];
-  const changes = changesIn(text, [startOf(now.children.slice(0, first)), after]);
-  for (const change of lettersOf(changes, "gone")) yield* uncovered(yjs, change);
-  for (const change of lettersOf(changes, "come")) yield covered(yjs, change);
+/** Letters and markers that were just written, and the spans that they are to have. */
+export interface Put {
+  ids: readonly Y.ID[];
+  covers: Spanned;
+}
+
+/** What says which spans new letters and markers have, but for those that they have as the letters they are written again for. */
+export const putCovered = function* (yjs: Y.Doc, puts: readonly Put[]): Generator<YjsWrite> {
+  const [rootOf, spansAt] = [rootsOf(yjs), spannedIn(yjs)];
+  const changes = puts.flatMap(({ ids, covers }) => ids.map((id) => ({ id: rootOf(id), gone: [], come: without(covers, spansAt(id)) })));
+  for (const change of lettersOf(changes, "come")) yield* covered(yjs, change);
 };

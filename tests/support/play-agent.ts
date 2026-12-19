@@ -6,7 +6,8 @@ import { atomsIn, below, newWord, note, type Play, typedIn, wordsIn } from "./pl
 import { call, committed, PAGE } from "./store.ts";
 
 /** What an agent may do, with words nobody wrote yet. */
-const editsOf = (play: Play, blocks: string[]): DocOp[] => {
+export const editsOf = (play: Play, read: BlockRead[]): DocOp[] => {
+  const blocks = [read[below(play.random, read.length)]?.id ?? "none"];
   const [word, more] = [newWord(play).join(""), newWord(play).join("")];
   const target = { blocks };
   return [
@@ -29,7 +30,7 @@ export interface BlockRead {
 
 const daysIn = (words: string): string[] => (words.trimStart().startsWith("```") ? [] : [...words.matchAll(/:date\[([\d-]+)\]/gu)].map(([, day = ""]) => day));
 
-const blocksRead = (text: string): BlockRead[] =>
+export const blocksRead = (text: string): BlockRead[] =>
   text.split(/^@/mu).flatMap((block) => {
     const [, id = "", words = ""] = /^(\w+) [0-9a-f]{8}[^\n]*\n(.*)/su.exec(block) ?? [];
     return id === "" || id === "root" ? [] : [{ id, words: wordsIn(words), days: daysIn(words), isTable: words.startsWith("|") }];
@@ -38,23 +39,26 @@ const blocksRead = (text: string): BlockRead[] =>
 /** What an agent may do to the blocks it reads, and whether that may take words away. */
 interface Work {
   takes: boolean;
+  /** Whether it only suggests it, which takes nothing away. */
+  suggest?: boolean;
   opsOf: (play: Play, read: BlockRead[]) => DocOp[];
 }
 
 /** An agent does one of some edits of what it reads, once all that was sent has arrived. What it offers to write and does not is as gone as what it takes away, and the number of a footnote goes with its note. */
-export const actingAsAgent = ({ takes, opsOf }: Work) => async (play: Play): Promise<void> => {
+export const actingAsAgent = ({ takes, suggest = false, opsOf }: Work) => async (play: Play): Promise<void> => {
   await play.doc.pass(0);
   const before = await readByAgent(play.doc, play.tab);
   const earlier = new Set(play.typed);
   const ops = opsOf(play, blocksRead(before));
-  await asAgent(play.doc, inTab(play.tab, docEdit(5000 + play.typed.size, ops[below(play.random, ops.length)])));
+  const [tool, edit] = inTab(play.tab, docEdit(5000 + play.typed.size, ops[below(play.random, ops.length)]));
+  await asAgent(play.doc, [tool, suggest ? { ...edit, suggest } : edit]);
   const offered = [...play.typed].filter((letter) => !earlier.has(letter));
   const after = await readByAgent(play.doc, play.tab);
   atomsIn(after).forEach((atom) => { play.typed.add(atom); });
   note(play, [new Set([...(takes ? typedIn(before) : atomsIn(before)), ...offered]), new Set(typedIn(after))]);
 };
 
-export const actAsAgent = actingAsAgent({ takes: true, opsOf: (play, blocks) => editsOf(play, [blocks[below(play.random, blocks.length)]?.id ?? "none"]) });
+export const actAsAgent = actingAsAgent({ takes: true, opsOf: editsOf });
 
 /** An agent adds a block before all others, or after them. */
 export const addAsAgent = async (play: Play): Promise<void> => {

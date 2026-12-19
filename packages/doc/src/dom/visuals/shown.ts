@@ -1,6 +1,7 @@
 import { BLOCK_ATTRIBUTE } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import type { NodeView } from "prosemirror-view";
+import { proposalsOf } from "../schema/proposals.js";
 
 /** Where a block is, while it is in the document. */
 export type PositionOf = () => number | undefined;
@@ -26,9 +27,11 @@ export abstract class ShownBlock implements NodeView {
     return target instanceof globalThis.Node && this.ownParts().some((part) => part.contains(target));
   }
 
-  /** Says on the element what the block is: its id, its depth and how it is aligned. */
+  /** Says on the element what the block is: its id, its depth, how it is aligned and what is suggested of it. */
   protected placed(more: Record<string, string>): void {
     const { id, depth, align } = this.node.attrs;
+    delete this.dom.dataset.proposed;
+    for (const [name, value] of Object.entries(proposalsOf(this.node))) this.dom.setAttribute(name, String(value));
     Object.assign(this.dom.dataset, { depth: String(depth), ...more });
     this.dom.setAttribute(BLOCK_ATTRIBUTE, String(id));
     if (align === null) delete this.dom.dataset.align;

@@ -81,11 +81,11 @@ test("[DOC-33] shape withLines, withoutLines, areaOf, merged, and unmerged handl
 
 test("[PROSE-25] large enforces exact 10,000-cell table boundary and ignores non-cell runs in column count", () => {
   const okDoc = writtenAs("top");
-  expect(proseModel.merge(okDoc, bigTableUpdate(100, 100)).ok).toBe(true);
+  expect(proseModel.merge(okDoc, { update: bigTableUpdate(100, 100), by: { id: "agent" } }).ok).toBe(true);
   const overDoc = writtenAs("top");
-  expect(proseModel.merge(overDoc, bigTableUpdate(101, 100)).ok).toBe(false);
+  expect(proseModel.merge(overDoc, { update: bigTableUpdate(101, 100), by: { id: "agent" } }).ok).toBe(false);
   const underDoc = writtenAs("top");
-  expect(proseModel.merge(underDoc, bigTableUpdate(101, 99)).ok).toBe(true);
+  expect(proseModel.merge(underDoc, { update: bigTableUpdate(101, 99), by: { id: "agent" } }).ok).toBe(true);
 });
 
 test("[PROSE-26] sayRedone prefers unreplaced copies, handles multiple copies, and ignores non-redone deletions", () => {
@@ -217,7 +217,7 @@ test("[PROSE-25] brought handles loose text before cell marker, unread skips del
   mergedInto(docB, doneBy(docB, (t) => { t.insert(r1At, "x"); t.insertEmbed(r1At + 1, markerOf({ type: "cell", column: "c_new" })); t.insert(r1At + 2, "b"); t.insertEmbed(r1At + 3, markerOf({ type: "textblock", id: "pn", kind: "paragraph" })); }));
   expect(blocksIn(docFrom(proseModel.state(docB)).getText(TEXT))[0]?.child(0).childCount).toBe(2);
   const docU = writtenAs("hi");
-  expect([proseModel.merge(docU, doneBy(docU, (_t, yjs) => { spansOf(yjs).set("k", "bad"); spansOf(yjs).delete("k"); })).ok, LOOK, proseModel.merge(docU, doneBy(docU, (_t, yjs) => { yjs.getMap("look").set("bad", 1); })).ok]).toStrictEqual([true, "look", false]);
+  expect([proseModel.merge(docU, { update: doneBy(docU, (_t, yjs) => { spansOf(yjs).set("k", "bad"); spansOf(yjs).delete("k"); }), by: { id: "user" } }).ok, LOOK, proseModel.merge(docU, { update: doneBy(docU, (_t, yjs) => { yjs.getMap("look").set("bad", 1); }), by: { id: "user" } }).ok]).toStrictEqual([true, "look", false]);
   const past = new Y.Doc();
   past.getText(TEXT).insert(0, "loose");
   expect(proseModel.restore(writtenAs("now"), [Y.encodeStateAsUpdate(past)])).not.toBeNull();

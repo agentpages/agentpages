@@ -5,7 +5,8 @@ import * as Y from "yjs";
 import type { Typist } from "../support/doc-company.ts";
 import { box, editing, mounted, others, paste, press, reset, type } from "../support/doc-editor.ts";
 import { linesOf, pairOn, passForYjs } from "../support/doc-pair.ts";
-import { caretAfter, cellsBetween, click, editingTable, posOf } from "../support/doc-tables.ts";
+import { caretAfter, click, posOf } from "../support/doc-caret.ts";
+import { cellsBetween, editingTable } from "../support/doc-tables.ts";
 
 const query = (root: ParentNode, selector: string): HTMLElement => {
   const found = root.querySelector(selector);

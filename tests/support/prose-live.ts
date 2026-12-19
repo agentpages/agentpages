@@ -1,9 +1,10 @@
-import type { LiveChange, LiveDocument, LiveEdited, LiveVerdict } from "@agentpages/protocol";
-import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
+import type { LiveBrought, LiveChange, LiveDocument, LiveEdited, LiveVerdict } from "@agentpages/protocol";
+import { proseModel, runsIn, sayRedone, spansOf, TEXT } from "@agentpages/prose";
 import { vi } from "vitest";
 import * as Y from "yjs";
 import { NAMES } from "./prose.ts";
 import { type Letters, textAt } from "./body.ts";
+import { isObject } from "./json.ts";
 
 /** The most bytes of an update that a Store of the tests takes. */
 export const MAX_UPDATE_BYTES = 100_000;
@@ -36,6 +37,9 @@ export const readText = (document: LiveDocument, kind = "document"): string => {
   return isText(shown) ? shown.text : "";
 };
 
+/** The lines of a document that say words. */
+export const linesOf = (document: Kept): string[] => readText(document).split("\n").filter((line) => line !== "" && !line.startsWith("@"));
+
 /** A Yjs document that holds a state. */
 export const docFrom = (state: Uint8Array): Y.Doc => {
   const yjs = new Y.Doc();
@@ -43,8 +47,15 @@ export const docFrom = (state: Uint8Array): Y.Doc => {
   return yjs;
 };
 
+type Asked = Parameters<typeof proseModel.edit>[1];
+
+const askedFor = (edit: object, maxUpdateBytes = MAX_UPDATE_BYTES): Asked => ({ edit: { ...edit, names: NAMES }, by: { id: "agent" }, maxUpdateBytes });
+
 /** What the Store asks the model for an agent's ops. */
-export const editing = (ops: unknown): { edit: unknown; maxUpdateBytes: number } => ({ edit: { ops, names: NAMES }, maxUpdateBytes: MAX_UPDATE_BYTES });
+export const editing = (ops: unknown): Asked => askedFor({ ops });
+
+/** What the model says when the Store asks it for a thread on letters, or for ops with how they are made. */
+export const asking = (document: LiveDocument, ...[edit, maxUpdateBytes]: [object, number?]): LiveVerdict<LiveEdited> => proseModel.edit(document, askedFor(edit, maxUpdateBytes));
 
 /** A live document that an agent wrote as Markdown. */
 export const writtenAs = (markdown: string): Kept => {
@@ -67,21 +78,29 @@ export const doneBy = (document: LiveDocument, change: (text: Y.Text, yjs: Y.Doc
   return made.update;
 };
 
+const AGENT: LiveBrought["by"] = { id: "agent" };
+
 /** A person at a document, with undo as an editor has it, who sees nothing that others do meanwhile. */
-export const personAt = (document: Kept): { text: Y.Text; history: Y.UndoManager; save: () => void } => {
+export const personAt = (document: Kept, by = AGENT): { text: Y.Text; history: Y.UndoManager; save: () => void } => {
   const yjs = docFrom(proseModel.state(document));
   const text = yjs.getText(TEXT);
-  const history = new Y.UndoManager(text);
+  const history = new Y.UndoManager([text, spansOf(yjs)]);
   history.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], most: Infinity }); });
-  return { text, history, save: () => { mergedInto(document, Y.encodeStateAsUpdate(yjs, Y.encodeStateVector(docFrom(proseModel.state(document))))); } };
+  return { text, history, save: () => { mergedAs(document, { update: Y.encodeStateAsUpdate(yjs, Y.encodeStateVector(docFrom(proseModel.state(document)))), by }); } };
 };
 
-/** A change that a person's update makes. It is saved. */
-export const mergedInto = (document: Kept, update: Uint8Array): LiveChange | null => {
-  const change = worked(proseModel.merge(document, update));
+/** What the model says of an update of an agent's. */
+export const merging = (document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null> => proseModel.merge(document, { update, by: AGENT });
+
+/** A change that someone's update makes. It is saved. */
+export const mergedAs = (document: Kept, brought: LiveBrought): LiveChange | null => {
+  const change = worked(proseModel.merge(document, brought));
   save(document, change);
   return change;
 };
+
+/** A change that an update makes which says nothing of who wrote it. It is saved. */
+export const mergedInto = (document: Kept, update: Uint8Array): LiveChange | null => mergedAs(document, { update, by: AGENT });
 
 /** Merges updates, and returns what was repaired after each. */
 export const noticesOf = (document: Kept, ...updates: Uint8Array[]): (string[] | undefined)[] => updates.map((update) => mergedInto(document, update)?.notices);
@@ -147,7 +166,7 @@ const moveSaid = (item: Y.Item, [from, to]: [number, number]): void => {
   const { content, parentSub } = item;
   if (!(content instanceof Y.ContentAny) || !/^\d+\.\d+$/u.test(parentSub ?? "")) return;
   item.parentSub = String(parentSub).replace(new RegExp(`^${String(from)}\\.`, "u"), `${String(to)}.`);
-  content.arr = content.arr.map((value) => String(value).replace(`.${String(from)}.`, `.${String(to)}.`));
+  content.arr = content.arr.map((value) => (isObject(value) ? value : String(value).replace(`.${String(from)}.`, `.${String(to)}.`)));
 };
 
 const moveStruct = (struct: Struct, clients: [number, number]): void => {

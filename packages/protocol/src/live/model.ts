@@ -1,3 +1,5 @@
+import type { DocNames } from "../documents/types.js";
+
 /** A live document as the Store keeps it. */
 export interface LiveDocument {
   /**
@@ -15,6 +17,26 @@ export interface LiveChange {
   update: Uint8Array;
   /** What the model repaired, each in words for a person or an agent. Empty when it repaired nothing. */
   notices: string[];
+}
+
+/** Who writes: a viewer's id on the page, or `agent`, and what they are called. */
+export interface LiveAuthor {
+  id: string;
+  name?: string;
+}
+
+/** What an agent asks of a model, in the form the model defines, and in whose name. */
+export interface LiveAsked {
+  edit: unknown;
+  by: LiveAuthor;
+  /** The most bytes of one update. The edit itself can be of any size, but it brings nothing that an editor could not write again in updates of at most so many. */
+  maxUpdateBytes: number;
+}
+
+/** An update that a client asks a model to merge, and in whose name. */
+export interface LiveBrought {
+  update: Uint8Array;
+  by: LiveAuthor;
 }
 
 /** Why a model refuses what it was asked. `message` says it in words an agent can act on. */
@@ -84,18 +106,18 @@ export interface LiveModel {
   writers(document: LiveDocument, update: Uint8Array): readonly string[];
   /**
    * The document with an update of a client merged in, and repaired if that leaves it broken. An update that cannot
-   * be read, or that builds on one the document does not hold, or that says something else under an id the document has, is `InvalidParams`: the client sends it no more.
+   * be read, or that builds on one the document does not hold, or that says something else under an id the document has, or that writes in the name of someone else, is `InvalidParams`:
+   * the client sends it no more.
    */
-  merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
+  merge(document: LiveDocument, brought: LiveBrought): LiveVerdict<LiveChange | null>;
   /** The document made what `earlier`, the parts of one of its revisions, hold. What `earlier` lacks is removed again. */
   restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
-  /**
-   * The document after an agent's edit, whose form the model defines. The edit itself can be of any size, but it
-   * brings nothing that an editor could not write again in updates of at most `maxUpdateBytes`.
-   */
-  edit(document: LiveDocument, asked: { edit: unknown; maxUpdateBytes: number }): LiveVerdict<LiveEdited>;
+  /** The document after an agent's edit. */
+  edit(document: LiveDocument, asked: LiveAsked): LiveVerdict<LiveEdited>;
   /** What an agent asked to see of a document, which may not exist yet. The model defines the form of both. */
   read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
+  /** The words that carry each comment thread, by the id of the thread. A thread whose words are all gone has none. `names` is what the document can name now. */
+  anchors(document: LiveDocument, names: DocNames): Record<string, string>;
   /** How it turns documents into files and back. A model without it makes no files. */
   files?: LiveFiles;
 }

@@ -77,6 +77,9 @@ export const embedOn =
     element.append(frame);
     const mounted = mount({ ...serving, frame, version, access, on, open: opener({ ...serving, id }, new URL(src).origin) });
     return {
+      threads: (threads) => {
+        mounted.threads(threads);
+      },
       close: () => mounted.close(),
       remove: () => {
         void mounted.close();

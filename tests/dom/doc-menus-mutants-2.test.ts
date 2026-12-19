@@ -94,7 +94,7 @@ test("[DOC-76] block handle ignores pointer on read-only or touch editors and fo
   let coarse = false;
   stubTouch(() => coarse);
   stubStyle();
-  const reader = mounted("read");
+  const reader = mounted({ access: "read" });
   reset(reader);
   const first = childAt(box(reader), 0);
   stubPoint([[0, 10, first]]);

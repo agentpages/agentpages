@@ -71,7 +71,7 @@ test("[REL-16] what was typed before a page was read again can be undone and don
 });
 
 test("[REL-16] a person who may only read sees what others wrote before and after the page was read again", () => {
-  const editor = mounted("read");
+  const editor = mounted({ access: "read" });
   write(textIn(editor.stored), ["a"]);
   reset(editor);
   textAt(textIn(editor.stored), 0).insert(1, "b");

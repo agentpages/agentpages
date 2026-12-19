@@ -382,6 +382,15 @@ export interface Change {
     update?: string;
 }
 
+// @public
+export interface CommentsCompose {
+    // (undocumented)
+    anchor: DocLetters;
+    // (undocumented)
+    quote: string;
+    tab?: string;
+}
+
 // @public (undocumented)
 export interface CommentsListParams {
     // (undocumented)
@@ -391,47 +400,55 @@ export interface CommentsListParams {
     // (undocumented)
     pageId: string;
     // (undocumented)
+    since?: number;
+    // (undocumented)
     status?: Thread["status"];
+    // (undocumented)
+    to?: "agent";
 }
 
 // @public (undocumented)
 export interface CommentsListResult {
     // (undocumented)
     nextCursor?: string;
+    seq: number;
     // (undocumented)
     threads: Thread[];
 }
 
 // @public (undocumented)
-export interface CommentsReplyParams {
+export interface CommentsReactParams extends ThreadNamed {
+    // (undocumented)
+    emoji: Reaction["emoji"];
+    // (undocumented)
+    entryId: string;
+}
+
+// @public (undocumented)
+export interface CommentsReplyParams extends ThreadNamed {
+    // (undocumented)
+    body: string;
+}
+
+// @public
+export interface CommentsSelect {
+    // (undocumented)
+    threadId: string;
+}
+
+// @public (undocumented)
+export interface CommentsStartParams {
+    // (undocumented)
+    anchor?: DocAnchor;
     // (undocumented)
     body: string;
     // (undocumented)
     opId: string;
     // (undocumented)
     pageId: string;
-    // (undocumented)
-    threadId: string;
-}
-
-// @public (undocumented)
-export interface CommentsResolveParams {
-    // (undocumented)
-    opId: string;
-    // (undocumented)
-    pageId: string;
-    // (undocumented)
-    threadId: string;
-}
-
-// @public (undocumented)
-export interface CommentsStartParams extends Presented {
-    // (undocumented)
-    body: string;
-    // (undocumented)
-    opId: string;
     // (undocumented)
     quote?: string;
+    tab?: string;
 }
 
 // @public (undocumented)
@@ -442,13 +459,28 @@ export interface CommentsTools {
         result: CommentsListResult;
     };
     // (undocumented)
+    comments_react: {
+        params: CommentsReactParams;
+        result: Thread;
+    };
+    // (undocumented)
+    comments_reopen: {
+        params: ThreadNamed;
+        result: Thread;
+    };
+    // (undocumented)
     comments_reply: {
         params: CommentsReplyParams;
         result: Thread;
     };
     // (undocumented)
     comments_resolve: {
-        params: CommentsResolveParams;
+        params: ThreadNamed;
+        result: Thread;
+    };
+    // (undocumented)
+    comments_start: {
+        params: CommentsStartParams;
         result: Thread;
     };
 }
@@ -558,6 +590,9 @@ export const DOC_KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "
 export const DOC_WIDTHS: readonly ["normal", "wide"];
 
 // @public
+export type DocAnchor = DocQuote | DocPlaces | DocLetters;
+
+// @public
 export interface DocAttrs {
     // (undocumented)
     align?: (typeof DOC_ALIGNS)[number];
@@ -591,12 +626,28 @@ export interface DocCellAttrs {
 }
 
 // @public
+export type DocChange = DocEditing | DocCommenting;
+
+// @public
+export const DocChangeSchema: Schema<DocChange>;
+
+// @public
 export const docCollections: () => Record<typeof TABS | typeof ENUMS | typeof PEOPLE, {
     schema: JsonSchema;
 }>;
 
 // @public (undocumented)
 export type DocColor = (typeof DOC_COLORS)[number];
+
+// @public
+export interface DocCommenting {
+    // (undocumented)
+    anchor: DocAnchor;
+    // (undocumented)
+    names: DocNames;
+    // (undocumented)
+    thread: string;
+}
 
 // @public
 export type DocContent = {
@@ -611,10 +662,8 @@ export interface DocEditing {
     names: DocNames;
     // (undocumented)
     ops: DocOp[];
+    suggest?: boolean;
 }
-
-// @public
-export const DocEditingSchema: Schema<DocEditing>;
 
 // @public (undocumented)
 export interface DocEditParams {
@@ -624,6 +673,8 @@ export interface DocEditParams {
     ops: DocOp[];
     // (undocumented)
     pageId: string;
+    // (undocumented)
+    suggest?: boolean;
     tab?: string;
 }
 
@@ -705,6 +756,12 @@ export interface DocImportResult {
 export type DocKind = (typeof DOC_KINDS)[number];
 
 // @public
+export interface DocLetters {
+    // (undocumented)
+    chars: [string, string];
+}
+
+// @public
 export interface DocLook {
     // (undocumented)
     font?: DocFont;
@@ -745,16 +802,24 @@ export type DocOp = {
     op: "replace";
     target: DocTarget;
     content: DocContent;
+    detach?: string[];
 } & DocGuard) | ({
     op: "delete";
     target: DocTarget;
+    detach?: string[];
 } & DocGuard) | ({
     op: "set";
     target: DocTarget;
 } & DocAttrs & DocCellAttrs & DocPictureAttrs & DocLook) | ({
     op: "format";
     target: DocTarget;
-} & DocStyles);
+} & DocStyles) | {
+    op: "accept";
+    suggestion: string;
+} | {
+    op: "reject";
+    suggestion: string;
+};
 
 // @public
 export interface DocOption {
@@ -969,6 +1034,8 @@ export interface Entry {
     createdAt: string;
     // (undocumented)
     id: string;
+    // (undocumented)
+    reactions?: Reaction[];
 }
 
 // @public
@@ -1294,14 +1361,17 @@ export interface HostOperations {
     // (undocumented)
     comments_list: ForViewer<"comments_list">;
     // (undocumented)
-    comments_reply: ForViewer<"comments_reply">;
+    comments_react: ForViewer<"comments_react">;
+    // (undocumented)
+    comments_reopen: ForViewer<"comments_reopen">;
+    // (undocumented)
+    comments_reply: Sending<"comments_reply">;
     // (undocumented)
     comments_resolve: ForViewer<"comments_resolve">;
+    // Warning: (ae-forgotten-export) The symbol "Sending" needs to be exported by the entry point index.d.ts
+    //
     // (undocumented)
-    comments_start: {
-        params: CommentsStartParams;
-        result: Thread;
-    };
+    comments_start: Sending<"comments_start">;
     // (undocumented)
     pages_heads: {
         params: HeadsParams;
@@ -1525,6 +1595,31 @@ export const listed: (names: readonly string[]) => string;
 export const LIVE_SCHEMAS: ExchangeSchemas<LiveCalls>;
 
 // @public
+export interface LiveAsked {
+    // (undocumented)
+    by: LiveAuthor;
+    // (undocumented)
+    edit: unknown;
+    maxUpdateBytes: number;
+}
+
+// @public
+export interface LiveAuthor {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name?: string;
+}
+
+// @public
+export interface LiveBrought {
+    // (undocumented)
+    by: LiveAuthor;
+    // (undocumented)
+    update: Uint8Array;
+}
+
+// @public
 export interface LiveCalls {
     // (undocumented)
     edit: {
@@ -1610,12 +1705,10 @@ export interface LiveImport {
 
 // @public
 export interface LiveModel {
-    edit(document: LiveDocument, asked: {
-        edit: unknown;
-        maxUpdateBytes: number;
-    }): LiveVerdict<LiveEdited>;
+    anchors(document: LiveDocument, names: DocNames): Record<string, string>;
+    edit(document: LiveDocument, asked: LiveAsked): LiveVerdict<LiveEdited>;
     files?: LiveFiles;
-    merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
+    merge(document: LiveDocument, brought: LiveBrought): LiveVerdict<LiveChange | null>;
     read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
     restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
     state(document: LiveDocument): Uint8Array;
@@ -1844,6 +1937,14 @@ export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute; };
 // @public (undocumented)
 export interface Notifications {
     // (undocumented)
+    "agentpages/comments/compose": {
+        params: CommentsCompose;
+    };
+    // (undocumented)
+    "agentpages/comments/select": {
+        params: CommentsSelect;
+    };
+    // (undocumented)
     "agentpages/frames/receive": {
         params: FrameMessage;
     };
@@ -1862,6 +1963,10 @@ export interface Notifications {
     // (undocumented)
     "agentpages/state/committed": {
         params: Committed;
+    };
+    // (undocumented)
+    "agentpages/view/threads": {
+        params: ViewThreads;
     };
 }
 
@@ -2226,6 +2331,17 @@ export const QUOTE_PATTERN: RegExp;
 export const quoted: (text: string) => string;
 
 // @public
+export interface Reaction {
+    // (undocumented)
+    by: (Viewer | null)[];
+    // (undocumented)
+    emoji: (typeof REACTIONS)[number];
+}
+
+// @public
+export const REACTIONS: readonly ["👍", "❤️", "😄", "🎉", "👀", "✅"];
+
+// @public
 export const received: (value: unknown) => string;
 
 // @public
@@ -2561,6 +2677,8 @@ export interface TeardownParams {
 // @public (undocumented)
 export interface Thread {
     // (undocumented)
+    anchor?: ThreadAnchor;
+    // (undocumented)
     entries: Entry[];
     // (undocumented)
     id: string;
@@ -2568,10 +2686,31 @@ export interface Thread {
     pageId: string;
     // (undocumented)
     quote?: string;
+    seq: number;
     // (undocumented)
     status: "open" | "resolved";
+    to?: "agent";
     // (undocumented)
     version: number;
+    words?: string;
+}
+
+// @public
+export interface ThreadAnchor {
+    // (undocumented)
+    collection: string;
+    // (undocumented)
+    id: string;
+}
+
+// @public
+export interface ThreadNamed {
+    // (undocumented)
+    opId: string;
+    // (undocumented)
+    pageId: string;
+    // (undocumented)
+    threadId: string;
 }
 
 // @public (undocumented)
@@ -2864,6 +3003,15 @@ export interface ViewRevealParams {
     collection: string;
     // (undocumented)
     id: string;
+}
+
+// @public
+export interface ViewThreads {
+    // (undocumented)
+    open: string[];
+    // (undocumented)
+    selected?: string;
+    tab?: string;
 }
 
 // @public

@@ -61,6 +61,7 @@ test.each(CASES)("[LIVE-18] [PROSE-19] [PROSE-46] no letter of a large table is 
   await doc.rest();
   const all = await everywhere(company);
   expect(all.map((text) => [...ROWS, "<t>"].filter((name) => countOf(text, name) !== 1))).toStrictEqual([[], [], []]);
+  await doc.pass(10_000);
   expect(told(one.opened)).toBe("");
 });
 

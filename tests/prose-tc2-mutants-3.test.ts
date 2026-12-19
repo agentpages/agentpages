@@ -4,7 +4,7 @@ import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
 
 const appliedDoc = (doc: Node, op: DocOp): Node => {
-  const outcome = edit(doc, { ops: [op], random: () => 0.25, names: { tabs: [], enums: [], people: [], me: "me" } });
+  const outcome = edit(doc, { ops: [op], random: () => 0.25, names: { tabs: [], enums: [], people: [], me: "me" }, by: { id: "agent" } });
   if ("refusal" in outcome) throw new Error(outcome.refusal.message);
   return outcome.transform.doc;
 };

@@ -172,3 +172,10 @@ describe("a table written anew as Markdown", () => {
     expect(now.notices).toStrictEqual([expect.stringMatching(/^This dropped \(col 3: width=120\), \(row 3: color=green\), \(row 2 col 1: colspan=2\)/u)]);
   });
 });
+
+test("[PROSE-24] rows inserted as lines keep every cell of a line, with bars at its ends or not, and a bar that is escaped is a letter", () => {
+  const wide = docFrom("| a | b | c |\n|---|---|---|\n| d | e | f |");
+  const inserted = done(wide, { op: "insert", at: { blocks: ["a0"], row: 2 }, side: "after", content: { text: "x | y | z\n| p | q \\| r | s\nt" } }).doc;
+
+  expect(textOf(inserted, { kind: "document" }).split("\n").slice(-3)).toStrictEqual(["| x | y | z |", "| p | q \\| r | s |", "| t |  |  |"]);
+});

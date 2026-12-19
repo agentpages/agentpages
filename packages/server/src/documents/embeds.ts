@@ -1,4 +1,4 @@
-import type { DocEditParams, DocNames, DocOp } from "@agentpages/protocol";
+import type { DocChange, DocEditParams, DocNames, DocOp } from "@agentpages/protocol";
 import type { Tx } from "@agentpages/storage";
 import type { Principal } from "../access/principal.js";
 import { edited } from "../live/edit.js";
@@ -43,6 +43,7 @@ interface Editing extends Omit<Parameters<typeof edited>[1], "context" | "edit">
 
 /** An agent's edit of a tab, with the pages it shows by their ids written as their links. */
 export const editedWithLinks = async (tx: Tx, { context, names, ...place }: Editing): ReturnType<typeof edited> => {
-  const ops = await linkedOps(tx, { principal: context.principal, ops: context.params.ops });
-  return ops.ok ? edited(tx, { ...place, context, edit: { ops: ops.value, names } }) : ops;
+  const { ops, suggest = false } = context.params;
+  const linked = await linkedOps(tx, { principal: context.principal, ops });
+  return linked.ok ? edited(tx, { ...place, context, edit: { ops: linked.value, suggest, names } satisfies DocChange }) : linked;
 };

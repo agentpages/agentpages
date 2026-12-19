@@ -31,3 +31,13 @@ export const statusKey = (spot: Spot, status: Thread["status"]): Key => `${statu
 
 /** How often the threads of a page changed. */
 export const headKey = (pageId: string): Key => `${commentsPrefix(pageId)}head`;
+
+const SEQ_DIGITS = 16;
+
+/** A count of changes of the threads of a page, in a form whose order is that of the numbers. */
+export const seqPart = (seq: number): string => String(seq).padStart(SEQ_DIGITS, "0");
+
+/** The threads of a page in the order they last changed, and those of them that wait for the agent. */
+export const changedPrefix = (pageId: string, waiting: boolean): Key => `${commentsPrefix(pageId)}${waiting ? "a/" : "q/"}`;
+
+export const changedKey = ({ pageId, seq, waiting }: { pageId: string; seq: number; waiting: boolean }): Key => `${changedPrefix(pageId, waiting)}${seqPart(seq)}`;

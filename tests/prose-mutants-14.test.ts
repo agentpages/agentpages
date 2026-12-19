@@ -1,7 +1,7 @@
 import * as Y from "yjs";
 import { expect, test } from "vitest";
 import { ReplaceAroundStep, Transform } from "prosemirror-transform";
-import { Fragment, Slice } from "prosemirror-model";
+import { Fragment, type Node, Slice } from "prosemirror-model";
 import { AGAIN, blocksIn, edit, insertBlocks, MOST_CELLS, parseMarkdown, proseModel, schema, stepsWritten, TEXT, undoneNow } from "@agentpages/prose";
 import { blocksOf, docFrom, doneBy, editedIn, idAt, idsOf, mergedInto, writtenAs } from "./support/prose-live.ts";
 
@@ -14,6 +14,9 @@ const makeRandom = (): (() => number) => {
     return state / 2_147_483_647;
   };
 };
+
+const runEdit = (doc: Node, ops: Parameters<typeof edit>[1]["ops"]): ReturnType<typeof edit> =>
+  edit(doc, { ops, random: makeRandom(), names: NO_NAMES, by: { id: "agent" } });
 
 const hashFrom = (result: ReturnType<typeof edit>): string =>
   "refusal" in result ? (/ifHash: "([^"]+)"/u.exec(result.refusal.message)?.[1] ?? "") : "";
@@ -44,11 +47,7 @@ test("[DOC-28] [DOC-33] inserting a row to reach exact MOST_CELLS succeeds", () 
     ),
   );
   const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, rows)]);
-  const result = edit(doc, {
-    ops: [{ op: "insert", at: { blocks: ["t1"], row: height }, side: "after", content: { text: "" } }],
-    random: makeRandom(),
-    names: NO_NAMES,
-  });
+  const result = runEdit(doc, [{ op: "insert", at: { blocks: ["t1"], row: height }, side: "after", content: { text: "" } }]);
   expect("transform" in result).toBe(true);
 });
 
@@ -109,17 +108,9 @@ test("[DOC-28] [DOC-33] replacing a multi-block table cell with markdown-like te
     schema.node("textblock", { id: "b2" }, [schema.text("two")]),
   ]);
   const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [schema.node("row", { id: "r1" }, [cell])])]);
-  const first = edit(doc, {
-    ops: [{ op: "replace", target: { blocks: ["t1"], row: 1, col: 1 }, content: { text: "**bold**" } }],
-    random: makeRandom(),
-    names: NO_NAMES,
-  });
+  const first = runEdit(doc, [{ op: "replace", target: { blocks: ["t1"], row: 1, col: 1 }, content: { text: "**bold**" } }]);
   const hash = hashFrom(first);
-  const result = edit(doc, {
-    ops: [{ op: "replace", target: { blocks: ["t1"], row: 1, col: 1 }, content: { text: "**bold**" }, ifHash: hash }],
-    random: makeRandom(),
-    names: NO_NAMES,
-  });
+  const result = runEdit(doc, [{ op: "replace", target: { blocks: ["t1"], row: 1, col: 1 }, content: { text: "**bold**" }, ifHash: hash }]);
   expect(result).toMatchObject({ notices: [expect.stringContaining("Markdown")] });
   expect(textFrom(result)).toBe("**bold**");
 });
@@ -127,11 +118,7 @@ test("[DOC-28] [DOC-33] replacing a multi-block table cell with markdown-like te
 test("[DOC-28] [DOC-33] inserting plain text at the end of a table cell emits no notices", () => {
   const cell = schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b1" }, [schema.text("one")])]);
   const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [schema.node("row", { id: "r1" }, [cell])])]);
-  const result = edit(doc, {
-    ops: [{ op: "insert", at: { blocks: ["t1"], row: 1, col: 1 }, side: "end", content: { text: " two" } }],
-    random: makeRandom(),
-    names: NO_NAMES,
-  });
+  const result = runEdit(doc, [{ op: "insert", at: { blocks: ["t1"], row: 1, col: 1 }, side: "end", content: { text: " two" } }]);
   expect(result).toMatchObject({ notices: [] });
 });
 
@@ -155,7 +142,7 @@ test("[DOC-28] [DOC-33] targeting out-of-bounds row or col is refused with cell_
     { blocks: ["t1"], row: 1, col: 0 },
     { blocks: ["t1"], row: 1, col: 2 },
   ]) {
-    expect(edit(doc, { ops: [{ op: "replace", target, content: { text: "x" } }], random: makeRandom(), names: NO_NAMES })).toMatchObject({ refusal: { code: "cell_none" } });
+    expect(runEdit(doc, [{ op: "replace", target, content: { text: "x" } }])).toMatchObject({ refusal: { code: "cell_none" } });
   }
 });
 
@@ -181,11 +168,7 @@ test("[DOC-33] [PROSE-25] a paragraph before an orphaned table body does not swa
 test("[DOC-28] [DOC-33] deleting the only row of a table removes the table completely", () => {
   const cell = schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b1" }, [schema.text("only")])]);
   const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [schema.node("row", { id: "r1" }, [cell])])]);
-  const result = edit(doc, {
-    ops: [{ op: "delete", target: { blocks: ["t1"], row: 1 }, force: true }],
-    random: makeRandom(),
-    names: NO_NAMES,
-  });
+  const result = runEdit(doc, [{ op: "delete", target: { blocks: ["t1"], row: 1 }, force: true }]);
   expect(textFrom(result)).toBe("");
   expect(countFrom(result)).toBe(0);
 });
@@ -194,25 +177,17 @@ test("[DOC-28] [DOC-33] two ops deleting the same table row in one edit are refu
   const row1 = schema.node("row", { id: "r1" }, [schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b1" }, [schema.text("a")])])]);
   const row2 = schema.node("row", { id: "r2" }, [schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b2" }, [schema.text("b")])])]);
   const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [row1, row2])]);
-  const result = edit(doc, {
-    ops: [
-      { op: "delete", target: { blocks: ["t1"], row: 1 }, force: true },
-      { op: "delete", target: { blocks: ["t1"], row: 1 }, force: true },
-    ],
-    random: makeRandom(),
-    names: NO_NAMES,
-  });
+  const result = runEdit(doc, [
+    { op: "delete", target: { blocks: ["t1"], row: 1 }, force: true },
+    { op: "delete", target: { blocks: ["t1"], row: 1 }, force: true },
+  ]);
   expect(result).toMatchObject({ refusal: { message: expect.stringContaining("same") as unknown } });
 });
 
 test("[DOC-28] [DOC-33] inserting a row with trailing empty cells and outer newlines trims both", () => {
   const cell = schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b1" }, [schema.text("a")])]);
   const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [schema.node("row", { id: "r1" }, [cell])])]);
-  const result = edit(doc, {
-    ops: [{ op: "insert", at: { blocks: ["t1"], row: 1 }, side: "after", content: { markdown: "\n| b | | |\n" } }],
-    random: makeRandom(),
-    names: NO_NAMES,
-  });
+  const result = runEdit(doc, [{ op: "insert", at: { blocks: ["t1"], row: 1 }, side: "after", content: { markdown: "\n| b | | |\n" } }]);
   expect(textFrom(result)).toBe("ab");
   expect(rowsFrom(result)).toBe(2);
 });

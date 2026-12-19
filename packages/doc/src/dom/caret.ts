@@ -32,4 +32,4 @@ export const followed = (edit: Transaction, was: EditorState): Transaction => {
 };
 
 /** Puts the caret where it was in another copy of the document. */
-export const placeCaret = ({ doc, tr }: EditorState, caret: Caret): Transaction => tr.setSelection(placeIn(doc, caret));
+export const placeCaret = ({ doc, tr }: Pick<EditorState, "doc" | "tr">, caret: Caret): Transaction => tr.setSelection(placeIn(doc, caret));

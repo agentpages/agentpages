@@ -1,9 +1,7 @@
 import { expect, test } from "vitest";
-import { agentDoes, entriesOf, insertAt, invalid, merging, type Open, personPuts, readingOf, saying, thing } from "./support/things-live.ts";
-import { kept, MAX_UPDATE_BYTES, refusalOf } from "./support/prose-live.ts";
+import { agentDoes, entriesOf, insertAt, invalid, merging, type Open, personPuts, readingOf, saying, thing, withEdit } from "./support/things-live.ts";
+import { kept, refusalOf } from "./support/prose-live.ts";
 import { grouped, shape, sheetsOf, sheetWith, SHEETS } from "./support/sheets.ts";
-
-const withEdit = (edit: unknown): { edit: unknown; maxUpdateBytes: number } => ({ edit, maxUpdateBytes: MAX_UPDATE_BYTES });
 
 const refused = (sheet: Open<unknown>, ...ops: unknown[]): unknown => refusalOf(SHEETS.model.edit(sheet, withEdit(ops)));
 
@@ -119,7 +117,7 @@ test("[THING-12] things stand at most 64 deep in each other, however they get th
   merging(sheet, first);
 
   expect(answers).toStrictEqual(["done", { ...deep, message: "end would be more than 64 deep in others. Put it in one that is less deep." }, { ...deep, message: "Things may be 64 deep in each other, and these are deeper." }]);
-  expect(refusalOf(sheet.of.model.merge(sheet, second))).toStrictEqual(deep);
+  expect(refusalOf(sheet.of.model.merge(sheet, { update: second, by: { id: "agent" } }))).toStrictEqual(deep);
 });
 
 const texts = (count: number): object[] => Array.from({ length: count }, () => ({ kind: "text" }));
@@ -131,6 +129,6 @@ test("[THING-12] a sheet holds as many elements as its host lets it, and one tha
 
   expect(refused(sheet, insert(...texts(2)))).toStrictEqual({ error: "LimitExceeded", code: "limit", message: "elements would hold 42 and may hold 40: delete 2, or add as many fewer." });
   expect(refused(sheet, { op: "delete", root: "elements", ids: ["a"], force: true }, insert(...texts(1)))).toBe("done");
-  expect(refusalOf(SHEETS.model.merge(sheet, more))).toMatchObject({ code: "limit" });
-  expect([less, personPuts(sheet, { "a/color": "#112233" })].map((update) => refusalOf(smaller.merge(sheet, update)))).toStrictEqual(["done", "done"]);
+  expect(refusalOf(SHEETS.model.merge(sheet, { update: more, by: { id: "agent" } }))).toMatchObject({ code: "limit" });
+  expect([less, personPuts(sheet, { "a/color": "#112233" })].map((update) => refusalOf(smaller.merge(sheet, { update, by: { id: "agent" } })))).toStrictEqual(["done", "done"]);
 });

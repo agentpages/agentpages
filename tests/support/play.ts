@@ -1,4 +1,4 @@
-import { asAgent, passForYjs, type Random, readByAgent, sameYjs, seeded, together, type Typist } from "./doc-company.ts";
+import { asAgent, passForYjs, type Random, readByAgent, sameYjs, seeded, type Gathering, together, type Typist } from "./doc-company.ts";
 import { runsIn } from "@agentpages/prose";
 import * as Y from "yjs";
 import { page, told } from "./doc-editor.ts";
@@ -121,9 +121,13 @@ export interface Setting {
   turn: (play: Play, at: number) => Promise<void>;
   alphabet?: Alphabet;
   /** What the agent writes before anyone else does. */
-  start?: string;
+  start?: string | undefined;
+  /** What each person reviews the document with. */
+  sources?: Gathering["sources"];
   /** The most bytes of an update that the Store takes. */
   maxUpdateBytes?: number;
+  /** What goes around the last turn. */
+  around?: (play: Play, lastTurn: () => Promise<void>) => Promise<void>;
   /** Whether the document has a second tab. */
   hasTabs?: boolean;
 }
@@ -135,6 +139,15 @@ const sameFrom = (seed: number): void => {
   sameYjs(seed);
   if (new Y.Doc().clientID !== clientID) throw new Error("Import the play before Yjs, or it is another one in every run.");
   sameYjs(seed);
+};
+
+/** Makes the second tab, and writes what is there before anyone else does. */
+const begun = async ({ doc }: Play, { hasTabs, start }: Pick<Setting, "hasTabs" | "start">): Promise<void> => {
+  if (hasTabs === true) {
+    await call(doc.target, committed(6999, [SECOND_TAB]));
+    await doc.rest();
+  }
+  if (start !== undefined) await asAgent(doc, docEdit(4999, { op: "insert", at: { root: true }, side: "end", content: { markdown: start } }));
 };
 
 /** Who still has edits to save, and what they are told of it. */
@@ -151,18 +164,14 @@ const settled = async (doc: Play["doc"], rests = 50): Promise<void> => {
 };
 
 /** Plays all turns, and lets everything arrive. What nobody caught until the test ends is among what was reported. */
-export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI, start, maxUpdateBytes, hasTabs = false }: Setting): Promise<Play> => {
+export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI, start, sources, maxUpdateBytes, hasTabs = false, around = (_play, lastTurn) => lastTurn() }: Setting): Promise<Play> => {
   sameFrom(seed);
   const random = seeded(seed);
   const tabs = hasTabs ? ["main", SECOND] : ["main"];
-  const play: Play = { doc: await together({ viewers, random, ...(maxUpdateBytes !== undefined && { maxUpdateBytes }) }), random, alphabet, typed: new Set(), removed: new Set(), commits: 0, tabs, tab: "main" };
+  const play: Play = { doc: await together({ viewers, random, ...(sources && { sources }), ...(maxUpdateBytes !== undefined && { maxUpdateBytes }) }), random, alphabet, typed: new Set(), removed: new Set(), commits: 0, tabs, tab: "main" };
   notingUncaught(play.doc.reported);
-  if (hasTabs) {
-    await call(play.doc.target, committed(6999, [SECOND_TAB]));
-    await play.doc.rest();
-  }
-  if (start !== undefined) await asAgent(play.doc, docEdit(4999, { op: "insert", at: { root: true }, side: "end", content: { markdown: start } }));
-  await inTurn([...Array.from({ length: turns }).keys()], (at) => turn(play, at));
+  await begun(play, { hasTabs, start });
+  await inTurn([...Array.from({ length: turns }).keys()], (at) => (at === turns - 1 ? around(play, () => turn(play, at)) : turn(play, at)));
   await settled(play.doc);
   await rejectionsSaid();
   return play;

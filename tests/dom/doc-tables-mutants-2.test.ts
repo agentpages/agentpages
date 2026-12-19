@@ -3,7 +3,8 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { box, editing, type Editor, others, press, reset } from "../support/doc-editor.ts";
-import { caretAfter, cellsBetween, click, editingTable, posOf } from "../support/doc-tables.ts";
+import { caretAfter, click, posOf } from "../support/doc-caret.ts";
+import { cellsBetween, editingTable } from "../support/doc-tables.ts";
 import { markerOf } from "../support/prose-live.ts";
 
 const dragBorder = (cell: Element, { from, to }: { from: number; to: number }): void => {

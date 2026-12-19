@@ -1,5 +1,5 @@
-import type { Files, Frames, LiveFollower } from "@agentpages/client";
-import { type DocEditor, mountDocEditor } from "@agentpages/doc";
+import type { LiveFollower } from "@agentpages/client";
+import { type DocEditor, type EditorPorts, mountDocEditor } from "@agentpages/doc";
 import type { Node } from "prosemirror-model";
 import { AllSelection, NodeSelection, type Selection, TextSelection } from "prosemirror-state";
 import { onTestFinished } from "vitest";
@@ -30,13 +30,24 @@ export interface Editor extends DocEditor {
   links: string[];
 }
 
-/** An editor that has read nothing yet. */
-export const mounted = (
-  access: Parameters<typeof mountDocEditor>[1]["access"] = "write",
-  options: { files?: Files; frames?: Frames; scriptsOrigin?: string } = {},
-): Editor => {
+/** Who is at an editor: whether they can change the document, its files, its frames, and what they review it with. */
+export type Sources = Partial<Pick<EditorPorts, "access" | "files" | "frames" | "threads" | "identity" | "scriptsOrigin">>;
+
+/** An editor on the page until the test ends, with the first tab open. */
+export const onPage = (ports: Omit<EditorPorts, "scriptsOrigin" | "first"> & { scriptsOrigin?: string }): DocEditor & { element: HTMLElement } => {
   const element = document.createElement("main");
   document.body.append(element);
+  const editor = mountDocEditor(element, { scriptsOrigin: SCRIPTS_ORIGIN, ...ports, first: "main" });
+  onTestFinished(() => {
+    editor.close();
+    element.remove();
+  });
+  return { ...editor, element };
+};
+
+/** An editor that has read nothing yet. */
+export const mounted = (first: EditorPorts["access"] | Sources = {}, options: Omit<Sources, "access"> = {}): Editor => {
+  const { access = "write", ...sources }: Sources = typeof first === "string" ? { access: first, ...options } : first;
   const [timers, { state, sent, followers, stopped, answering }] = [manualTimers(), fakeLive(MAX_UPDATE_BYTES)];
   let drawn = 0;
   const random = (): number => {
@@ -47,17 +58,13 @@ export const mounted = (
   const openLink = (url: string): void => {
     links.push(url);
   };
-  const editor = mountDocEditor(element, { state, timers, random, access, openLink, scriptsOrigin: SCRIPTS_ORIGIN, first: "main", ...options });
-  onTestFinished(() => {
-    editor.close();
-    element.remove();
-  });
+  const editor = onPage({ state, timers, random, access, openLink, ...sources });
   const follower = (): LiveFollower => {
     const last = followers.at(-1);
     if (last === undefined) throw new Error("Nothing is followed.");
     return last;
   };
-  return { ...editor, element, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length, stopped, answering, links };
+  return { ...editor, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length, stopped, answering, links };
 };
 
 /** The element a person types in. */
@@ -109,8 +116,8 @@ export const others = ({ follower, stored }: Editor, act: (body: Y.Text) => void
  * The editor of a page with a block for each line: `b1`, `b2` and so on. A line is indented by two spaces for each depth, begins
  * as Markdown does, or with `$` for code and `::` for a pending block, and has `|` where the cursor is, or at either end of what is selected.
  */
-export const editing = (written: string[]): Editor => {
-  const editor = mounted();
+export const editing = (written: string[], sources: Sources = {}): Editor => {
+  const editor = mounted(sources);
   const lines = written.map(lineOf);
   write(textIn(editor.stored), written);
   reset(editor);

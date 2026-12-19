@@ -1,39 +1,32 @@
 import type { Transform } from "prosemirror-transform";
-import * as Y from "yjs";
-import { lettersAt, yjsOf } from "./again.js";
-import { othersOf, type LetterRead, takenOut } from "./copies.js";
-import { editsWrites, endsOf } from "./edits.js";
+import type * as Y from "yjs";
+import { isSince, lettersAt, nextOf, yjsOf } from "./again.js";
+import { type LetterRead, othersOf, takenOut } from "./copies.js";
 import { cutToFit } from "./fitted.js";
 import { noMoves } from "./held.js";
-import { changeSaid } from "./said.js";
-import type { Editing } from "./stepwise.js";
-import { allWritten, type TextWrite, type YjsWrite, type Writing } from "./writing.js";
-
-/** What writes some edits, and says which blocks they moved and which letters have spans. */
-const saidWrites = function* (text: Y.Text, editing: Editing): Generator<TextWrite> {
-  yield* editsWrites(text, editing);
-  const ends = endsOf(editing.edits);
-  if (ends !== null) yield* changeSaid(text, { moves: editing.moves, was: ends[0], now: ends[1] });
-};
+import { puttingIn } from "./puts.js";
+import { saidWrites } from "./said.js";
+import { allWritten, type Writing, type YjsWrite } from "./writing.js";
 
 /**
- * Writes into a text what an editor did. What that took away then goes with every copy of it. Returns whether copies
- * went that the editor still shows.
+ * Writes into a text what an editor did, and at once which spans its new letters have. What it took away then goes with
+ * every copy of it. Returns whether copies went that the editor still shows.
  */
 export const stepsWritten = (text: Y.Text, [edits, writing]: [readonly Transform[], Writing]): boolean => {
   const yjs = yjsOf(text);
-  const [first, gone]: [number, LetterRead[][]] = [Y.getState(yjs.store, yjs.clientID), []];
+  const [since, { noted, closing }] = [nextOf(yjs), puttingIn(yjs)];
+  const gone: LetterRead[][] = [];
   let rid = 0;
   const writes = function* (): Generator<YjsWrite> {
-    for (const write of saidWrites(text, { edits, moves: noMoves(), most: writing.most })) {
+    for (const write of saidWrites(text, [{ edits, moves: noMoves(text), most: writing.most }, closing])) {
       const taken = write.takes === undefined ? [] : lettersAt(text, write.takes);
       gone.push(taken);
-      yield* cutToFit(text, { write, taken, most: writing.most });
+      yield* cutToFit(text, { write, taken, most: writing.most }).map(noted);
     }
-    const others = othersOf(text, { gone: gone.flat(), isNew: ({ client, clock }) => client === yjs.clientID && clock >= first });
+    const others = othersOf(text, { gone: gone.flat(), isNew: isSince(since) });
     rid = others.length;
     yield* takenOut(text, others);
   };
-  allWritten(yjs, [writes(), writing]);
+  allWritten(yjs, [writes(), { ...writing, closing }]);
   return rid > 0;
 };

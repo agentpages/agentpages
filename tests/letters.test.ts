@@ -10,7 +10,7 @@ const told = (document: LiveDocument, change: LiveChange | null): unknown =>
   change && { ...change, update: linesIn(change.update), state: linesIn(lettersModel.state({ ...document, parts: [...document.parts, change.update] })) };
 
 const merging = (document: LiveDocument, ...lines: string[]): unknown => {
-  const verdict = lettersModel.merge(document, bytesOf(...lines));
+  const verdict = lettersModel.merge(document, { update: bytesOf(...lines), by: { id: "agent" } });
   return verdict.ok ? told(document, verdict.value) : verdict.refusal;
 };
 
@@ -47,7 +47,7 @@ test("[PKG-9] a restore removes what came since and brings back what was lost un
 });
 
 const editing = (document: LiveDocument, text: unknown): unknown => {
-  const verdict = lettersModel.edit(document, { edit: text, maxUpdateBytes: 256 });
+  const verdict = lettersModel.edit(document, { edit: text, by: { id: "agent" }, maxUpdateBytes: 256 });
   return verdict.ok ? { change: told(document, verdict.value.change), answer: verdict.value.answer } : verdict.refusal;
 };
 
@@ -74,4 +74,11 @@ test("[LIVE-16] the writers of an update are the names before the _ of the lette
   const document = documentOf(["ann_1=h"], ["cat_1="]);
 
   expect(lettersModel.writers(document, bytesOf("ann_1=h", "cat_1=x", "ben_1=i", "ben_2=j", "dan_1=", "d=k", "?"))).toStrictEqual(["ben", "dan"]);
+});
+
+test("[LIVE-17] an update that signs a letter as someone else is refused, though it brings letters of the writer too", () => {
+  const document = documentOf(["a=h"]);
+
+  expect(merging(document, "b=i", "c=o@ann")).toStrictEqual({ error: "InvalidParams", message: "The update signs letters as someone else." });
+  expect(merging(document, "b=i@agent")).toMatchObject({ update: ["b=i"] });
 });

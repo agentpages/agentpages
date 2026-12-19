@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import { chartOf, drawingOf, labelsOf, printMarkdown, proseModel, runsIn } from "@agentpages/prose";
+import { chartOf, drawingOf, edit, labelsOf, printMarkdown, proseModel, runsIn } from "@agentpages/prose";
+import type { DocOp } from "@agentpages/protocol";
 import { atEnd as writing, fence } from "./support/markdown.ts";
-import { doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
-import { done, idsIn, markdownOf, refused, textOf, written } from "./support/prose.ts";
+import { asking, doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, merging, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
+import { AGENT, counting, done, idsIn, markdownOf, NAMES, refused, textOf, written } from "./support/prose.ts";
 import * as Y from "yjs";
 
 const errorsOf = (svg: string): string[] => {
@@ -56,6 +57,16 @@ test("[PROSE-50] [PROSE-11] an agent's caption that is too large for one update 
   expect([askedFor(withCaption("w".repeat(6000)), ["w".repeat(5000), 4000]), askedFor(withCaption("w".repeat(6000)), ["w".repeat(7000), 4000])]).toStrictEqual(["done", "block_too_large"]);
 });
 
+/** The same, as a suggestion of the agent. */
+const suggestedFor = (document: Kept, [caption, maxUpdateBytes]: [string, number]): unknown => {
+  const verdict = asking(document, { ops: [{ op: "set", target: { blocks: idsOf(document) }, caption }], suggest: true }, maxUpdateBytes);
+  return verdict.ok ? "done" : verdict.refusal.code;
+};
+
+test("[PROSE-50] [PROSE-38] a suggested caption too large for one update is refused, and one that fits is made", () => {
+  expect([suggestedFor(withCaption("One"), ["w".repeat(5000), 4000]), suggestedFor(withCaption("One"), ["w".repeat(500), 4000])]).toStrictEqual(["block_too_large", "done"]);
+});
+
 test("[DOC-49] [PROSE-53] a drawing has only what the allow-list has: no script, no foreignObject, no outside references", () => {
   expect(errorsOf('<svg><foreignObject><div>hi</div></foreignObject></svg>')[0]).toContain("<foreignObject> is no element");
   expect(errorsOf('<svg><rect onclick="x()"/></svg>')[0]).toContain("onclick= is not allowed");
@@ -106,7 +117,7 @@ test("[DOC-54] [PROSE-55] a page shown in a document is written and read by its 
 
 const isMergedWith = (attributes: Record<string, unknown>): boolean => {
   const document = kept();
-  return proseModel.merge(document, doneBy(document, (text) => { text.insertEmbed(0, markerOf(attributes)); })).ok;
+  return merging(document, doneBy(document, (text) => { text.insertEmbed(0, markerOf(attributes)); })).ok;
 };
 
 test("[PROSE-50] [PROSE-55] [LIVE-3] an editor's picture or page with an attribute that the schema refuses is not saved", () => {
@@ -148,4 +159,24 @@ test("[PROSE-50] [PROSE-55] a person takes back the removal of a picture and a p
 
   expect(removed).not.toContain("file:");
   expect(withoutIds(document)).toBe(before);
+});
+
+const visualEdit = (doc: Parameters<typeof done>[0], [op, suggest]: [DocOp, boolean]): unknown => {
+  const result = edit(doc, { ops: [op], random: counting(), names: NAMES, by: AGENT, suggest });
+  return "refusal" in result ? result.refusal : markdownOf(result.transform.doc);
+};
+
+const suggestedIn = (doc: Parameters<typeof done>[0], op: DocOp): Parameters<typeof done>[0] => {
+  const result = edit(doc, { ops: [op], random: counting(), names: NAMES, by: AGENT, suggest: true });
+  if ("refusal" in result) throw new Error(result.refusal.message);
+  return result.transform.doc;
+};
+
+test("[PROSE-36] [PROSE-51] a visual is checked as a suggestion would make it, and as it stands while a suggestion of it is open", () => {
+  const line: DocOp = { op: "replace", target: { find: '"bar"' }, content: { text: '"line"' } };
+  const suggested = suggestedIn(written(CHART), line);
+  const rows: DocOp = { op: "replace", target: { find: "Q2,12,9" }, content: { text: "Q2,12,10" } };
+
+  expect([false, true].map((suggest) => visualEdit(suggested, [rows, suggest]))).toStrictEqual([expect.stringContaining("Q2,12,10"), expect.stringContaining("Q2,12,")]);
+  expect(visualEdit(written(CHART), [{ op: "replace", target: { find: '"bar"' }, content: { text: '"pie"' } }, true])).toMatchObject({ code: "visual_invalid" });
 });

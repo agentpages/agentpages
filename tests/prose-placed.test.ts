@@ -1,7 +1,6 @@
-import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { type Kept, mergedInto, readText, refusalOf, startedByTwo } from "./support/prose-live.ts";
+import { type Kept, mergedInto, merging, readText, refusalOf, startedByTwo } from "./support/prose-live.ts";
 import { idBytes, structUpdate, varString } from "./support/forged.ts";
 
 /** Letters of a client that say what they were made right of, or that nothing was there, and what left of. */
@@ -26,6 +25,6 @@ test.each<[string, Uint8Array]>([
   const document = company();
   const before = readText(document);
 
-  expect(refusalOf(proseModel.merge(document, update))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("where they say they were not") as unknown });
+  expect(refusalOf(merging(document, update))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("where they say they were not") as unknown });
   expect(readText(document)).toBe(before);
 });

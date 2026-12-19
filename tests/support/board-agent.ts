@@ -1,5 +1,5 @@
 import { createBoardDocument, readBoard, type Board } from "@agentpages/board";
-import { TOOL_SCHEMAS, type BoardEdited, type BoardLook, type BoardOp, type NewBoardElement, type Schema, validate } from "@agentpages/protocol";
+import { TOOL_SCHEMAS, type BoardEdited, type BoardLook, type BoardOp, type LiveAsked, type NewBoardElement, type Schema, validate } from "@agentpages/protocol";
 import { type Open, readingOf } from "./things-live.ts";
 import { kept, MAX_UPDATE_BYTES, save, worked } from "./prose-live.ts";
 
@@ -10,8 +10,9 @@ const answer = <T>(schema: Schema<T>, result: unknown): T => {
   return check.value;
 };
 
-export const withOps = (ops: unknown[], files: string[] = []): { edit: unknown; maxUpdateBytes: number } => ({
+export const withOps = (ops: unknown[], files: string[] = []): LiveAsked => ({
   edit: { ops, files },
+  by: { id: "agent" },
   maxUpdateBytes: MAX_UPDATE_BYTES,
 });
 

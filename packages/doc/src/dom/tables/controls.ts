@@ -9,12 +9,16 @@ import { addLast, addLine, isMergeable, isSplittable, mergeCells, removeLines, r
 
 type Axis = "row" | "col";
 
+/** Makes the lines that something beside the table adds to its menus. */
+export type MoreLines = (view: EditorView) => HTMLElement[];
+
 /** The controls at the edges of the table of the caret. */
 interface Controls {
   view: EditorView;
   grips: Record<Axis, HTMLButtonElement>;
   adds: Record<Axis, HTMLButtonElement>;
   menu: Floating;
+  more: MoreLines;
 }
 
 const GRIP = 22;
@@ -51,7 +55,7 @@ const LINES: Record<Axis, { before: string; after: string; remove: string }> = {
 };
 
 /** What a menu of a row or a column has. */
-const itemsOf = (view: EditorView, { around, axis }: { around: Around; axis: Axis }): [HTMLButtonElement, ...HTMLElement[]] => {
+const itemsOf = ({ view, more }: Pick<Controls, "view" | "more">, { around, axis }: { around: Around; axis: Axis }): [HTMLButtonElement, ...HTMLElement[]] => {
   const words = LINES[axis];
   const line = (label: string, edit: Edit): HTMLButtonElement => lineButton({ label, act: () => { run(view, edit); } });
   const removing = (label: string, edit: Edit): HTMLButtonElement => lineButton({ label, icon: "trash", act: () => { run(view, edit); } });
@@ -64,16 +68,17 @@ const itemsOf = (view: EditorView, { around, axis }: { around: Around; axis: Axi
     ...cells,
     ...(axis === "col" ? [aligns(view, around)] : []),
     swatches(view, { around, axis }),
+    ...more(view),
     make("hr"),
     removing(words.remove, removeLines(axis)),
     removing("Delete table", removeTable),
   ];
 };
 
-const openMenu = ({ view, menu }: Pick<Controls, "view" | "menu">, { axis, grip }: { axis: Axis; grip: HTMLButtonElement }): void => {
+const openMenu = ({ view, menu, more }: Pick<Controls, "view" | "menu" | "more">, { axis, grip }: { axis: Axis; grip: HTMLButtonElement }): void => {
   const around = aroundIn(view.state);
   if (around === undefined) return;
-  const items = itemsOf(view, { around, axis });
+  const items = itemsOf({ view, more }, { around, axis });
   menu.element.replaceChildren(...items);
   menu.show(grip.getBoundingClientRect());
   items[0].focus();
@@ -129,11 +134,11 @@ const follow = (controls: Controls): void => {
   adds.row.style.width = `${String(right - shown.left)}px`;
 };
 
-const controlsOf = (view: EditorView): Controls => {
+const controlsOf = (view: EditorView, more: MoreLines): Controls => {
   const menu = createFloating({ editor: view.dom, attributes: { role: "menu", "aria-label": "Table", class: "floating lines table-menu" }, leave: () => { view.focus(); } });
   menu.element.addEventListener("click", () => { menu.hide(); });
   const grip = (axis: Axis): HTMLButtonElement => {
-    const button = iconButton({ label: axis === "row" ? "Row menu" : "Column menu", icon: "grip", act: () => { openMenu({ view, menu }, { axis, grip: button }); } });
+    const button = iconButton({ label: axis === "row" ? "Row menu" : "Column menu", icon: "grip", act: () => { openMenu({ view, menu, more }, { axis, grip: button }); } });
     button.className = `table-grip ${axis}`;
     return button;
   };
@@ -142,7 +147,7 @@ const controlsOf = (view: EditorView): Controls => {
     button.className = `table-add ${axis}`;
     return button;
   };
-  const controls: Controls = { view, menu, grips: { row: grip("row"), col: grip("col") }, adds: { row: add("row"), col: add("col") } };
+  const controls: Controls = { view, menu, more, grips: { row: grip("row"), col: grip("col") }, adds: { row: add("row"), col: add("col") } };
   for (const element of [controls.grips.row, controls.grips.col, controls.adds.row, controls.adds.col]) {
     element.addEventListener("mousedown", (event) => { event.preventDefault(); });
     view.dom.after(element);
@@ -151,10 +156,10 @@ const controlsOf = (view: EditorView): Controls => {
 };
 
 /** Quiet controls at the edges of a table: a grip above the column and before the row of the caret, with a menu each, and a bar to add a column or a row at the end. */
-export const controls = (): Plugin =>
+export const controls = (more: MoreLines): Plugin =>
   new Plugin({
     view: (view) => {
-      const shown = controlsOf(view);
+      const shown = controlsOf(view, more);
       const again = (): void => { follow(shown); };
       const stop = listen(window, { resize: again, scroll: again });
       const scrolled = listen(view.dom, { scroll: again, focusin: again, focusout: again });
