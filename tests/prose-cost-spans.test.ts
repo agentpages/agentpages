@@ -3,6 +3,7 @@ import type { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
 import { writeEdit } from "./support/body.ts";
 import { type Kept, personAt, writtenAs } from "./support/prose-live.ts";
+import { counting } from "./support/prose.ts";
 import { stepsOf } from "./support/steps.ts";
 import { ANN, docOf } from "./support/suggested.ts";
 import { commentedOn } from "./support/threads.ts";
@@ -29,7 +30,7 @@ const AT = 3 * 30 + 4;
 
 test.each<[string, Change]>([
   ["a letter typed among commented words", (edit) => edit.insert(AT, schema.text("x"))],
-  ["a suggestion of what that block becomes", (edit) => proposed(edit.setNodeAttribute(AT - 4, "kind", "heading"), { s: "sugg1", ...ANN }).edit],
+  ["a suggestion of what that block becomes", (edit) => proposed(edit.setNodeAttribute(AT - 4, "kind", "heading"), { by: { s: "sugg1", ...ANN }, random: counting() }).edit],
 ])("[LIVE-3] what a thread adds to the cost of %s is no more in a document of 1,000 blocks than in one of 100", (_, change) => {
   expect(threadCostIn(1000, change) / threadCostIn(100, change)).toBeLessThan(1.5);
 });

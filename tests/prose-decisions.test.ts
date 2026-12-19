@@ -132,17 +132,27 @@ const moving = (document: Kept): Uint8Array =>
     writeEdit(text, edit.delete(0, block.nodeSize).insert(edit.doc.content.size, block));
   });
 
+/** "one two" and "last", with Ann's suggestion of "2" for "two". */
+const twoSuggested = (): Kept => {
+  const document = writtenAs("one two\n\nlast");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.delete(5, 8).insert(5, schema.text("2"))]), by: ANN });
+  return document;
+};
+
+/** The lines of a document once some updates are merged into it, in their order. */
+const linesAfter = (document: Kept, updates: Uint8Array[]): string[] => {
+  updates.forEach((update) => { mergedInto(document, update); });
+  return linesOf(document);
+};
+
 test.each<[string, { accept: boolean; order: (decision: Uint8Array, move: Uint8Array) => Uint8Array[]; kept: string[] }]>([
   ["rejected before", { accept: false, order: (...both) => both, kept: ["last", "one two"] }],
   ["rejected after", { accept: false, order: (decision, move) => [move, decision], kept: ["last", "one two"] }],
   ["accepted before", { accept: true, order: (...both) => both, kept: ["last", "one 2"] }],
   ["accepted after", { accept: true, order: (decision, move) => [move, decision], kept: ["last", "one 2"] }],
 ])("[PROSE-38] a suggestion in a block that another person moves meanwhile is all decided when the decision is there %s the move", (_, { accept, order, kept }) => {
-  const document = writtenAs("one two\n\nlast");
-  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.delete(5, 8).insert(5, schema.text("2"))]), by: ANN });
-  order(deciding(document, accept), moving(document)).forEach((update) => { mergedInto(document, update); });
-
-  expect(linesOf(document)).toStrictEqual(kept);
+  const document = twoSuggested();
+  expect(linesAfter(document, order(deciding(document, accept), moving(document)))).toStrictEqual(kept);
 });
 
 test("[PROSE-38] words that a restore brought back after a decision stay when another person moves their block", () => {
@@ -154,12 +164,9 @@ test("[PROSE-38] words that a restore brought back after a decision stay when an
 });
 
 test.each([[true, ["st", "one 2"]], [false, ["last", "one two"]]])("[PROSE-38] two suggestions in two blocks, one of which another person moves meanwhile, are both decided (accepted: %s)", (accept, kept) => {
-  const document = writtenAs("one two\n\nlast");
-  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.delete(5, 8).insert(5, schema.text("2"))]), by: ANN });
+  const document = twoSuggested();
   mergedAs(document, { update: suggesting(document, ["sugg2", ANN, (edit) => edit.delete(11, 13)]), by: ANN });
-  [moving(document), deciding(document, accept)].forEach((update) => { mergedInto(document, update); });
-
-  expect(linesOf(document)).toStrictEqual(kept);
+  expect(linesAfter(document, [moving(document), deciding(document, accept)])).toStrictEqual(kept);
 });
 
 /** The kinds of what a document says its letters do not have. */
