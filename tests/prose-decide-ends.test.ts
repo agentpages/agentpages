@@ -1,7 +1,7 @@
 import { coversIn, decided, proposed, schema } from "@agentpages/prose";
-import type { Node } from "prosemirror-model";
-import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
+import { Transform } from "prosemirror-transform";
+import type { Node } from "prosemirror-model";
 import { counting } from "./support/prose.ts";
 
 const ANN = { s: "aaaaa", by: "v-ann", name: "Ann" };
