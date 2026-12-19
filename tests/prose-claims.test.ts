@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, type Kept, linesOf, mergedAs, personAt, refusalOf, writtenAs } from "./support/prose-live.ts";
 import { ANN, BEN, docOf, type Edit, suggesting } from "./support/suggested.ts";
-import { checkpointed, copying, deciding, suggestedIn } from "./support/copies.ts";
+import { checkpointed, copying, deciding, suggestedIn } from "./support/copies-suggested.ts";
 
 /** A document as a Store has it that keeps no update of it. */
 const compacted = (document: Kept): Kept => ({ ...document, parts: [proseModel.state(document)] });
