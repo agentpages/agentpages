@@ -177,3 +177,11 @@ test("[PROSE-36] a block that is suggested to move takes no words along from ano
   expect(edit.doc.children.map(({ textContent, attrs }) => ({ id: String(attrs.id), kind: String(attrs.kind), words: textContent }))).toStrictEqual(blocks);
   expect(edit.doc.children.flatMap(coversIn).map(({ kind }) => kind)).toStrictEqual(["move"]);
 });
+
+test("[PROSE-36] what an agent writes inside a suggestion is no part of it, so a rejection leaves it", () => {
+  const doc = withIds(docFrom("one two"), seeded(9));
+  const suggested = editedBy(doc, { ops: [{ op: "insert", at: { find: "one" }, side: "after", content: { text: " abcd" } }], suggest: true });
+  const typed = editedBy(suggested, { ops: [{ op: "insert", at: { find: "ab" }, side: "after", content: { text: "X" } }], suggest: false });
+
+  expect(shown(decidedOn(typed, false))).toBe("paragraph1:oneX two");
+});
