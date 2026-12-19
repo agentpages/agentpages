@@ -102,7 +102,6 @@ jobs:
           path: reports/mutation/known
           key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
   store:
-    name: remember what the pull request learned
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     permissions:
