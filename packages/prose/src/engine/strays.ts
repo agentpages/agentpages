@@ -24,7 +24,7 @@ const partOf = ([run]: readonly Run[]): Part | undefined => (run === undefined ?
 const sectionsOf = (groups: readonly Run[][], isBrought: (run: Run) => boolean): Run[][] =>
   groups.reduce<Run[][]>((sections, group) => {
     const last = sections.at(-1) ?? [];
-    const isHeld = group.length === 1 && group.every((run) => partOf(last)?.holds.includes(typeIn(run)) === true) && [...last, ...group].every(isBrought);
+    const isHeld = group.every((run) => partOf(last)?.holds.includes(typeIn(run)) === true) && [...last, ...group].every(isBrought);
     if (isHeld) group.forEach((run) => { last.push(run); });
     else sections.push([...group]);
     return sections;
@@ -60,15 +60,14 @@ const placeAfter = (groups: readonly Run[][], [stray, run]: [readonly Run[], Run
  * in, after what they stood after. Who undoes that they removed one brings it where the table was, which a restore may
  * have written anew elsewhere.
  */
-export const straysHomed = (text: Y.Text, { blocks, isNew }: { blocks: readonly Node[]; isNew: (id: Y.ID) => boolean }): readonly Node[] => {
+export const straysHomed = (text: Y.Text, isNew: (id: Y.ID) => boolean): readonly Node[] => {
   const groups = groupsIn(text);
-  if (groups.every((group) => partOf(group) === undefined)) return blocks;
   const [letters, runs] = [lettersIn(text), groups.flat()];
   const markersOf = (of: readonly Run[]): Y.ID[] => of.flatMap(({ start, ops }) => letters.slice(start + lengthOf(ops)).slice(0, 1)).map(({ id }) => id);
   const sections = sectionsOf(groups, (run) => markersOf([run]).some(isNew));
   const strays = sections.filter((section) => partOf(section) !== undefined);
   const before = standingBefore(text, { letters, runs, moved: new Set(strays.flat()) });
-  const places = new Map(strays.map((stray) => [stray, markersOf(stray.slice(0, 1)).filter(isNew).map((id) => placeAfter(groups, [stray, before(id)]))[0]]));
+  const places = new Map(strays.map((stray) => [stray, markersOf(stray).map((id) => placeAfter(groups, [stray, before(id)]))[0]]));
   const homes = byKey(strays, (stray) => places.get(stray));
   const withStrays = (section: readonly Run[]): Run[] => section.flatMap((run) => [...(homes.get(run) ?? []).flat(), run]);
   return sections

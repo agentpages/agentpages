@@ -22,7 +22,7 @@ const isRest = (node: Node, before: Node | undefined): boolean => isEnd(node) ||
 export const tablesMended = (yjs: Y.Doc, { naming, isNew }: { naming: Naming; isNew?: ((id: Y.ID) => boolean) | undefined }): string[] => {
   const [was, text] = [documentIn(yjs), textOf(yjs)];
   const squaring = { brought: isNew === undefined ? new Set<string>() : broughtIn(text, isNew), random: naming.random };
-  const nodes = isNew === undefined ? was.children : straysHomed(text, { blocks: was.children, isNew });
+  const nodes = isNew === undefined ? was.children : straysHomed(text, isNew);
   const stay = nodes.filter((node, at) => !isRest(node, nodes[at - 1]));
   const blocks = stay.flatMap((node) => (isTable(node) ? squared(node, squaring).map((one) => identified(one, naming)) : [node]));
   const now = was.type.create(was.attrs, blocks);
