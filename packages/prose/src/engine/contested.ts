@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { idsOf, keyOf, lettersIn, yjsOf } from "../model/again.js";
+import { idsOf, keyOf, yjsOf } from "../model/again.js";
 import { cutOut } from "../model/cover.js";
 import { byKey, idsIn, isWithin } from "../model/ranges.js";
 import { sayRedone } from "../model/redone.js";
@@ -23,23 +23,16 @@ export interface Contest {
   back: readonly Y.ID[];
 }
 
-/** Tells which letters of a text stand, whichever copy of them. */
-export const standingIn = (text: Y.Text): ((id: Y.ID) => boolean) => {
-  const rootOf = rootsOf(yjsOf(text));
-  const standing = new Set(lettersIn(text).map(({ id }) => keyOf(rootOf(id))));
-  return (id) => standing.has(keyOf(id));
-};
-
-/** The decisions that some items wrote against one from before. Words that a decision took away and that are back are as if it was never made. */
+/** The decisions that some items wrote against one from before. */
 const opposedIn = (text: Y.Text, brought: readonly Y.Item[]): Opposed[] => {
   const spans = spansOf(yjsOf(text));
   const fresh = new Set(brought.filter(({ parent }) => parent === spans).map(({ parentSub }) => String(parentSub)));
   const decisions = [...fresh].map((key) => spanIn(spans.get(key))).filter(({ over }) => over !== null);
   if (decisions.length === 0) return [];
-  const [earlier, isStanding] = [[...spans.entries()].filter(([key]) => !fresh.has(key)).map(([, value]) => spanIn(value)), standingIn(text)];
+  const earlier = [...spans.values()].map(spanIn);
   return decisions.flatMap((now) => {
     const isDecided = isWithin(earlier.filter((before) => before.over !== null && before.over !== now.over && isSameCover(before, now)).flatMap(({ runs }) => runs));
-    const ids = now.runs.flatMap(idsIn).filter((id) => isDecided(id) && (now.over === "gone" || !isStanding(id)));
+    const ids = now.runs.flatMap(idsIn).filter(isDecided);
     return ids.length === 0 ? [] : [{ now, ids }];
   });
 };
@@ -49,11 +42,11 @@ export const contestIn = (text: Y.Text, { brought, removed }: Pick<MergeEffect, 
   const opposed = opposedIn(text, brought.filter(({ deleted }) => !deleted));
   const [rootOf, taken] = [rootsOf(yjsOf(text)), new Set(opposed.flatMap(({ ids }) => ids.map(keyOf)))];
   const isBack = (id: Y.ID): boolean => taken.has(keyOf(rootOf(id)));
-  const items = removed.filter((item) => idsOf(item).some(isBack));
+  const items = removed.filter(({ id }) => isBack(id));
   const markers = new Set<unknown>(items.map(({ content }) => content instanceof Y.ContentType && content.type));
   const attributes = removed.filter(({ parent }) => markers.has(parent));
   for (const item of [...items, ...attributes]) item.keep = true;
-  return { opposed, back: [...items.flatMap(idsOf).filter(isBack), ...attributes.flatMap(idsOf)] };
+  return { opposed, back: [...items, ...attributes].flatMap(idsOf) };
 };
 
 /** Some letters and markers as Yjs has what a change deleted. */

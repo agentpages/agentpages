@@ -1,10 +1,17 @@
 import type * as Y from "yjs";
-import { yjsOf } from "../model/again.js";
+import { keyOf, lettersIn, yjsOf } from "../model/again.js";
 import { covered, cutOut } from "../model/cover.js";
 import { allWritten, AT_ONCE } from "../model/writing.js";
 import type { Astray } from "./authors.js";
-import { standingIn } from "./contested.js";
+import { rootsOf } from "../model/roots.js";
 import type { Unproven } from "./reproposed.js";
+
+/** Tells which letters of a text stand, whichever copy of them. */
+const standingIn = (text: Y.Text): ((id: Y.ID) => boolean) => {
+  const rootOf = rootsOf(yjsOf(text));
+  const standing = new Set(lettersIn(text).map(({ id }) => keyOf(rootOf(id))));
+  return (id) => standing.has(keyOf(id));
+};
 
 /** Takes back what is said in the name of an author who did not say it of these letters. */
 export const astrayTaken = (yjs: Y.Doc, astray: readonly Astray[]): void => {
