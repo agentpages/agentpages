@@ -6,7 +6,7 @@ import { answered, type Editor, others, press, type } from "../support/doc-edito
 import { editingMarkdown } from "../support/doc-tables.ts";
 import { hostThreads } from "../support/host-threads.ts";
 import { fence } from "../support/markdown.ts";
-import { suggesting } from "../support/suggesting.ts";
+import { suggestedBy, suggesting } from "../support/suggesting.ts";
 import { settled } from "../support/worked-in.ts";
 
 const CHART = fence("chart", '{"mark": "bar", "x": "Month", "y": ["Sales"], "title": "Sales by month"}\n\nMonth,Sales\nMay,3');
@@ -70,4 +70,27 @@ test("[DOC-48] a click on a chart without a thread opens its source", async () =
   editor.element.querySelector(".chart")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 
   expect(editor.element.querySelectorAll("pre.editing")).toHaveLength(1);
+});
+
+test("[DOC-67] a table that another person suggests deleting is shown so, and plainly again once that is rejected", async () => {
+  const editor = await suggesting("Before\n\n| a | b |\n|---|---|\n| c | d |");
+  suggestedBy(editor, ["Ben", (edit) => edit.delete(edit.doc.child(0).nodeSize, edit.doc.content.size)]);
+  await settled();
+  const shown = editor.element.querySelector<HTMLElement>(".table")?.dataset.proposed;
+  click(editor, "Reject all");
+  await settled();
+
+  expect([shown, editor.element.querySelector<HTMLElement>(".table")?.dataset.proposed]).toStrictEqual(["del", undefined]);
+});
+
+test("[DOC-57] [VIEW-11] a person comments on the whole block of the caret from its menu", async () => {
+  const host = hostThreads();
+  const editor = editingMarkdown("We ship\n\nOn Friday", { threads: host.threads });
+  host.tell({ open: [] });
+  caretAfter(editor, "ship");
+  press(editor, "Ctrl-/");
+  click(editor, "Comment on the block");
+  await answered(editor);
+
+  expect(host.composed).toMatchObject([{ quote: "We ship" }]);
 });
