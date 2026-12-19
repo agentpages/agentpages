@@ -60,6 +60,11 @@ export class SlideView {
     [this.#section, this.#drawn, this.#late] = [section, drawing.drawn, drawing.late];
   }
 
+  /** Every drawn element of the slide, by id. */
+  get elements(): ReadonlyMap<string, HTMLElement | SVGElement> {
+    return this.#drawn;
+  }
+
   /** Makes the slide as large as a box lets it be, and draws what goes by that. */
   fit({ width, height }: Canvas): void {
     const { element } = this;

@@ -32,6 +32,9 @@ importers:
       '@agentpages/parts':
         specifier: workspace:*
         version: link:packages/parts
+      '@agentpages/pptx':
+        specifier: workspace:*
+        version: link:packages/pptx
       '@agentpages/prose':
         specifier: workspace:*
         version: link:packages/prose
@@ -342,6 +345,12 @@ importers:
         specifier: workspace:^
         version: link:../protocol
 
+  packages/pptx:
+    dependencies:
+      jszip:
+        specifier: ^3.10.2
+        version: 3.10.2
+
   packages/prose:
     dependencies:
       '@agentpages/protocol':
@@ -465,6 +474,9 @@ importers:
       '@agentpages/parts':
         specifier: workspace:^
         version: link:../parts
+      '@agentpages/pptx':
+        specifier: workspace:^
+        version: link:../pptx
       '@agentpages/prose':
         specifier: workspace:^
         version: link:../prose
