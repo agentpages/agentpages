@@ -150,7 +150,7 @@ export const writtenSince = (yjs: Y.Doc, clock: number): Y.ID[] => {
   const ids: Y.ID[][] = [];
   for (let at = clock; at < Y.getState(yjs.store, yjs.clientID); ) {
     const item = Y.getItem(yjs.store, Y.createID(yjs.clientID, at));
-    if (item instanceof Y.Item && item.countable && item.parentSub === null) ids.push(idsOf(item).slice(at - item.id.clock));
+    if (item instanceof Y.Item && item.countable && item.parentSub === null) ids.push(idsOf(item));
     at = item.id.clock + item.length;
   }
   return ids.flat();
