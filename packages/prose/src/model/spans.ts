@@ -68,10 +68,10 @@ export const spanIn = (value: unknown): Span => {
 };
 
 /** What an entry is written from: a span, and the runs it says it of. */
-export type Saying = Omit<Span, "runs"> & { runs: readonly IdRun[] };
+export type EntrySaid = Omit<Span, "runs"> & { runs: readonly IdRun[] };
 
 /** An entry that says a span. */
-export const entryOf = ({ kind, fields, runs, over }: Saying): Attrs => ({
+export const entryOf = ({ kind, fields, runs, over }: EntrySaid): Attrs => ({
   [KIND]: kind,
   ...fields,
   ...(over === null ? {} : { over }),

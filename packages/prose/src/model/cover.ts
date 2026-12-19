@@ -3,7 +3,7 @@ import { itemOf } from "./again.js";
 import type { IdRun, Runs } from "./ranges.js";
 import { rootsOf } from "./roots.js";
 import type { Cover } from "./schema.js";
-import { entryOf, isSameCover, type Over, type Saying, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
+import { entryOf, isSameCover, type Over, type EntrySaid, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
 import { BARE, entryWritten, type YjsWrite } from "./writing.js";
 
 /** The most runs of letters that one entry says something of. A change says it of more in several entries. */
@@ -61,7 +61,7 @@ const isNext = (yjs: Y.Doc, [last, next]: [IdRun, IdRun]): boolean => {
 const lastOf = (runs: Runs): IdRun => runs.reduce((_, run) => run);
 
 /** The entry of this writer that says the same span of the letters before some others, and says it of those too. */
-const extended = (yjs: Y.Doc, { runs: [first, ...more], ...said }: Span): [string, Saying] | undefined => {
+const extended = (yjs: Y.Doc, { runs: [first, ...more], ...said }: Span): [string, EntrySaid] | undefined => {
   const own = [...spansOf(yjs).entries()].filter(([key]) => key.startsWith(`${String(yjs.clientID)}.`));
   for (const [key, value] of own) {
     const entry = spanIn(value);
