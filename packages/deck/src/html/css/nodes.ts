@@ -7,10 +7,19 @@ export type CssPart = CssNodePlain;
 /** Some CSS as a tree whose lists are arrays. */
 export const treeOfCss = (text: string, options: ParseOptions): CssNodePlain => toPlainObject(parse(text, options));
 
+/** Those nodes that are of one type. */
+export const nodesOf = <T extends CssNodePlain["type"]>(nodes: readonly CssNodePlain[], type: T): Extract<CssNodePlain, { type: T }>[] => nodes.filter((node): node is Extract<CssNodePlain, { type: T }> => node.type === type);
+
+/** What is in a node, which is nothing in a word or a number. */
+export const childrenOf = (node: CssNodePlain): readonly CssNodePlain[] => ("children" in node && node.children !== null ? node.children : []);
+
 /** A part as it would be written. The generator changes what it is given, so it gets a copy. */
 export const textOf = (part: CssPart): string => generate(fromPlainObject(structuredClone(part)));
 
 export const textOfAll = (parts: readonly CssPart[]): string => parts.map(textOf).join(" ").replaceAll(/ ?, ?/gu, ", ");
+
+/** The part that stands alone, if one does. */
+export const only = (parts: readonly CssPart[]): CssPart | undefined => (parts.length === 1 ? parts[0] : undefined);
 
 const MOST_NESTED = 24;
 

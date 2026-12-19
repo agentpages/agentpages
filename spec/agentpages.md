@@ -1081,12 +1081,13 @@ type DeckView =
 | `<img>`, `<video>`, `<shape>`, `<line>`, `<chart>`, `<svg>`, `<frame>` | a `picture`, `video`, `shape`, `line`, `chart`, `drawing`, `frame` |
 | an `<aside>` right in the slide, with no attributes | the notes, a paragraph for each `<p>` |
 | words between two elements | a `text` of their own |
+| an `<a>` in a flex group, or right in the slide, with only words in it | a `text` whose words are links |
 | a picture in a `background` | a `picture` pinned behind what the element holds |
 | `:root`, with colours and fonts as variables | the colours and fonts of the theme |
 
-Rough: a picture behind a box may sit up to half a pixel off when its height is not whole. At the rounded corners of the box, its colour may show through the edge of the picture.
+Rough: a picture behind a box may sit up to half a pixel off when its height is not whole. At the rounded corners of the box, its colour may show through the edge of the picture. The line under a link with a size of its own and a raised word in it is as thick as it is for the words around the link. When elements in a link give all its words one other colour, the line under them has that colour, and not that of the link.
 
-Elements stand in the order in which CSS paints them. One that is pinned in an element that is not positioned stands where CSS measures it from. The rows of a `<chart>` follow its attributes, which are one line of JSON, and an empty line.
+Elements stand in the order in which CSS paints them. One that is pinned in an element that is not positioned stands where CSS measures it from. One that is pinned with no offset on an axis keeps its place among the others, as that is where it is, and gets a `z-index` when something would be painted over it. A grid that has no columns and only places what is in it is a flex group. The rows of a `<chart>` follow its attributes, which are one line of JSON, and an empty line.
 
 A refusal names all faults at once, up to a hundred. A Store refuses as `limit` HTML of more than 200,000 letters, of more than 2,000 elements or of elements more than 24 deep. It may refuse other HTML that takes far more work than thirty full slides, and then says what most of the work is for.
 

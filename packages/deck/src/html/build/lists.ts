@@ -1,19 +1,19 @@
 import type { Style } from "../../properties/styles.js";
 import type { ListItem, SlideWords } from "../content.js";
-import type { LookEntry, Environment } from "../look/look.js";
+import type { LookEntries, Environment } from "../look/look.js";
 import { type HtmlBox, type HtmlInside, isBlank, isBox } from "./boxes.js";
 import { rebased } from "./draft.js";
 import { isLine, linesOf } from "./line.js";
-import { gapOf, reportItem, reportMark } from "./list-report.js";
+import { reportItem, reportMark, spacedLook } from "./list-report.js";
 import { lookBeside, WORD_LOOK } from "./marks.js";
 import { WordReader } from "./word-reader.js";
 
-const isListTag = ({ node: { tag } }: HtmlBox): boolean => tag === "ul" || tag === "ol";
+export const isListTag = ({ node: { tag } }: HtmlBox): boolean => tag === "ul" || tag === "ol";
 
 const markOf = (box: HtmlBox): string => box.look.environment.mark;
 
 /** Whether a browser puts a dot or a number before an element. */
-export const isMarked = (box: HtmlBox): boolean => box.node.tag === "li" && box.display === "list-item" && markOf(box) !== "none";
+export const isMarked = (box: HtmlBox): boolean => box.display === "list-item" && markOf(box) !== "none";
 
 const isItem = (inside: HtmlInside): boolean => isBox(inside) && isMarked(inside) && inside.children.every((child) => isLine(child) || (isBox(child) && isList(child)));
 
@@ -39,9 +39,9 @@ export class Lists extends WordReader {
     return this.#items({ list, depth: 0, around: list.look.environment });
   }
 
-  /** The space between the items, if a rule sets it for them. */
-  gapOf(list: HtmlBox): LookEntry | undefined {
-    return gapOf(this.making, boxesIn(list));
+  /** The look of a list, where the space between its items is its own. */
+  spacedLook(list: HtmlBox): LookEntries {
+    return spacedLook(this.making, list);
   }
 
   /** An item that is in no list, and those in it. */

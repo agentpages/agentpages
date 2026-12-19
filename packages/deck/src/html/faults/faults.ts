@@ -45,7 +45,7 @@ interface Finding {
   code: HtmlFaultCode;
   place: Place;
   element: string;
-  property?: string;
+  property?: string | undefined;
   reason: string;
 }
 

@@ -1,22 +1,34 @@
 import { isStyleName } from "../../properties/style-fault.js";
 import { textOfAll, wordOf } from "../css/nodes.js";
 import { Unfit } from "../faults/unfit.js";
+import type { HtmlLook } from "./look.js";
 import { entryOf, misfitOf, type Resolving, taken } from "./settle.js";
 import { setValue } from "./value.js";
+import type { Winner } from "./winners.js";
 
-const DISPLAYS = /^(?:inline-)?(?:flex|grid)$|^block$/u;
+/** The displays that lay out what is in an element, and what a slide keeps of each. */
+const LAYOUTS: ReadonlyMap<string, string> = new Map([
+  ["block", "block"],
+  ["flex", "flex"],
+  ["inline-flex", "flex"],
+  ["grid", "grid"],
+  ["inline-grid", "grid"],
+]);
+
+/** Keeps what no slide has beside the look, for what knows whether it matters there. */
+const setAside = (look: HtmlLook, { name, parts, declaration }: Winner & { name: string }): void => {
+  if (parts instanceof Unfit) look.misfits.push(misfitOf(name, { declaration, unfit: parts }));
+  else look.strays.set(name, { name, parts, declaration });
+};
 
 /** The display of CSS, which a slide keeps only when it lays out what is in an element. */
 export const setDisplay = ({ winners, look }: Resolving): void => {
   const winner = taken(winners, "display");
   if (winner === undefined) return;
-  if (winner.parts instanceof Unfit) {
-    look.misfits.push(misfitOf("display", { declaration: winner.declaration, unfit: winner.parts }));
-    return;
-  }
-  look.display = wordOf(winner.parts[0]) ?? textOfAll(winner.parts);
-  if (DISPLAYS.test(look.display)) look.entries.set("display", entryOf(winner, look.display.replace("inline-", "")));
-  else look.strays.set("display", { name: "display", parts: winner.parts, declaration: winner.declaration });
+  if (!(winner.parts instanceof Unfit)) look.display = textOfAll(winner.parts).toLowerCase();
+  const layout = LAYOUTS.get(look.display);
+  if (layout === undefined || winner.parts instanceof Unfit) setAside(look, { ...winner, name: "display" });
+  else look.entries.set("display", entryOf(winner, layout));
 };
 
 /** `static` is as good as nothing. */
@@ -31,7 +43,6 @@ export const setPosition = (resolving: Resolving): void => {
 export const setRest = (resolving: Resolving): void => {
   for (const [name, winner] of resolving.winners) {
     if (isStyleName(name)) setValue(name, { winner, resolving });
-    else if (winner.parts instanceof Unfit) resolving.look.misfits.push(misfitOf(name, { declaration: winner.declaration, unfit: winner.parts }));
-    else resolving.look.strays.set(name, { name, parts: winner.parts, declaration: winner.declaration });
+    else setAside(resolving.look, { ...winner, name });
   }
 };

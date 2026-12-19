@@ -1,8 +1,8 @@
-import { attributesOf } from "./attributes.js";
+import { attributesOf, ofWords } from "./attributes.js";
 import { type HtmlBox, type HtmlInside, isFlex } from "./boxes.js";
 import type { ElementDraft } from "./draft.js";
-import { isMarked } from "./lists.js";
-import { type HtmlMaking, refuse, reportLook } from "./making.js";
+import { isLoneItem, isMarked } from "./lists.js";
+import { type HtmlMaking, refuse, reportLook, uncut } from "./making.js";
 import { inPaintOrder } from "./order.js";
 import { draftOf, looseText } from "./parts.js";
 import { escaped, isContainer, isEscaping, isHalfPinned, placedLook } from "./place.js";
@@ -19,6 +19,8 @@ interface Holding {
   children: ElementDraft[];
   outer: ElementDraft[];
 }
+
+const NO_MARK = "The mark of an <li> that holds a box, or that has a number and is in no list, is left out. Write the box beside the list, put the item in an <ol>, or write list-style: none.";
 
 const isHolder = ({ node, look }: HtmlBox): boolean => isContainer(look) || node.tag === "shape";
 
@@ -78,13 +80,22 @@ export class Blocks {
     return draft === undefined ? this.#flow(box) : { draft, outer: [] };
   }
 
+  /** An element that holds no others: words, or the picture behind it. */
+  #leaf(box: HtmlBox): ElementDraft | undefined {
+    return this.#readers.texts.of(box) ?? this.#readers.pictures.of(box);
+  }
+
+  #reportMark(box: HtmlBox): void {
+    if (isMarked(box) && !isLoneItem(box)) this.#making.notices.add(NO_MARK);
+  }
+
   #flow(box: HtmlBox): Placed {
     const kind = box.node.tag === "shape" ? "shape" : "group";
-    const attributes = attributesOf(this.#making, { node: box.node, kind });
-    const draft = kind === "shape" ? undefined : (this.#readers.texts.of(box, attributes) ?? this.#readers.pictures.of(box, attributes));
-    reportLook(this.#making, { look: box.look, without: draft === undefined ? [] : ["overflow"] });
-    if (draft !== undefined) return { draft, outer: [] };
-    if (isMarked(box)) this.#making.notices.add("The mark of an <li> that holds a box is left out. Write the box beside the list, or list-style: none.");
+    const draft = kind === "shape" ? undefined : this.#leaf(box);
+    const attributes = attributesOf(this.#making, { node: box.node, kind, known: ofWords(box.node).filter(() => draft?.kind === "text") });
+    reportLook(this.#making, draft === undefined ? box.look : uncut(box.look));
+    this.#reportMark(box);
+    if (draft !== undefined) return { draft: { ...draft, attributes: { ...draft.attributes, ...attributes } }, outer: [] };
     const { children, outer } = this.heldBy(box);
     return { draft: draftOf(box, { kind, attributes, children }), outer };
   }
