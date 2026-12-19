@@ -52,7 +52,7 @@ const cardOf = (view: EditorView, floating: Floating): (() => void) => {
     who.textContent = `${authorOf(shown, me)} suggested${proposedBy(shown)}`;
     reject.textContent = shown.by === me ? "Withdraw" : "Reject";
     const caret = view.coordsAtPos(view.state.selection.head);
-    floating.show(caret, isTouch() ? "below" : "above");
+    floating.show(caret, isTouch() ? undefined : "above");
   };
 };
 

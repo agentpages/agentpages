@@ -12,8 +12,8 @@ export type Beside = Pick<DOMRect, "top" | "bottom" | "left">;
 export interface Floating {
   element: HTMLElement;
   isShown: () => boolean;
-  /** Shows it above or below something, wherever there is room. */
-  show: (beside: Beside, side?: "above" | "below") => void;
+  /** Shows it below something, or above when told, wherever there is room. */
+  show: (beside: Beside, side?: "above") => void;
   hide: () => void;
   remove: () => void;
 }
@@ -49,7 +49,7 @@ const walk = (element: HTMLElement, event: KeyboardEvent): void => {
 
 const clamp = (value: number, [least, most]: [number, number]): number => Math.max(least, Math.min(value, most));
 
-const topFor = (beside: Beside, { height, side }: { height: number; side: "above" | "below" | undefined }): number => {
+const topFor = (beside: Beside, { height, side }: { height: number; side: "above" | undefined }): number => {
   const [above, below] = [beside.top - height - GAP, beside.bottom + GAP];
   const fits = side === "above" ? above >= GAP : below + height <= innerHeight - GAP;
   if (side === "above") return fits ? above : below;
