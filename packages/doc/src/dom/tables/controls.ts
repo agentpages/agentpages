@@ -85,7 +85,7 @@ const openMenu = ({ view, menu }: Pick<Controls, "view" | "menu">, { axis, grip 
 
 const place = (element: HTMLElement, { top, left }: { top: number; left: number }): void => {
   element.hidden = false;
-  element.style.top = `${String(top + scrollY)}px`;
+  element.style.top = `${String(scrollY + top)}px`;
   element.style.left = `${String(left + scrollX)}px`;
 };
 
