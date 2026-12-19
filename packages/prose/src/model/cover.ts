@@ -84,8 +84,7 @@ export const said = function* (yjs: Y.Doc, { span: { kind, fields }, ids, over }
 /** What says of letters that they have a span, also where a decision ended it. */
 export const covered = function* (yjs: Y.Doc, [span, ids]: [Cover, readonly Y.ID[]]): Generator<YjsWrite> {
   yield* cutOut(yjs, { span, ids, over: true });
-  const spansAt = spannedIn(yjs);
-  yield* said(yjs, { span, ids: ids.filter((id) => !spansAt(id).some((has) => isSameCover(has, span))), over: null });
+  yield* said(yjs, { span, ids, over: null });
 };
 
 const isSuggesting = ({ kind }: Cover): boolean => kind !== "link" && kind !== "comment";
