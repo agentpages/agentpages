@@ -8,6 +8,9 @@ export interface IdRun {
 }
 
 /** The run of one letter. */
+/** Runs of letters, at least one. */
+export type Runs = readonly [IdRun, ...IdRun[]];
+
 export const runOf = ({ client, clock }: Y.ID): IdRun => ({ client, from: clock, to: clock + 1 });
 
 /** The run of all letters of an item. */

@@ -1,9 +1,9 @@
 import * as Y from "yjs";
 import { itemOf } from "./again.js";
-import type { IdRun } from "./ranges.js";
+import type { IdRun, Runs } from "./ranges.js";
 import { rootsOf } from "./roots.js";
 import type { Cover } from "./schema.js";
-import { entryOf, isSameCover, type Over, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
+import { entryOf, isSameCover, type Over, type Saying, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
 import { BARE, entryWritten, type YjsWrite } from "./writing.js";
 
 /** The most runs of letters that one entry says something of. A change says it of more in several entries. */
@@ -46,7 +46,7 @@ export const cutOut = (yjs: Y.Doc, { span, ids, over }: Covering): YjsWrite[] =>
   const [gone, spans] = [runsOf(ids), spansOf(yjs)];
   return [...spans.entries()].flatMap(([key, value]): YjsWrite[] => {
     const entry = spanIn(value);
-    const runs = gone.reduce((left, each) => left.flatMap((run) => cut(run, each)), entry.runs);
+    const runs = gone.reduce<readonly IdRun[]>((left, each) => left.flatMap((run) => cut(run, each)), entry.runs);
     if (entry.over !== over || !isSameCover(entry, span) || JSON.stringify(runs) === JSON.stringify(entry.runs)) return [];
     return [runs.length === 0 ? { bytes: BARE, act: () => { spans.delete(key); } } : entryWritten(spans, [key, entryOf({ ...entry, runs })])];
   });
@@ -58,23 +58,27 @@ const isNext = (yjs: Y.Doc, [last, next]: [IdRun, IdRun]): boolean => {
   return last.client === next.client && (last.to === next.from || isEntryBetween);
 };
 
+const lastOf = (runs: Runs): IdRun => runs.reduce((_, run) => run);
+
 /** The entry of this writer that says the same span of the letters before some others, and says it of those too. */
-const extended = (yjs: Y.Doc, { runs: [first, ...more], ...said }: Span): [string, Span] | undefined => {
+const extended = (yjs: Y.Doc, { runs: [first, ...more], ...said }: Span): [string, Saying] | undefined => {
   const own = [...spansOf(yjs).entries()].filter(([key]) => key.startsWith(`${String(yjs.clientID)}.`));
   for (const [key, value] of own) {
     const entry = spanIn(value);
-    const last = entry.runs.at(-1);
-    if (first === undefined || last === undefined || entry.over !== said.over || !isSameCover(entry, said) || !isNext(yjs, [last, first])) continue;
+    const last = lastOf(entry.runs);
+    if (entry.over !== said.over || !isSameCover(entry, said) || !isNext(yjs, [last, first])) continue;
     if (entry.runs.length + more.length <= MOST_RUNS) return [key, { ...entry, runs: [...entry.runs.slice(0, -1), { ...last, to: first.to }, ...more] }];
   }
   return undefined;
 };
 
+/** Runs in groups of at most as many as an entry says. */
+const chunksOf = (runs: readonly IdRun[]): Runs[] => runs.flatMap((run, at): Runs[] => (at % MOST_RUNS === 0 ? [[run, ...runs.slice(at + 1, at + MOST_RUNS)]] : []));
+
 /** What says of letters that they have a span, or that it is over. */
 export const said = function* (yjs: Y.Doc, { span: { kind, fields }, ids, over }: Covering): Generator<YjsWrite> {
-  const runs = runsOf(ids);
-  for (let at = 0; at < runs.length; at += MOST_RUNS) {
-    const entered = { kind, fields, over, runs: runs.slice(at, at + MOST_RUNS) };
+  for (const runs of chunksOf(runsOf(ids))) {
+    const entered = { kind, fields, over, runs };
     const key = `${String(yjs.clientID)}.${String(Y.getState(yjs.store, yjs.clientID))}`;
     const [to, entry] = extended(yjs, entered) ?? [key, entered];
     yield entryWritten(spansOf(yjs), [to, entryOf(entry)]);
