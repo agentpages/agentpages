@@ -1,13 +1,12 @@
-import type { LiveBrought, LiveRefusal } from "@agentpages/protocol";
+import type { LiveRefusal } from "@agentpages/protocol";
 import type * as Y from "yjs";
-import { type Astray, astrayIn, type Attributed, namedIn } from "./authors.js";
+import { type Astray, astrayIn, type Attributed } from "./authors.js";
 import { type Contest, contestIn, contestSettled } from "./contested.js";
 import { textOf } from "./fold.js";
 import { isOutlivedBy, outlivedTaken } from "./outlived.js";
 import type { Unproven } from "./reproposed.js";
 import { astrayTaken, unprovenTaken } from "./taken.js";
 import type { MergeEffect } from "./touched.js";
-import { readOf } from "./unread.js";
 
 /** What a merge claims of suggestions that does not hold. */
 export interface FalseClaims {
@@ -29,7 +28,6 @@ interface Claimed {
 }
 
 /** What an update that is not merged yet proposes in the name of someone else, or why it cannot be read. */
-export const namedBy = (yjs: Y.Doc, brought: LiveBrought): ReturnType<typeof readOf<Attributed[]>> => readOf(() => namedIn(yjs, brought));
 
 /** What a merge claims that does not hold, of what it proposes in the name of someone else, of what it decides and of what it copies. */
 export const claimsIn = (text: Y.Text, { touched, named, unproven }: Claimed): FalseClaims => ({

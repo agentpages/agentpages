@@ -30,7 +30,7 @@ const readTouched = (yjs: Y.Doc, { brought, markers }: MergeEffect): void => {
 };
 
 /** What a read of an update gives, or why it cannot be read. */
-export const readOf = <T>(read: () => T): { value: T } | { fault: string } => {
+const readOf = <T>(read: () => T): { value: T } | { fault: string } => {
   const value = readOr(() => valid(read));
   return value instanceof Unreadable ? { fault: `The update is not one of a document: ${value.message}` } : { value };
 };

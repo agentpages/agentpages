@@ -5,6 +5,7 @@ import { type Home, homesIn } from "../model/homes.js";
 import { idsIn, isWithin } from "../model/ranges.js";
 import { isRecord } from "../model/schema.js";
 import { isSameCover, type Span, spanIn, spansOf } from "../model/spans.js";
+import { readOr, Unreadable } from "../model/unreadable.js";
 import { textOf } from "./fold.js";
 import { freshIn } from "./writers.js";
 
@@ -16,8 +17,11 @@ export interface Attributed {
   homes: readonly Home[];
 }
 
-/** The entries among some values that are of suggestions. */
-const suggestionsIn = (values: readonly unknown[]): Span[] => values.filter((value) => isRecord(value) && value.by !== undefined).map(spanIn);
+const isSpan = (read: Span | Unreadable): read is Span => !(read instanceof Unreadable);
+
+/** The entries among some values that are of suggestions. One that cannot be read is no claim: the merge refuses it. */
+const suggestionsIn = (values: readonly unknown[]): Span[] =>
+  values.filter((value) => isRecord(value) && value.by !== undefined).map((value) => readOr(() => spanIn(value))).filter(isSpan);
 
 /** Whether two entries are of one suggestion of one author. */
 const isOfSame = ({ fields: one }: Span, { fields: other }: Span): boolean => one.s === other.s && one.by === other.by && one.name === other.name;
