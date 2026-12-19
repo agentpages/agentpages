@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { expect, type FrameLocator, type Page } from "@playwright/test";
 import JSZip from "jszip";
-import { inTurn } from "../tests/support/store.ts";
+import { inTurn } from "../tests/support/turns.ts";
 import { deckOf } from "../tests/support/trial-decks.ts";
 import { openDeck, publishDeck } from "./support/deck.ts";
 import { pptxFrom } from "./support/pptx.ts";

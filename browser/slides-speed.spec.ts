@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { deckOps } from "../tests/support/slides.ts";
-import { inTurn } from "../tests/support/store.ts";
+import { inTurn } from "../tests/support/turns.ts";
 import { expectWithin } from "./support/speed.ts";
 import { test } from "./support/test.ts";
 import { publishTyped, type TypedPage } from "./support/typed-page.ts";

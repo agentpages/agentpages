@@ -1,7 +1,7 @@
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { DRAWN } from "../tests/support/drawn-deck.ts";
 import { copySaying, deckEdit, rewordedOf } from "../tests/support/slides.ts";
-import { inTurn } from "../tests/support/store.ts";
+import { inTurn } from "../tests/support/turns.ts";
 import { openDeck, publishDeck } from "./support/deck.ts";
 import { expectSame } from "./support/look.ts";
 import { test } from "./support/test.ts";

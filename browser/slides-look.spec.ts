@@ -1,5 +1,5 @@
 import type { FrameLocator, Page } from "@playwright/test";
-import { inTurn } from "../tests/support/store.ts";
+import { inTurn } from "../tests/support/turns.ts";
 import { openDeck, publishDeck } from "./support/deck.ts";
 import { expectSame } from "./support/look.ts";
 import { originalsOf, STORED } from "./support/deck-pictures.ts";

@@ -99,7 +99,7 @@ const filmed = (page: Page): Promise<string> =>
 /** The colour in the middle of a PNG or JPEG, red, green and blue from 0 to 255. */
 const middleOf = (page: Page, picture: Uint8Array): Promise<number[]> =>
   page.evaluate(async ([base64, mime]) => {
-    const image = await createImageBitmap(await (await fetch(`data:${mime};base64,${base64}`)).blob());
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (letter) => letter.codePointAt(0) ?? 0)], { type: mime }));
     const context = new OffscreenCanvas(1, 1).getContext("2d");
     context?.drawImage(image, -image.width / 2, -image.height / 2);
     return [...(context?.getImageData(0, 0, 1, 1).data ?? [])].slice(0, 3);

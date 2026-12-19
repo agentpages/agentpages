@@ -1,7 +1,7 @@
 import { type CDPSession, expect, type Page } from "@playwright/test";
 import { middleOf, pull } from "./support/edit.ts";
 import { editDeck, handleOf, onStage, outlinesIn, placeOf, pointAt } from "./support/deck.ts";
-import { inTurn } from "../tests/support/store.ts";
+import { inTurn } from "../tests/support/turns.ts";
 import { test } from "./support/test.ts";
 
 const BOX = "position:absolute;width:500px;height:300px;background:#ede9fe;font-size:40px";

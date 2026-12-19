@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { agentAt } from "../tests/support/agent.ts";
 import { caseDecks, deckOf, saidOf } from "../tests/support/layout-cases.ts";
-import { inTurn } from "../tests/support/store.ts";
+import { inTurn } from "../tests/support/turns.ts";
 import { publishDeck } from "./support/deck.ts";
 import { photographerOn, sizeOf } from "./support/render.ts";
 import { test } from "./support/test.ts";
