@@ -536,6 +536,7 @@ export type DeckContent = {
 export interface DeckEdited {
     // (undocumented)
     notices: string[];
+    slides: string[];
     text: string;
     writes: DeckWrite[];
 }
@@ -563,6 +564,7 @@ export interface DeckEditParams {
 
 // @public (undocumented)
 export interface DeckEditResult {
+    layout?: string;
     // (undocumented)
     notices: string[];
     seq: number;
@@ -781,7 +783,7 @@ export type Diagnostic = {
     url: string;
     reason: "csp" | "network" | "http";
     status?: number;
-};
+} | LayoutFinding;
 
 // @public (undocumented)
 export const DOC_ALIGNS: readonly ["left", "center", "right", "justify"];
@@ -1656,6 +1658,14 @@ export interface InitializeResult {
 export const InitializeResultSchema: Schema<InitializeResult>;
 
 // @public
+export interface Inspection {
+    parts: string[];
+    // (undocumented)
+    reports: PartReport[];
+    seq: number;
+}
+
+// @public
 export const insteadOf: (wanted: string, names: readonly string[]) => string;
 
 // @public
@@ -1762,7 +1772,52 @@ export interface JsonRpcResult {
 export type JsonSchema = JsonObject;
 
 // @public
+export interface LaidOut {
+    // (undocumented)
+    box: PartBox;
+    // (undocumented)
+    id: string;
+}
+
+// @public
 export const largestWindow: (input: RenderLimits) => string;
+
+// @public
+export type LayoutFinding = {
+    kind: "overflow";
+    elements: LaidOut[];
+    content: {
+        width: number;
+        height: number;
+    };
+} | {
+    kind: "off_canvas";
+    elements: LaidOut[];
+    past: PastEdges;
+} | {
+    kind: "overlap";
+    elements: LaidOut[];
+    area: number;
+} | {
+    kind: "touching";
+    elements: LaidOut[];
+    gap: number;
+} | {
+    kind: "small_text";
+    elements: LaidOut[];
+    size: number;
+    least: number;
+} | {
+    kind: "contrast";
+    elements: LaidOut[];
+    ratio: number;
+    least: number;
+    color: string;
+    behind: string;
+} | {
+    kind: "empty";
+    elements: LaidOut[];
+};
 
 // @public (undocumented)
 export interface Limits {
@@ -1977,6 +2032,12 @@ export const MAX_DIAGNOSTIC_LENGTH = 300;
 
 // @public (undocumented)
 export const MAX_DIAGNOSTICS = 20;
+
+// @public
+export const MAX_FINDINGS = 20;
+
+// @public
+export const MAX_INSPECTED = 100;
 
 // @public (undocumented)
 export const MAX_LIMIT = 100;
@@ -2374,6 +2435,39 @@ export interface Paging {
 }
 
 // @public
+export interface PartBox {
+    // (undocumented)
+    height: number;
+    // (undocumented)
+    width: number;
+    // (undocumented)
+    x: number;
+    // (undocumented)
+    y: number;
+}
+
+// @public
+export interface PartReport {
+    // (undocumented)
+    findings: LayoutFinding[];
+    // (undocumented)
+    part: string;
+    truncated: boolean;
+}
+
+// @public
+export interface PastEdges {
+    // (undocumented)
+    bottom?: number;
+    // (undocumented)
+    left?: number;
+    // (undocumented)
+    right?: number;
+    // (undocumented)
+    top?: number;
+}
+
+// @public
 export const pathText: (path: readonly PropertyKey[]) => string;
 
 // @public
@@ -2399,6 +2493,7 @@ export interface PeerHandlers {
     }): void;
     // (undocumented)
     request(message: {
+        id: JsonRpcId;
         method: string;
         params: unknown;
     }): Promise<Served>;
@@ -2495,7 +2590,7 @@ export const quoted: (text: string) => string;
 export const received: (value: unknown) => string;
 
 // @public
-export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId" | "block">>;
+export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId" | "block" | "part">>;
 
 // @public
 export interface RenderBlock {
@@ -2523,6 +2618,8 @@ export interface RenderInput {
     block?: RenderBlock;
     // (undocumented)
     pageId: string;
+    // (undocumented)
+    part?: string;
     // (undocumented)
     theme?: "light" | "dark";
     // (undocumented)
@@ -3102,7 +3199,18 @@ export interface Viewer {
 export type ViewerAccess = "read" | "write";
 
 // @public (undocumented)
+export interface ViewInspectParams {
+    // (undocumented)
+    parts: string[];
+}
+
+// @public (undocumented)
 export interface ViewMethods {
+    // (undocumented)
+    "agentpages/view/inspect": {
+        params: ViewInspectParams;
+        result: Inspection;
+    };
     // (undocumented)
     "agentpages/view/reveal": {
         params: ViewRevealParams;

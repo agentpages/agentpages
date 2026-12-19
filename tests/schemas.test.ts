@@ -22,8 +22,8 @@ const HAS_ID_KEYED_MAPS = new Set(["types_publish"]);
 /** Bytes are a string in JSON Schema, which says that it holds base64 and not that the base64 is canonical. */
 const HAS_BYTES = new Set(["files_put", "state_commit"]);
 
-/** The ops of a document or board are one object in JSON Schema, which lists the fields of all ops together. */
-const HAS_OPS_AS_ONE = new Set(["doc_edit", "board_edit"]);
+/** The ops of a document, deck or board are one object in JSON Schema, which lists the fields of all ops together. */
+const HAS_OPS_AS_ONE = new Set(["doc_edit", "deck_edit", "board_edit"]);
 
 /** That a domain is an origin is told when one is not, and is no part of the listing. */
 const HAS_ORIGINS = new Set(["pages_publish"]);
@@ -117,6 +117,24 @@ test("[PKG-1] a render returns no more diagnostics than the spec allows", () => 
       expect(verdict(schema, withList(render, "diagnostics"))).toBe(render.count <= most);
     }),
   );
+});
+
+test("[VIEW-11] [RENDER-33] a view reports on no more parts, and no more of each, than the spec allows", () => {
+  const { schema } = subject("agentpages/view/inspect result");
+  const report = { part: "s1", findings: [], truncated: false };
+  const finding = { kind: "empty", elements: [{ id: "t1", box: { x: -1, y: 0, width: 1, height: 1 } }] };
+  const reporting = (reports: number, findings: number): boolean =>
+    verdict(schema, { seq: 1, parts: [], reports: Array.from({ length: reports }, () => ({ ...report, findings: Array.from({ length: findings }, () => finding) })) });
+
+  expect([reporting(100, 0), reporting(101, 0), reporting(1, 20), reporting(1, 21)]).toStrictEqual([true, false, true, false]);
+});
+
+test("[RENDER-33] a colour of a finding is six digits after a #, and nothing more", () => {
+  const { schema } = subject("agentpages/view/inspect result");
+  const accepts = (color: string): boolean =>
+    verdict(schema, { seq: 1, parts: [], reports: [{ part: "s1", findings: [{ kind: "contrast", elements: [{ id: "t1", box: { x: 0, y: 0, width: 1, height: 1 } }], ratio: 2, least: 3, color, behind: "#ffffff" }], truncated: false }] });
+
+  expect(["#0a1b2c", "a#0a1b2c", "#0a1b2cd"].map(accepts)).toStrictEqual([true, false, false]);
 });
 
 const OP_ID = "0b1f4c7e-52a9-4d38-8e6f-a1c2d3e4f5a6";

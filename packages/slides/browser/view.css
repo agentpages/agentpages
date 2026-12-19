@@ -193,6 +193,12 @@ body {
   transform: translate(-50%, -50%) scale(var(--scale, 0));
 }
 
+.inspected {
+  position: fixed;
+  inset: 0;
+  background: var(--page);
+}
+
 main {
   display: grid;
   grid-template-rows: minmax(0, 1fr) 52px;

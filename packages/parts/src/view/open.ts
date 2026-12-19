@@ -1,8 +1,10 @@
-import { type Client, type ClientPorts, connect, type State } from "@agentpages/client";
+import { type Client, type ClientPorts, connect, type State, type ViewHandlers } from "@agentpages/client";
 import { make } from "../dom/make.js";
 
 interface Opening {
   ports: ClientPorts;
+  /** What the view does when its host asks. */
+  handlers?: ViewHandlers;
   /** What a person is told when there is nothing to show. */
   closed: string;
   /** Shows the page, once its host was reached. */
@@ -10,8 +12,8 @@ interface Opening {
 }
 
 /** Connects a view to its host and shows the page in an element, or says there that it cannot. */
-export const openView = async (element: Element, { ports, closed, show }: Opening): Promise<void> => {
-  const client = await connect(ports).catch(() => {});
+export const openView = async (element: Element, { ports, handlers, closed, show }: Opening): Promise<void> => {
+  const client = await connect(ports, handlers).catch(() => {});
   if (client?.state === undefined) element.append(make("p", { attributes: { role: "alert" }, children: [closed] }));
   else show(client.state, client);
 };

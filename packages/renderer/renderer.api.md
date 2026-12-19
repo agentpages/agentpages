@@ -4,6 +4,7 @@
 
 ```ts
 
+import { Inspection } from '@agentpages/protocol';
 import { Picture } from '@agentpages/server';
 import { Rendered } from '@agentpages/server';
 import { Renderer } from '@agentpages/server';
@@ -62,6 +63,7 @@ export const OPENING_MARK = "data-opening";
 // @public
 export interface OpenPage {
     capture(clip?: Clip): Promise<Pick<Picture, "data" | "size">>;
+    inspect(parts: string[]): Promise<Inspection | undefined>;
     loaded(): Promise<unknown>;
     measure(): Promise<{
         width: unknown;
@@ -108,10 +110,10 @@ export const startProxy: (network: Network) => Promise<Server>;
 // Warning: (ae-forgotten-export) The symbol "Taken" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const takePicture: (page: OpenPage, input: Taking) => Promise<Taken>;
+export const takePicture: (page: OpenPage, input: Taking) => Promise<Taken | undefined>;
 
 // @public
-export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y" | "block"> {
+export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y" | "block" | "inspect"> {
     address: string;
     print?: true;
     // (undocumented)

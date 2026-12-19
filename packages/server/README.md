@@ -100,7 +100,7 @@ A commit folds each live document it changes, lets the model change it, and save
 
 `doc_edit` and `doc_read` name a tab, whose text is the document of `body` with its id. They read the tabs, the lists of choices and the people of the page in the same transaction, and give the model those names with the ops or the view, so chips are written and read under the names there are now. `me` is the viewer that the owner of the page is on it. `edit` and `read` of a `Store` are the ground of the tools that edit documents. An edit takes the same path as a commit, as an op whose update the model makes: inside the Store, `edited` in `src/live/edit.ts` runs it in the transaction of any request, and `shown` in `src/live/read.ts` reads.
 
-A deck is many documents. `deck_edit` reads all of them, has the `DeckEditor` say what to write to each, and makes that one commit. What the text of an edit says is put together in [src/decks/edit.ts](src/decks/edit.ts) alone.
+A deck is many documents. `deck_edit` reads all of them, has the `DeckEditor` say what to write to each, and makes that one commit. What the text of an edit says is put together in [src/decks/edit.ts](src/decks/edit.ts) alone. What its slides look like is asked after the transaction, in [src/decks/look.ts](src/decks/look.ts): the record of the edit has the ids of the slides and never the answer.
 
 ## Files
 

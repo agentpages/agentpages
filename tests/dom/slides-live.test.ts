@@ -1,7 +1,7 @@
 import { mountSlidesView } from "@agentpages/slides";
 import { type Op, SLIDES, UI_INITIALIZE } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { bench, CAPABILITY, initialized } from "../support/client.ts";
+import { bench, initialized, STATELESS } from "../support/client.ts";
 import { copySaying, rewordedOf, slideEdit, wordsOf } from "../support/slides.ts";
 import { buttonIn, drawnIn, FOUR, openStored, placeIn, press, sectionIn, type ViewedDeck, viewDeck } from "../support/slides-view.ts";
 import { storeDeck } from "../support/stored-deck.ts";
@@ -159,8 +159,6 @@ test("[DECK-29] a deck that is there stays while the Store does not answer, and 
   expect(before).toStrictEqual(["Offline", "One"]);
   expect([statusOf(deck), headingOf(deck).textContent]).toStrictEqual(["", "First"]);
 });
-
-const { state: _state, ...STATELESS } = CAPABILITY;
 
 test.each([initialized(STATELESS), {}])("[DECK-29] a view of a host without state says that it cannot open the deck", async (answer) => {
   const { host, ports } = bench();

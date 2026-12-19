@@ -30,7 +30,7 @@ const LIMITS = { maxDocumentBytes: 1024, maxLiveBytes: 1_000_000, maxOpsPerCommi
 
 /** Collections beside the text, which hold nothing. */
 const nothingBeside: State["follow"] = (_following, to) => {
-  to.reset([]);
+  to.reset([], 0);
   to.current(true);
   return () => {};
 };
