@@ -62,7 +62,7 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
       "maxThreadEntries": 100,
       "maxRequestBytes": 16777216
     },
-    "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 33554432, "maxOpsPerCommit": 100, "liveChanges": true, "models": ["prose"] },
+    "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 33554432, "maxOpsPerCommit": 2000, "liveChanges": true, "models": ["prose"] },
     "identity": {},
     "files": { "maxFileBytes": 10485760 },
     "presence": { "maxDataBytes": 1024, "maxViews": 100 },
@@ -107,6 +107,7 @@ interface Document {
   revision: number;
   updatedAt: string;
   updatedBy: Actor;
+  state?: string;
 }
 
 type Op =

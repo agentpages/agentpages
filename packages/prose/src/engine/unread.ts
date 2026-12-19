@@ -5,7 +5,7 @@ import { checkAtom, marksIn, nodeOf } from "../model/flat.js";
 import { checkEntries } from "../model/roots.js";
 import { spanIn, spansOf } from "../model/spans.js";
 import { readOr, unreadable, Unreadable, valid } from "../model/unreadable.js";
-import { checkLook, lookOf } from "./fold.js";
+import { checkLook } from "./fold.js";
 import type { MergeEffect } from "./touched.js";
 
 /** What a model has no use for of a mark, of an atom, of a block, a row or a cell without what is in it, or of the look of a document, if anything. */
@@ -40,7 +40,7 @@ const readTouched = (yjs: Y.Doc, { brought, markers, strayIn }: ReadEffect): voi
   for (const item of live) readWords(item, strayIn);
   for (const marker of markers) expected(strayIn, nodeOf({ marker, ops: [], start: 0 }));
   for (const { parent, parentSub } of live) if (parent === spansOf(yjs)) spanIn(spansOf(yjs).get(String(parentSub)));
-  if (live.some(({ parent }) => parent === lookOf(yjs))) expected(strayIn, checkLook(yjs));
+  expected(strayIn, checkLook(yjs));
   checkEntries(yjs, live.flatMap((item) => saidBy(yjs, item).flat()));
 };
 
