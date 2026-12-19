@@ -12,3 +12,8 @@ export const WORDS = "words";
 
 /** The collection of what else an element holds, by its id: the rows of a chart as CSV, or the source of a drawing as SVG. */
 export const DATA = "data";
+
+/** The files of a deck that its view makes, as the `exports` of the type `slides` declare them. */
+export const DECK_EXPORTS = {
+  pptx: { title: "PowerPoint", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", extension: "pptx" },
+} as const;

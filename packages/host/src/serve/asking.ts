@@ -1,9 +1,9 @@
 import { METHOD_SCHEMAS, type Methods, type Peer, validate } from "@agentpages/protocol";
 import type { Mounted } from "../types.js";
 
-type Asked = "agentpages/view/inspect" | "agentpages/view/print";
+type Asked = "agentpages/view/inspect" | "agentpages/view/print" | "agentpages/view/export";
 
-interface Asking extends Pick<Mounted, "inspect" | "print"> {
+interface Asking extends Pick<Mounted, "inspect" | "print" | "export"> {
   /** Tells that the view is initialized, so it can be asked. */
   begin: () => void;
 }
@@ -26,5 +26,6 @@ export const askingView = (peer: Peer, timeoutMs: number): Asking => {
     begin,
     inspect: (parts) => ask("agentpages/view/inspect", { parts }),
     print: (asked) => ask("agentpages/view/print", asked),
+    export: (asked) => ask("agentpages/view/export", asked),
   };
 };

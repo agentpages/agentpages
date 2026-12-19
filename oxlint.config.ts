@@ -1,6 +1,6 @@
 import { defineConfig, type OxlintOverride } from "oxlint";
 
-const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "board", "deck", "parts", "slides", "whiteboard", "renderer", "agentpages"];
+const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "board", "deck", "parts", "pptx", "slides", "whiteboard", "renderer", "agentpages"];
 const uiFrameworks = ["react", "react-dom", "vue", "svelte"];
 
 const relativeIntoAnotherPackage = (from: string) => ({
@@ -89,7 +89,8 @@ export default defineConfig({
     boundary("deck", [onlyThesePackages(["protocol", "prose", "things"]), noUiFramework]),
     boundary("doc", [onlyThesePackages(["protocol", "client", "prose"])]),
     boundary("parts", [onlyThesePackages(["protocol", "client"]), noUiFramework]),
-    boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck", "parts"]), noUiFramework]),
+    boundary("pptx", [onlyThesePackages([]), noUiFramework]),
+    boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck", "parts", "pptx"]), noUiFramework]),
     boundary("whiteboard", [onlyThesePackages(["protocol", "client", "board", "parts"]), noUiFramework]),
     { files: ["packages/parts/src/arrange/**"], rules: restrictImports([relativeIntoAnotherPackage("parts"), onlyThesePackages(["protocol"]), knowsOnlyBoxes, noUiFramework]) },
     { files: ["packages/slides/src/{draw,live,words,place}/**"], rules: restrictImports([relativeIntoAnotherPackage("slides"), onlyThesePackages(["protocol", "client", "prose", "deck", "parts"]), knowsNothingOfEditing, noUiFramework]) },

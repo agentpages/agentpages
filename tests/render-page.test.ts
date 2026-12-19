@@ -105,6 +105,21 @@ test("[DECK-96] the sheets that a view laid out are pictured, in place of a pict
   await expect(picture).resolves.toMatchObject({ kind: "picture", picture: { data: "UEsD", size: PRINTOUT.sheet, printout: PRINTOUT } });
 });
 
+test("[VIEW-6] [DECK-108] the file that a view makes is the picture, with what it lacks, and the window is not taken", async () => {
+  const { calls, picture } = taking({ export: () => Promise.resolve({ blob: "UEsD", losses: ["Element opacity: slide 1 (s1)."] }) }, { export: { format: "pptx", part: "s1" } });
+  await pass(0);
+
+  expect(calls).toStrictEqual(["loaded", "export pptx s1", "measure"]);
+  await expect(picture).resolves.toMatchObject({ kind: "picture", picture: { data: "UEsD", settled: true, losses: ["Element opacity: slide 1 (s1)."] } });
+});
+
+test("[VIEW-6] a view that makes no file leaves the picture without losses", async () => {
+  const { picture } = taking({}, { export: { format: "pptx" } });
+  await pass(0);
+
+  await expect(picture).resolves.not.toHaveProperty("picture.losses");
+});
+
 test("[DECK-97] a page whose view lays out nothing is printed with what the view says", async () => {
   const printout = { ...PRINTOUT, sheets: [] };
   const { picture } = taking({ print: () => Promise.resolve(printout) }, { print: { as: "pdf" } });

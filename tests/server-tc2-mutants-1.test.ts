@@ -230,7 +230,7 @@ test("[FILES-15] [FILES-17] HTML pages and models without file converters refuse
   expect(JSON.stringify(htmlExport)).toContain("format: this page is not saved as md");
   expect(htmlImport).toMatchObject({ error: "InvalidParams" });
   expect(noFilesExport).toMatchObject({ error: "InvalidParams" });
-  expect(JSON.stringify(noFilesExport)).toContain("format: this page is not saved as md");
+  expect(JSON.stringify(noFilesExport)).toContain("format: the view of the page makes this file in a browser, and this Store has none.");
   expect(noFilesImport).toMatchObject({ error: "InvalidParams", message: "Documents make no tabs of files here." });
 });
 
