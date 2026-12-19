@@ -16,6 +16,7 @@ export interface ChartPlot extends Room {
   series: Series[];
   /** What stands along the bottom. */
   names: string[];
+  category: string;
   scale: Scale;
   left: number;
   top: number;
@@ -54,6 +55,7 @@ export const plotOf = (csv: string, { attributes, theme, room }: { attributes: E
     ...room,
     attributes,
     series,
+    category: table.header[named] ?? "",
     names: table.rows.map((cells) => cells[named] ?? ""),
     scale,
     left,
