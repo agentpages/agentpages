@@ -1,6 +1,5 @@
 import { ID_PATTERN } from "@agentpages/protocol";
 import type { Slide, SlideElement } from "../../elements/elements.js";
-import type { LineEnd } from "../../properties/attributes.js";
 import type { ElementDraft, DraftCell, DraftContent, Dressed, DraftSlide } from "../build/draft.js";
 import { type HtmlMaking, refuse } from "../build/making.js";
 import type { ElementContent, TableCell, SlideWords } from "../content.js";
@@ -36,7 +35,9 @@ interface Storing {
 export class Stored {
   readonly contents: Map<string, ElementContent> = new Map();
   readonly #storing: Storing;
-  readonly #ids = new Map<string, ElementDraft>();
+  readonly #ids = new Set<string>();
+  /** Those of them that the HTML gives. */
+  readonly #written = new Set<string>();
 
   constructor(storing: Storing) {
     this.#storing = storing;
@@ -44,12 +45,12 @@ export class Stored {
 
   slides(drafts: readonly DraftSlide[]): HtmlSlide[] {
     const slides = drafts.map((draft) => this.#slide(draft));
-    for (const { children } of drafts) for (const child of children) this.#checkEnds(child);
+    this.#checkEnds();
     return slides;
   }
 
   #slide(draft: DraftSlide): HtmlSlide {
-    const id = draft.node?.attributes.get("id")?.value;
+    const id = attributeOf(draft.node, "id");
     const slide = { ...this.#look(draft), attributes: draft.attributes, elements: draft.children.map((child) => this.#element(child)) };
     return { ...(id !== undefined && { id }), slide, notes: draft.notes };
   }
@@ -76,17 +77,19 @@ export class Stored {
 
   /** The id that the HTML gives an element, or a new one. */
   #idOf(draft: ElementDraft): string {
-    const written = draft.node && attributeOf(draft.node, "id");
-    if (draft.node !== undefined && written !== undefined) this.#checkId(draft.node, written);
-    const id = written ?? this.#freshId();
-    this.#ids.set(id, draft);
+    const id = (draft.node && this.#writtenId(draft.node)) ?? this.#freshId();
+    this.#ids.add(id);
     return id;
   }
 
-  #checkId(node: TagNode, id: string): void {
+  #writtenId(node: TagNode): string | undefined {
+    const id = attributeOf(node, "id");
+    if (id === undefined) return undefined;
     const { making, taken } = this.#storing;
     if (!ID_PATTERN.test(id)) refuse(making, { node, code: "attribute_value", property: "id", reason: `id is "${cut(id)}", and takes 1 to 128 letters, digits, _ and -` });
     if (taken.has(id) || this.#ids.has(id)) refuse(making, { node, code: "id_taken", property: "id", reason: `Another element has the id "${cut(id)}". Give this one another, or none` });
+    this.#written.add(id);
+    return id;
   }
 
   #freshId(): string {
@@ -95,16 +98,13 @@ export class Stored {
   }
 
   /** A line ends at elements that are there. */
-  #checkEnds(draft: ElementDraft): void {
-    for (const name of ["from", "to"] as const) this.#checkEnd(draft, { name, end: draft.attributes[name] });
-    for (const child of draft.children) this.#checkEnds(child);
-  }
-
-  #checkEnd({ node }: ElementDraft, { name, end }: { name: "from" | "to"; end: LineEnd | undefined }): void {
+  #checkEnds(): void {
     const { making, taken } = this.#storing;
-    if (node === undefined || end === undefined || "x" in end || this.#ids.has(end.element) || taken.has(end.element)) return;
-    const known = [...this.#ids].filter(([, { node: one }]) => one?.attributes.has("id") === true).map(([id]) => id);
-    const reason = `No element has the id "${cut(end.element)}". ${known.length === 0 ? "None of this HTML has an id: give one to what the line leads to" : `There are: ${known.slice(0, 30).join(", ")}`}`;
-    refuse(making, { node, code: "target_none", property: name, reason });
+    const ids = [...this.#written].slice(0, 30).join(", ");
+    for (const { node, name, id } of making.ends) {
+      if (this.#ids.has(id) || taken.has(id)) continue;
+      const known = ids === "" ? "None of this HTML has an id: give one to what the line leads to" : `There are: ${ids}`;
+      refuse(making, { node, code: "target_none", property: name, reason: `No element has the id "${cut(id)}". ${known}` });
+    }
   }
 }

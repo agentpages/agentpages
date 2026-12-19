@@ -1,49 +1,46 @@
-import { isFunction, isOperator, type CssPart, splitAt, textOf } from "../css/nodes.js";
+import { isOperator, type CssPart, only, splitAt, textOf, wordOf } from "../css/nodes.js";
 import { amountText, type Surroundings } from "./amount.js";
 import { colourText } from "./colour.js";
 import { positionText } from "./position.js";
 
-const GRADIENT = /^(?:linear|radial)-gradient$/iu;
+type Printer = (parts: readonly CssPart[], around: Surroundings) => string;
 
-/** A `0` is a length wherever one may stand, but not where things are counted. */
-const COUNTED = /^repeat$/iu;
-
-const isWord = (part: CssPart, word: string): boolean => part.type === "Identifier" && part.name.toLowerCase() === word;
-
-/** The first part of a radial gradient, whose words after `at` are a place. */
-const withCentre = (parts: readonly CssPart[], around: Surroundings): string => {
-  const at = parts.findIndex((part) => isWord(part, "at"));
+/** The shape of a radial gradient, whose words after `at` are a place. */
+const withCentre: Printer = (parts, around) => {
+  const at = parts.findIndex((part) => wordOf(part) === "at");
   return at === -1 ? printed(parts, around) : [printed(parts.slice(0, at), around), "at", positionText(parts.slice(at + 1), around)].filter((text) => text !== "").join(" ");
 };
 
-const turnText = (parts: readonly CssPart[], around: Surroundings): string => printed(parts, around).replace(/^0px$/u, "0deg");
+const isZero = (part: CssPart | undefined): boolean => part?.type === "Number" && Number(part.value) === 0;
+
+/** A `0` that stands alone is a turn. */
+const turnText: Printer = (parts, around) => (isZero(only(parts)) ? "0deg" : printed(parts, around));
 
 const isStop = (parts: readonly CssPart[], around: Surroundings): boolean => parts.some((part) => colourText(part, around.colour) !== undefined);
 
-/** The parts of a gradient. Its one colour, when it has no more, goes from end to end. */
-const gradientText = (name: string, { groups, around }: { groups: readonly CssPart[][]; around: Surroundings }): string => {
-  const texts = groups.map((group, at) => (at === 0 && name === "linear-gradient" ? turnText(group, around) : withCentre(group, around)));
-  const stops = texts.filter((_, at) => isStop(groups[at] ?? [], around));
-  return [...texts, ...(stops.length === 1 ? stops : [])].join(", ");
-};
+/** Reads each part of a gradient. Its one colour, when it has no more, goes from end to end. */
+const gradient =
+  (printer: Printer): Printer =>
+  (parts, around) => {
+    const groups = splitAt(parts, ",");
+    const stops = groups.filter((group) => isStop(group, around));
+    return [...groups, ...(stops.length === 1 ? stops : [])].map((group) => printer(group, around)).join(", ");
+  };
 
-const functionText = (part: Extract<CssPart, { type: "Function" }>, around: Surroundings): string => {
-  const name = part.name.toLowerCase();
-  const groups = splitAt(part.children, ",");
-  if (isFunction(part, GRADIENT)) return `${name}(${gradientText(name, { groups, around })})`;
-  if (isFunction(part, COUNTED)) return `${name}(${groups.map((group, at) => (at === 0 ? group.map(textOf).join(" ") : printed(group, around))).join(", ")})`;
-  return `${name}(${name === "rotate" ? turnText(part.children, around) : printed(part.children, around)})`;
-};
-
-const isZero = (part: CssPart): boolean => part.type === "Number" && Number(part.value) === 0;
+/** The functions in which something is not read as it is elsewhere. */
+const FUNCTIONS: ReadonlyMap<string, Printer> = new Map([
+  ["linear-gradient", gradient(turnText)],
+  ["radial-gradient", gradient(withCentre)],
+  ["rotate", turnText],
+]);
 
 const pieceText = (part: CssPart, around: Surroundings): string => {
-  if (part.type === "Operator") return part.value;
   if (isZero(part)) return "0px";
   const text = amountText(part, around) ?? colourText(part, around.colour);
   if (text !== undefined) return text;
-  if (part.type === "Function") return functionText(part, around);
-  return part.type === "Identifier" ? part.name.toLowerCase() : textOf(part);
+  if (part.type !== "Function") return textOf(part).toLowerCase();
+  const name = part.name.toLowerCase();
+  return `${name}(${(FUNCTIONS.get(name) ?? printed)(part.children, around)})`;
 };
 
 /** The parts of a value in the one form that the store has for each: lengths in px, colours in hex, words in lowercase. */

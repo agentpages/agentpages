@@ -38,7 +38,7 @@ const collapsed = (pieces: readonly WordPiece[]): WordPiece[] => {
   return shown;
 };
 
-const looksOf = ({ words }: WordPiece): string => keyOf({ ...words, text: "", look: keyOf(words.look ?? {}) });
+const looksOf = ({ words }: WordPiece): string => keyOf({ ...words, text: undefined, look: keyOf(words.look ?? {}) });
 
 const isSpaced = ({ words: { look } }: WordPiece): boolean => look?.["margin-left"] !== undefined || look?.["margin-right"] !== undefined;
 
