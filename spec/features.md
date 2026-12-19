@@ -220,7 +220,7 @@ These need other people to be able to reach a document, so they come after it is
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
-| SLIDE-40 | PNG, PDF, PowerPoint out | Download, with a loss list | Export, with notices | Planned |
+| SLIDE-40 | PNG, PDF, PowerPoint out | Download, with a loss list | Export, with notices | Built |
 | SLIDE-41 | Markdown in and out | Download; paste an outline | Export; build a deck from Markdown | Planned |
 | SLIDE-42 | PowerPoint in | Open a file as a deck | Import a file, with a loss report | Planned |
 | SLIDE-43 | PowerPoint writer | Edit a measured deck in PowerPoint | Write a deterministic OOXML file with native objects and report each loss by slide and element | Built |

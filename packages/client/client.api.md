@@ -220,6 +220,8 @@ export interface Threads {
 // @public
 export interface ViewHandlers {
     // (undocumented)
+    export?: (params: Methods["agentpages/view/export"]["params"]) => Promise<Methods["agentpages/view/export"]["result"]>;
+    // (undocumented)
     inspect?: (params: Methods["agentpages/view/inspect"]["params"]) => Promise<Methods["agentpages/view/inspect"]["result"]>;
     // (undocumented)
     print?: (params: Methods["agentpages/view/print"]["params"]) => Promise<Methods["agentpages/view/print"]["result"]>;

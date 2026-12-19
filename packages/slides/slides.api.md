@@ -16,7 +16,7 @@ import { TypesPublishParams } from '@agentpages/protocol';
 export const mountSlidesView: (element: Element, ports: ClientPorts) => Promise<void>;
 
 // @public
-export interface PptxDeck {
+export interface PptxDeck<S extends PptxSlideRef = PptxSlideRef> {
     // (undocumented)
     canvas: {
         width: number;
@@ -25,22 +25,27 @@ export interface PptxDeck {
     // (undocumented)
     files?: Pick<Files, "get">;
     // (undocumented)
-    slide: (id: string) => {
+    slide: (one: S) => {
         slide: HtmlSlide["slide"];
         contents: ReadonlyMap<string, ElementContent>;
         notes?: HtmlSlide["notes"];
     };
     // (undocumented)
-    slides: readonly {
-        id: string;
-        isSkipped?: boolean;
-    }[];
+    slides: readonly S[];
     // (undocumented)
     theme: Theme;
 }
 
 // @public
-export const pptxOf: (deck: PptxDeck) => Promise<PowerPointFile>;
+export const pptxOf: <S extends PptxSlideRef>(deck: PptxDeck<S>) => Promise<PowerPointFile>;
+
+// @public
+export interface PptxSlideRef {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    isSkipped?: boolean;
+}
 
 // @public
 export const slidesType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;

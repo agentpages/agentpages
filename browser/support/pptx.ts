@@ -24,12 +24,8 @@ export const pptxFrom = async (page: Page, html: string): Promise<Uint8Array> =>
   const bytes = await page.evaluate(async ({ sources, entries, theme }) => {
     const result = await window.slides.pptxOf({
       canvas: { width: 1920, height: 1080 }, theme,
-      slides: sources.map((_, at) => ({ id: String(at) })),
-      slide: (id) => {
-        const source = sources[Number(id)];
-        if (source === undefined) throw new Error(id);
-        return { slide: source.slide, notes: source.notes, contents: new Map(entries) };
-      },
+      slides: sources.map(({ slide, notes }, at) => ({ id: String(at), slide, notes, contents: new Map(entries) })),
+      slide: (one) => one,
     });
     return Array.from(result.bytes);
   }, { sources: slides, entries: Array.from(contents), theme: added });

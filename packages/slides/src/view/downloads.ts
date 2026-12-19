@@ -1,6 +1,6 @@
 import { type Files, reasonOf, saveDownload } from "@agentpages/client";
 import { make } from "@agentpages/parts";
-import type { PagesDownloadParams } from "@agentpages/protocol";
+import { DECK_EXPORTS, type PagesDownloadParams } from "@agentpages/protocol";
 
 interface Download {
   title: string;
@@ -8,11 +8,12 @@ interface Download {
   extension: string;
 }
 
-/** The files of a deck that whoever reads it may have (DECK-91 to DECK-96). */
+/** The files of a deck that whoever reads it may have (DECK-91 to DECK-96, DECK-108). */
 const DOWNLOADS: readonly Download[] = [
   { title: "PDF", asked: { format: "pdf" }, extension: "pdf" },
   { title: "PDF with notes", asked: { format: "pdf", notes: true }, extension: "pdf" },
   { title: "PNG", asked: { format: "png" }, extension: "zip" },
+  { title: DECK_EXPORTS.pptx.title, asked: { format: "pptx" }, extension: DECK_EXPORTS.pptx.extension },
 ];
 
 const NAME = "Slides";
