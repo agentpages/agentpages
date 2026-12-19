@@ -5,7 +5,7 @@ import type { DocOp, LiveAuthor, LiveBrought } from "@agentpages/protocol";
 import { describe, expect, test } from "vitest";
 import { writeEdit } from "./support/body.ts";
 import { NAMES } from "./support/prose.ts";
-import { asking, blocksOf, docFrom, doneBy, idsOf, type Kept, linesOf, mergedAs, mergedInto, readText, refusalOf, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
+import { asking, blocksOf, changeIn, docFrom, doneBy, idsOf, type Kept, linesOf, mergedAs, mergedInto, readText, refusalOf, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 import { ANN, docOf, suggesting } from "./support/suggested.ts";
 
 const START = "We ship on Friday.\n\nOld line\n\n| a | b |\n|---|---|\n| c | d |";
@@ -150,4 +150,15 @@ test("[PROSE-38] words that a restore brought back after a decision stay when an
   mergedInto(document, moving(document));
 
   expect(linesOf(document).toSorted()).toStrictEqual(before.toSorted());
+});
+
+test("[PROSE-48] an agent's decision that takes as many bytes as one update may is made, and one byte fewer refuses it", () => {
+  const document = writtenAs(START);
+  ["Line 1", "Line 2"].forEach((markdown) => {
+    save(document, worked(asking(document, { ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown } }], suggest: true })).change);
+  });
+  const accept = { ops: [{ op: "accept", suggestion: "all" }] };
+  const { length } = changeIn(worked(asking(document, accept))).update;
+
+  expect([length - 1, length].map((most) => refusalOf(asking(document, accept, most)))).toMatchObject([{ code: "decision_too_large" }, "done"]);
 });

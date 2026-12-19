@@ -18,8 +18,8 @@ const gone = (printed: string): Refused =>
   new Refused("char_gone", { message: `Letter ${printed} is not in the document any more: someone removed it. Choose the words again.` });
 
 const idOf = (printed: string): Y.ID => {
-  const [client = "", clock = ""] = printed.split(".");
-  return Y.createID(Number.parseInt(client, 36), Number(clock));
+  const dot = printed.indexOf(".");
+  return Y.createID(Number.parseInt(printed.slice(0, dot), 36), Number(printed.slice(dot + 1)));
 };
 
 /** Where a letter is in the text, or the one that was written again of it. */
@@ -41,9 +41,8 @@ const standingIn = (parent: Node, [at, start]: [number, number]): Place => {
   return inside >= 0 && inside < startOf(node.children) ? standingIn(node, [inside, pos + 1]) : { pos, isMarker: true };
 };
 
-/** Whether two places are letters of one block, in their order. */
-const isRun = (doc: Node, [start, end]: [Place, Place]): boolean =>
-  !start.isMarker && !end.isMarker && end.pos >= start.pos && doc.resolve(start.pos).sameParent(doc.resolve(end.pos));
+/** Whether two places are letters of one block, in their order. No marker is in a block of text. */
+const isRun = (doc: Node, [start, end]: [Place, Place]): boolean => !start.isMarker && end.pos >= start.pos && doc.resolve(start.pos).sameParent(doc.resolve(end.pos));
 
 /** What the first and the last of `chars` name: letters of one block, or twice the marker of a block or a cell. */
 export const lettersAt = (yjs: Y.Doc, { doc, chars: [first, last] }: { doc: Node } & DocLetters): Commented => {

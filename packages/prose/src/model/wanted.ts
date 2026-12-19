@@ -18,6 +18,6 @@ export const isThreadLaterThan = ({ children }: Node): ((cover: Cover) => boolea
 
 /** Which blocks, rows and cells have threads, in their order. */
 export const threadHomesIn = (blocks: readonly Node[]): string =>
-  JSON.stringify(piecesOf(blocks).map(({ key, node }) => [key, coversOf(node).filter(({ kind }) => kind === "comment")]).filter(([, threads]) => threads?.length !== 0));
+  JSON.stringify(piecesOf(blocks).flatMap(({ key, node }) => coversOf(node).filter(({ kind }) => kind === "comment").map((thread) => [key, thread])));
 
 export const hasSpan = (blocks: readonly Node[]): boolean => wantedIn(blocks).some((covers) => covers.length > 0);

@@ -41,10 +41,21 @@ test.each<[string, (client: string) => unknown]>([
   ["an empty run", (client) => ({ kind: "link", href: HERE, runs: `${client}.0.0` })],
   ["runs in a list", (client) => ({ kind: "link", href: HERE, runs: [`${client}.0.1`, `${client}.2.1`] })],
   ["letters there never were", (client) => ({ kind: "link", href: HERE, runs: `${client}.0.9999` })],
+  ["a `set` to a list", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: [], runs: `${client}.3.1` })],
+  ["a `set` to what no block has", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { size: 1 }, runs: `${client}.3.1` })],
+  ["a `set` to what a block has and what none has", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { kind: "heading", size: 1 }, runs: `${client}.3.1` })],
+  ["a `set` of an id", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { id: "a0" }, runs: `${client}.3.1` })],
+  ["a `set` to a wrong value", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { kind: "poem" }, runs: `${client}.3.1` })],
 ])("[PROSE-34] a span with %s is refused", (...[, entryFor]) => {
   const document = writtenAs("one");
 
   expect(refusalOf(merging(document, spanning(document, (spans, client) => { spans.set("a", entryFor(client)); })))).toMatchObject({ error: "InvalidParams" });
+});
+
+test.each([{ kind: "heading" }, { alt: "A cat" }])("[PROSE-34] a `set` to what a kind of block has is taken: %o", (to) => {
+  const document = writtenAs("one");
+
+  expect(refusalOf(merging(document, spanning(document, (spans, client) => { spans.set("a", { kind: "set", s: "sugg1", by: "agent", to, runs: `${client}.3.1` }); })))).toBe("done");
 });
 
 test("[PROSE-34] of two links that a letter has, it has the one whose key sorts last", () => {

@@ -5,19 +5,12 @@ import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { NAMES } from "./support/prose.ts";
+import { commentedOn, threadsOf } from "./support/threads.ts";
 import { byEditor, clientIn, docFrom, doneBy, editedIn, idsOf, type Kept, linesOf, markerOf, mergedInto, readText, refusalOf, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 
 const ANN = { id: "v-ann", name: "Ann" };
 
 const BOB = { id: "v-bob", name: "Bob" };
-
-const commentedOn = (document: Kept, [thread, anchor]: [string, unknown]): unknown => {
-  const { change, answer } = worked(proseModel.edit(document, { by: ANN, maxUpdateBytes: MAX_UPDATE_BYTES, edit: { thread, anchor, names: NAMES } }));
-  save(document, change);
-  return answer;
-};
-
-const threadsOf = (document: Kept): unknown => worked({ ok: true, value: proseModel.anchors(document, NAMES) });
 
 const suggestedIn = (document: Kept, op: DocOp): string => {
   const { change, answer } = worked(proseModel.edit(document, { by: ANN, maxUpdateBytes: MAX_UPDATE_BYTES, edit: { ops: [op], suggest: true, names: NAMES } }));
