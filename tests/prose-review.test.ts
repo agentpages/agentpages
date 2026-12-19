@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Node } from "prosemirror-model";
-import { commented, decided, edit, schema } from "@agentpages/prose";
+import { commented, decided, edit, schema, suggestionsIn } from "@agentpages/prose";
 import { Transform } from "prosemirror-transform";
 import type { DocOp } from "@agentpages/protocol";
 import { AGENT, counting, docFrom, markdownOf, NAMES, textOf, withIds } from "./support/prose.ts";
@@ -22,6 +22,22 @@ test("[PROSE-37] an agent's edit of a person's open suggestion is refused, with 
 
   expect(tries).toMatchObject([{ refusal: { code: "suggestion_open", opIndex: 0 } }, { refusal: { code: "suggestion_open" } }]);
   expect("transform" in elsewhere).toBe(true);
+});
+
+test("[PROSE-37] an op over several blocks is refused where one of them holds a person's open suggestion, and says which", () => {
+  const doc = suggestedBy(docFrom("Keep\n\nWe ship on Friday."), { by: ANN, ops: [FRIDAY] });
+  const [s] = suggestionsIn(doc).keys();
+  const result = edit(doc, { ops: [{ op: "format", target: { blocks: ["a0", "a1"] }, bold: true }], random: counting(), names: NAMES, by: AGENT });
+
+  expect(result).toMatchObject({ refusal: { code: "suggestion_open", message: `Suggestion ${String(s)} of someone else is open there. Ask your person to accept or reject it first, or edit other words.` } });
+});
+
+test("[PROSE-36] the suggestions of a document are found by their ids with who made each, apart from its threads", () => {
+  const move = { kind: "move", fields: { s: "s0002", by: "v-ben", name: null, after: "" } };
+  const set = { kind: "set", fields: { s: "s0001", by: "v-ann", name: "Ann", to: { kind: "heading" } } };
+  const doc = schema.node("doc", null, [schema.node("textblock", { id: "a0", spans: [set, { kind: "comment", fields: { thread: "t1" } }] }), schema.node("textblock", { id: "a1", spans: [move] })]);
+
+  expect([...suggestionsIn(doc)]).toStrictEqual([["s0001", { s: "s0001", id: "v-ann", name: "Ann" }], ["s0002", { s: "s0002", id: "v-ben" }]]);
 });
 
 test("[PROSE-36] [PROSE-39] a person's suggestion reads with their name, and a block they remove whole is proposed whole", () => {
