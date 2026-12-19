@@ -89,13 +89,14 @@ export const scopeSince = (base: string): Scope => {
 const noticedByTouched = (scope: Scope & { since: true }, outcome: Outcome): boolean =>
   outcome.noticedBy !== undefined && scope.tests.includes(fileOf(outcome.noticedBy));
 
-/** The sources with a mutant to test. One that no run remembers counts as noticed by a changed test, if there is one. */
+/**
+ * The sources with a mutant to test: those with changed lines, and those with a mutant that a changed test noticed before.
+ * A mutant that no run remembers was proved by no test a branch can change; the weekly run on main tests it.
+ */
 export const sourcesIn = (scope: Scope, outcomes: Outcome[]): string[] => {
   if (!scope.since) return mutatedSources();
-  const remembered = new Set(outcomes.map(({ source }) => source));
   const touched = new Set(outcomes.filter((outcome) => noticedByTouched(scope, outcome)).map(({ source }) => source));
-  const unknownAtRisk = scope.tests.length > 0;
-  return mutatedSources().filter((source) => source in scope.lines || touched.has(source) || (unknownAtRisk && !remembered.has(source)));
+  return mutatedSources().filter((source) => source in scope.lines || touched.has(source));
 };
 
 /** Whether a mutant spanning these lines is on a line the scope tests again. */
