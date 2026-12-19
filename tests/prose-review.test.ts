@@ -153,6 +153,8 @@ const BY_ANN = { s: "s0001", by: "v-ann", name: "Ann" };
 
 const cellOf = (column: string, spans: unknown[] | null): Node => schema.node("cell", { column, spans }, [schema.node("textblock", { id: `b${column}` }, schema.text(column))]);
 
+const outlineOf = (doc: Node): string[] => textOf(doc, { kind: "outline" }).replaceAll(/ [\da-f]{8}/gu, "").split("\n").slice(1);
+
 test("[PROSE-39] the outline says what is proposed of a block, and what is said of a row or a cell and not of what holds it", () => {
   const [ins, thread] = [{ kind: "ins", fields: BY_ANN }, { kind: "comment", fields: { thread: "t9" } }];
   const doc = schema.node("doc", null, [
@@ -164,7 +166,7 @@ test("[PROSE-39] the outline says what is proposed of a block, and what is said 
     ]),
   ]);
 
-  expect(textOf(doc, { kind: "outline" }).replaceAll(/ [\da-f]{8}/gu, "").split("\n").slice(1)).toStrictEqual([
+  expect(outlineOf(doc)).toStrictEqual([
     '@a0 set=s0001{"kind":"heading"} one',
     "@a1 move=s0001 after=a0 two",
     "@t1 ins=s0001 (row 2: comment=t9) (row 2 col 2: comment=t8) | c1 | c2 | (2 rows)",
@@ -180,7 +182,7 @@ test("[PROSE-39] a thread on a cell of one row and the whole of the next shows o
     ]),
   ]);
 
-  expect(textOf(doc, { kind: "outline" }).replaceAll(/ [\da-f]{8}/gu, "").split("\n").slice(1)).toStrictEqual([
+  expect(outlineOf(doc)).toStrictEqual([
     "@t1 (row 2: comment=t9) (row 1 col 2: comment=t9) | c1 | c2 | (2 rows)",
   ]);
 });
