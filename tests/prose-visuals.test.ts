@@ -56,6 +56,16 @@ test("[PROSE-50] [PROSE-11] an agent's caption that is too large for one update 
   expect([askedFor(withCaption("w".repeat(6000)), ["w".repeat(5000), 4000]), askedFor(withCaption("w".repeat(6000)), ["w".repeat(7000), 4000])]).toStrictEqual(["done", "block_too_large"]);
 });
 
+/** The same, as a suggestion of the agent. */
+const suggestedFor = (document: Kept, [caption, maxUpdateBytes]: [string, number]): unknown => {
+  const verdict = proseModel.edit(document, { ...editing([{ op: "set", target: { blocks: idsOf(document) }, caption }]), maxUpdateBytes, suggest: true });
+  return verdict.ok ? "done" : verdict.refusal.code;
+};
+
+test("[PROSE-50] [PROSE-38] a suggested caption too large for one update is refused, and one that fits is made", () => {
+  expect([suggestedFor(withCaption("One"), ["w".repeat(5000), 4000]), suggestedFor(withCaption("One"), ["w".repeat(500), 4000])]).toStrictEqual(["block_too_large", "done"]);
+});
+
 test("[DOC-49] [PROSE-53] a drawing has only what the allow-list has: no script, no foreignObject, no outside references", () => {
   expect(errorsOf('<svg><foreignObject><div>hi</div></foreignObject></svg>')[0]).toContain("<foreignObject> is no element");
   expect(errorsOf('<svg><rect onclick="x()"/></svg>')[0]).toContain("onclick= is not allowed");
