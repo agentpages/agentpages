@@ -136,6 +136,29 @@ test("[EXT-8] a view torn down before its handshake ends answers {}, connect rej
   expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
 });
 
+test("[VIEW-10] a view that stops watching the threads hears no more of them", async () => {
+  const { client, host } = await connected();
+  const heard: ViewThreads[] = [];
+  const stop = client.threads.watch((threads) => { heard.push(threads); });
+  await host.send({ jsonrpc: "2.0", method: "agentpages/view/threads", params: { open: ["t1"] } });
+  stop();
+  await host.send({ jsonrpc: "2.0", method: "agentpages/view/threads", params: { open: ["t2"] } });
+
+  expect(heard).toStrictEqual([{ open: ["t1"] }]);
+});
+
+test("[VIEW-11] [VIEW-12] a view tells the host which letters the viewer chose to comment on, and which thread they chose", async () => {
+  const { client, host } = await connected();
+  await host.unread();
+  client.threads.compose({ anchor: { chars: ["a", "b"] }, tab: "t2", quote: "ab" });
+  client.threads.select("t1");
+
+  expect(await host.unread()).toStrictEqual([
+    { jsonrpc: "2.0", method: "agentpages/comments/compose", params: { anchor: { chars: ["a", "b"] }, tab: "t2", quote: "ab" } },
+    { jsonrpc: "2.0", method: "agentpages/comments/select", params: { threadId: "t1" } },
+  ]);
+});
+
 test("[VIEW-10] a view hears which threads the host says are open, and nothing that is malformed", async () => {
   const { client, host } = await connected();
   const heard: ViewThreads[] = [];
