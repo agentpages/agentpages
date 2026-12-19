@@ -22,7 +22,7 @@ const asItCame = (left: Node, came: Node): Node => {
 
 /** A step that puts in what later steps that move nothing left there, so that no letter is written without its marks first. */
 const asLeft = (step: Step, [came, left]: [Node, Node]): Step => {
-  if (!(step instanceof ReplaceStep) || step.slice.size === 0) return step;
+  if (!(step instanceof ReplaceStep)) return step;
   const [was, now] = [came.slice(step.from, step.from + step.slice.size), left.slice(step.from, step.from + step.slice.size)];
   const nodes = now.content.content.map((node, at) => (node.isInline ? node : asItCame(node, was.content.child(at))));
   return new ReplaceStep(step.from, step.to, new Slice(Fragment.from(nodes), now.openStart, now.openEnd));

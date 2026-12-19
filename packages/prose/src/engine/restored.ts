@@ -17,7 +17,7 @@ export const restoreWritten = (yjs: Y.Doc, [now, past]: [Node, Y.Doc]): Housed[]
   const [then, text] = [documentIn(past), textOf(yjs)];
   const { isLater, housed } = laterIn(text, then);
   sayingAgain(text, { past: textOf(past), write: () => { written(yjs, { was: now, now: then }); } });
-  allWritten(yjs, [spansWritten(text, { was: now, now: then, keeps: isLater }), AT_ONCE]);
+  allWritten(yjs, [spansWritten(text, { was: now, now: then, lost: (gone) => gone.filter(([cover]) => !isLater(cover)) }), AT_ONCE]);
   decisionsLifted(text);
   return housed;
 };

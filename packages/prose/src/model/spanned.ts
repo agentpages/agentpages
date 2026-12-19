@@ -6,7 +6,7 @@ import { covered, lettersOf, type Respanned, uncovered, without } from "./cover.
 import { startOf } from "./flat.js";
 import { rootsOf } from "./roots.js";
 import { spannedIn } from "./spans.js";
-import { type isThreadLaterThan, threadsOn, wantedIn } from "./wanted.js";
+import { threadsOn, wantedIn } from "./wanted.js";
 import type { YjsWrite } from "./writing.js";
 
 const changesIn = (text: Y.Text, [at, blocks]: [number, readonly Node[]]): Respanned[] => {
@@ -36,11 +36,14 @@ const touchedIn = (was: Node, now: Node): Touched | null => {
   return { at: startOf(now.children.slice(0, first)), blocks: [[...before, ...gone], [...before, ...come]] };
 };
 
-/** A document before a change and after it, and the spans that letters keep though they have them no more in it. */
+/** Which of the spans that letters have no more, each with its letters, they lose. */
+type Losing = (gone: ReturnType<typeof lettersOf>) => ReturnType<typeof lettersOf>;
+
+/** A document before a change and after it, and which of the spans that letters have no more in it they lose. */
 interface Spanning {
   was: Node;
   now: Node;
-  keeps?: ReturnType<typeof isThreadLaterThan>;
+  lost?: Losing;
 }
 
 /**
@@ -48,12 +51,12 @@ interface Spanning {
  * only of the blocks it touched, and only what is not said already. Letters keep the spans that are asked to stay. When a
  * block with a thread comes, goes or moves, another marker that was said to have that thread too has it no more.
  */
-export const spansWritten = function* (text: Y.Text, { was, now, keeps = () => false }: Spanning): Generator<YjsWrite> {
+export const spansWritten = function* (text: Y.Text, { was, now, lost = (gone) => gone }: Spanning): Generator<YjsWrite> {
   const touched = touchedIn(was, now);
   if (touched === null) return;
   const [yjs, { at, blocks: [before, after] }] = [yjsOf(text), touched];
   const isRehomed = threadsOn(before) !== threadsOn(after);
   const changes = changesIn(text, isRehomed ? [0, now.children] : [at, after]);
-  for (const change of lettersOf(changes, "gone").filter(([cover]) => !keeps(cover))) yield* uncovered(yjs, change);
+  for (const change of lost(lettersOf(changes, "gone"))) yield* uncovered(yjs, change);
   for (const change of lettersOf(changes, "come")) yield* covered(yjs, change);
 };
