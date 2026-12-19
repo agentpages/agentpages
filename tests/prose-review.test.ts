@@ -4,6 +4,7 @@ import { commented, decided, edit, schema, suggestionsIn } from "@agentpages/pro
 import { Transform } from "prosemirror-transform";
 import type { DocOp } from "@agentpages/protocol";
 import { AGENT, counting, docFrom, markdownOf, NAMES, textOf, withIds } from "./support/prose.ts";
+import { editedBy } from "./support/proposals.ts";
 
 const ANN = { id: "v-ann", name: "Ann" };
 
@@ -130,4 +131,13 @@ test("[PROSE-38] a cell that an accepted move leaves without a block keeps an em
   decided(deciding, { suggestion: "all", accept: true });
 
   expect(textOf(deciding.doc, { kind: "document" })).toContain("|  | right<br><br>left |");
+});
+
+test("[PROSE-36] a suggestion says it changes letters, and a block it proposes in the place of another kind gets a name of its own", () => {
+  const ops: DocOp[] = [{ op: "move", target: { blocks: ["a1"] }, at: { root: true }, side: "start" }, { op: "replace", target: { blocks: ["a0"] }, content: { markdown: "---" }, force: true }];
+  const doc = withIds(docFrom("one\n\nend"), counting());
+  const result = edit(doc, { ops, random: counting(), names: NAMES, by: ANN, suggest: true });
+
+  expect(result).toMatchObject({ says: "letters" });
+  expect(editedBy(doc, { ops, suggest: true }).children.map(({ type, attrs }) => `${type.name} ${typeof attrs.id}`)).toStrictEqual(["textblock string", "textblock string", "divider string"]);
 });
