@@ -4,9 +4,9 @@ import type { Worker } from "node:worker_threads";
 import { commonTokens, declareFactoryPlugin, type Injector, type PluginContext, PluginKind, tokens } from "@stryker-mutator/api/plugin";
 import { type DryRunOptions, type DryRunResult, DryRunStatus, type ErrorMutantRunResult, type MutantRunOptions, type MutantRunResult, MutantRunStatus, type TestRunner } from "@stryker-mutator/api/test-runner";
 import { strykerPlugins as vitestPlugins } from "@stryker-mutator/vitest-runner";
-import { FOLDER, learn, mutantName, type Outcome, remembered } from "./memory.ts";
+import { FOLDER, learn, leaveUnfinished, mutantName, type Outcome, remembered } from "./memory.ts";
 import { fileOf, isTimed, likeliestFirst, noticedBefore, type Timed, timeOf } from "./order.ts";
-import { isOnChangedLine, readScope, stillDecides } from "./scope.ts";
+import { inputsOf, isOnChangedLine, readScope, stillCovers } from "./scope.ts";
 
 type VitestFactory = (typeof vitestPlugins)[number]["factory"];
 
@@ -19,6 +19,8 @@ const timedTests = (): Timed[] => {
 };
 
 type Mutant = MutantRunOptions["activeMutant"];
+
+type Decided = Outcome & { noticedBy: string };
 
 /**
  * How much longer than without a mutant the tests of a file may keep the processor busy before they count as endless.
@@ -43,6 +45,13 @@ const textOf = ({ fileName, location: { start, end } }: Mutant): string => {
 const nameOf = (mutant: Mutant): string => mutantName(mutant.mutatorName, mutant.replacement, textOf(mutant));
 
 const linesOf = ({ location: { start, end } }: Mutant): [number, number] => [start.line + 1, end.line + 1];
+
+/** When a run stops testing mutants, so that its job ends in time to remember what it decided. */
+const DEADLINE = Number(process.env.MUTATION_DEADLINE ?? Infinity);
+
+const RUN = process.env.MUTATION_RUN ?? "";
+
+const UNREACHED: MutantRunResult = { status: MutantRunStatus.Error, errorMessage: "Unfinished: the run stopped before this mutant." };
 
 const resultOf = (noticedBy: string): MutantRunResult =>
   noticedBy.endsWith("#") ? { status: MutantRunStatus.Timeout, reason: "As before" } : { status: MutantRunStatus.Killed, killedBy: [noticedBy], failureMessage: "As before", nrOfTests: 0 };
@@ -76,6 +85,7 @@ class LikeliestTestFirst implements TestRunner {
   readonly #vitest: TestRunner;
   readonly #outcomes = remembered();
   readonly #scope = readScope();
+  readonly #inputs = new Map<string, string>();
   #tests: Timed[] = [];
 
   constructor(vitestRunner: TestRunner) {
@@ -109,22 +119,44 @@ class LikeliestTestFirst implements TestRunner {
       learn(before);
       return resultOf(before.noticedBy);
     }
+    if (Date.now() > DEADLINE) {
+      leaveUnfinished();
+      return UNREACHED;
+    }
     const started = performance.now();
     const { result, noticedBy } = await this.#firstToNotice(options, this.#batches(options, { source, mutant }));
-    const outcome: Outcome = { source, mutant, ms: Math.round(performance.now() - started), ...(noticedBy === undefined ? {} : { noticedBy }) };
+    const noticed = noticedBy === undefined ? {} : { noticedBy, inputs: this.#inputsOf(options, noticedBy) };
+    const outcome: Outcome = { source, mutant, ms: Math.round(performance.now() - started), run: RUN, ...noticed };
     learn(outcome);
     this.#outcomes.push(outcome);
     return result;
   }
 
-  /** The outcome a mutant keeps without a run: it is off the changed lines, and every test that noticed it before still decides it. */
-  #asBefore({ activeMutant, testFilter }: MutantRunOptions, { source, mutant }: Pick<Outcome, "source" | "mutant">): Required<Outcome> | undefined {
-    const scope = this.#scope;
-    if (!scope.since || isOnChangedLine(scope, { source, lines: linesOf(activeMutant) })) return undefined;
-    const covering = new Set(testFilter ?? this.#tests.map(({ id }) => id));
+  /**
+   * The outcome a mutant keeps in a run since a base, when every test that noticed it before still covers it, and either
+   * its source and those tests are as they were then, or it is off the changed lines and those tests did not change.
+   */
+  #asBefore(options: MutantRunOptions, { source, mutant }: Pick<Outcome, "source" | "mutant">): Decided | undefined {
+    if (!this.#scope.since) return undefined;
+    const covering = new Set(options.testFilter ?? this.#tests.map(({ id }) => id));
+    const isOff = !isOnChangedLine(this.#scope, { source, lines: linesOf(options.activeMutant) });
     const before = this.#outcomes.filter((outcome) => outcome.source === source && outcome.mutant === mutant);
-    const decided = before.filter((outcome): outcome is Required<Outcome> => outcome.noticedBy !== undefined && stillDecides(scope, { noticedBy: outcome.noticedBy, covering }));
+    const decided = before.filter((outcome): outcome is Decided => outcome.noticedBy !== undefined && this.#stillDecides(options, { noticedBy: outcome.noticedBy, inputs: outcome.inputs, covering, isOff }));
     return decided.length === before.length ? decided[0] : undefined;
+  }
+
+  #stillDecides(options: MutantRunOptions, { noticedBy, inputs, covering, isOff }: { noticedBy: string; inputs: string | undefined; covering: Set<string>; isOff: boolean }): boolean {
+    const scope = this.#scope;
+    const asThen = inputs !== undefined && inputs === this.#inputsOf(options, noticedBy);
+    const untouched = isOff && scope.since && !scope.tests.includes(fileOf(noticedBy));
+    return (asThen || untouched) && stillCovers({ noticedBy, covering });
+  }
+
+  #inputsOf({ activeMutant }: MutantRunOptions, noticedBy: string): string {
+    const key = `${activeMutant.fileName}\n${fileOf(noticedBy)}`;
+    const inputs = this.#inputs.get(key) ?? inputsOf({ source: activeMutant.fileName, test: fileOf(noticedBy) });
+    this.#inputs.set(key, inputs);
+    return inputs;
   }
 
   #batches({ testFilter }: MutantRunOptions, { source, mutant }: Pick<Outcome, "source" | "mutant">): Timed[][] {

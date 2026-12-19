@@ -35,21 +35,36 @@ const opened = (transaction: Transaction, before: { from: number } | undefined):
 /** Opens the menu of the chip at a place, or closes the menu with null. */
 export const openChip = (transaction: Transaction, pos: number | null): Transaction => transaction.setMeta(chipsKey, pos);
 
+/** What a chip menu shows: the chip as it is now, and the names it was drawn with. */
+export interface ChipMenu {
+  chip: Chip;
+  names: Names;
+}
+
+const isSame = (shown: ChipMenu, { chip, names }: ChipMenu): boolean => shown.names === names && shown.chip.node.eq(chip.node);
+
 const menuView = (view: EditorView, setup: ChipSetup): { update: () => void; destroy: () => void } => {
   const floating: Floating = createFloating({ editor: view.dom, attributes: { role: "dialog", "aria-label": "Chip", class: "floating lines chip-menu" }, leave: () => { view.focus(); } });
   const close = (): void => {
     if (floating.isShown()) view.dispatch(openChip(view.state.tr, null));
   };
   const stop = onOutside([floating.element], close);
+  let shown: ChipMenu | undefined;
   return {
     update: () => {
       const open = chipsKey.getState(view.state);
       const chip = open === undefined ? undefined : chipsIn(view.state.doc).find(({ from }) => from === open.from);
       if (chip === undefined) {
+        shown = undefined;
         floating.hide();
         return;
       }
-      floating.element.replaceChildren(...menuOf({ view, chip, ...setup, close }));
+      const now = { chip, names: setup.shelf.names() };
+      if (shown === undefined || !isSame(shown, now)) {
+        shown = now;
+        floating.element.replaceChildren(...menuOf({ view, shown, ...setup, close }));
+      }
+      shown.chip = chip;
       floating.show(view.coordsAtPos(chip.from));
     },
     destroy: () => {
