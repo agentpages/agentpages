@@ -1,6 +1,5 @@
 import { Fragment, type Node, Slice } from "prosemirror-model";
 import { AddMarkStep, AttrStep, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, type Step, Transform } from "prosemirror-transform";
-import { nameOf } from "../model/flat.js";
 import { identified, namingIn, type Random } from "../model/ids.js";
 import { attrsProposed, elsewhereIn, keyOf, pairProposed } from "./compare.js";
 import { type AuthoredSuggestion, nodeFrom } from "./marks.js";
@@ -37,21 +36,21 @@ const stepProposed = (proposing: Proposing, { step, was, now }: Stepping): void 
 };
 
 /** The blocks that a slice holds whole, and what is in them. One that is open, as a split has it, is a part of one that stays. */
-const wholeIn = ({ content, openStart, openEnd }: Slice): Node[] =>
-  content.content.flatMap((node, at): Node[] => {
-    const [start, end] = [at === 0 ? openStart : 0, at === content.childCount - 1 ? openEnd : 0];
-    const held = wholeIn(new Slice(node.content, Math.max(0, start - 1), Math.max(0, end - 1)));
-    return start + end === 0 ? [node, ...held] : held;
+const heldIn = ({ content, openStart, openEnd }: Slice): Node[] => {
+  const held: Node[] = [];
+  content.descendants((node, pos) => {
+    if (pos >= openStart && pos + node.nodeSize <= content.size - openEnd) held.push(node);
+    return !node.isTextblock;
   });
+  return held;
+};
 
 /** The names of the blocks, the rows and the cells of a document, and the ids among them. */
 const namesIn = (doc: Node): { known: Set<string>; taken: Set<unknown> } => {
   const [known, taken] = [new Set<string>(), new Set<unknown>()];
   doc.descendants((node) => {
-    if (!node.isInline && nameOf(node) !== null) {
-      known.add(keyOf(node));
-      taken.add(node.attrs.id);
-    }
+    known.add(keyOf(node));
+    taken.add(node.attrs.id);
     return !node.isTextblock;
   });
   return { known, taken };
@@ -59,7 +58,7 @@ const namesIn = (doc: Node): { known: Set<string>; taken: Set<unknown> } => {
 
 /** Whether an edit puts in something that stood in the document before, which moves or changes. */
 const putsBack = ({ steps }: Transform, known: ReadonlySet<string>): boolean =>
-  steps.some((step) => step instanceof ReplaceStep && wholeIn(step.slice).some((node) => known.has(keyOf(node))));
+  steps.some((step) => step instanceof ReplaceStep && heldIn(step.slice).some((node) => known.has(keyOf(node))));
 
 /** An edit made as a suggestion, and where a place of the edited document is in it, unless blocks moved or were written anew. */
 export interface Suggested {
