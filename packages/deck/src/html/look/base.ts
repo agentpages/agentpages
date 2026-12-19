@@ -23,6 +23,7 @@ export const INHERITED = [
   "text-transform",
   "text-shadow",
   "white-space",
+  "text-wrap",
   "writing-mode",
 ] as const;
 
@@ -97,6 +98,7 @@ export const INITIAL: Readonly<Record<StyleName, string>> = {
   "text-decoration-color": "currentcolor",
   "text-decoration-thickness": AUTO,
   "white-space": "normal",
+  "text-wrap": "wrap",
   "writing-mode": "horizontal-tb",
 };
 

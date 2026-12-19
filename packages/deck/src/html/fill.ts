@@ -1,5 +1,5 @@
 import type { HtmlFault } from "./faults/faults.js";
-import { onlyIn, type LoneTag, type NamedSlot, slotsIn } from "./source/slots.js";
+import { emptiedBy, onlyIn, type LoneTag, type NamedSlot, slotsIn } from "./source/slots.js";
 
 /** What goes into a layout: HTML for its elements by their names, and notes. */
 export interface Filling {
@@ -67,12 +67,14 @@ const written = (layout: string, puts: readonly Put[]): Pick<Filled, "html" | "p
   return { html, parts };
 };
 
-/** Puts what there is into a layout, and takes out the elements that got nothing. */
+/** Puts what there is into a layout, and takes out the elements that got nothing, with the boxes that held only those. */
 export const fill = (layout: string, { words, notes }: Filling): Filled => {
   const slots = slotsIn(layout);
-  const puts = slots.map((slot): Put => (isBlank(words.get(slot.name)) ? { ...slot, pieces: [] } : putIn(slot, words.get(slot.name) ?? "")));
+  const left = slots.map(({ name }) => name).filter((name) => isBlank(words.get(name)));
+  const filled = slots.flatMap((slot) => (left.includes(slot.name) ? [] : [putIn(slot, words.get(slot.name) ?? "")]));
+  const puts = [...filled, ...emptiedBy(layout, new Set(left)).map(({ start, end }): Put => ({ start, end, pieces: [] }))].toSorted((one, other) => one.start - other.start);
   const aside = notes === undefined ? [] : [notesAt(layout.lastIndexOf("</section>"), notes)];
-  return { ...written(layout, [...puts, ...aside]), left: slots.map(({ name }) => name).filter((name) => isBlank(words.get(name))) };
+  return { ...written(layout, [...puts, ...aside]), left };
 };
 
 /** Puts something that was sent in the place of a mark, which is there once at most. */
