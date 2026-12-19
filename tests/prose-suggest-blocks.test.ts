@@ -184,10 +184,10 @@ test("[PROSE-36] what someone writes where they took away words comes after thos
 
 
 test("[PROSE-36] a block that its author proposes to remove, or that others wrote in, is no block they propose whole: what they set it to is proposed", () => {
-  const removed = suggestedAs(docFrom("Title\n\nnext"), [ANN, (edit) => edit.delete(0, 7)]);
+  const struck = suggestedAs(docFrom("Title\n\nnext"), [ANN, (edit) => edit.delete(0, 7)]);
   const written = suggestedAs(docFrom("Title"), [ANN, (edit) => edit.insert(0, schema.nodes.textblock.create({ id: "new01" }, schema.text("New")))]);
   const typedIn = suggestedAs(written, [BEN, (edit) => edit.insert(4, schema.text("X"))]);
-  const set = [removed, typedIn].map((doc) => suggestedAs(doc, [ANN, (edit) => edit.setNodeAttribute(0, "kind", "heading")]));
+  const set = [struck, typedIn].map((doc) => suggestedAs(doc, [ANN, (edit) => edit.setNodeAttribute(0, "kind", "heading")]));
 
   expect(set.map((doc) => [String(doc.child(0).attrs.kind), proposedOfFirst(doc)])).toStrictEqual([
     ["paragraph", ["del v-ann null", 'set v-ann {"kind":"heading"}']],
@@ -197,7 +197,7 @@ test("[PROSE-36] a block that its author proposes to remove, or that others wrot
 
 test("[PROSE-36] a block that its author proposed to set and then removes is proposed to go", () => {
   const set = suggestedAs(docFrom("Title\n\nnext"), [ANN, (edit) => edit.setNodeAttribute(0, "kind", "heading")]);
-  const removed = suggestedAs(set, [ANN, (edit) => edit.delete(0, 7)]);
+  const struck = suggestedAs(set, [ANN, (edit) => edit.delete(0, 7)]);
 
-  expect([proposedOfFirst(removed), lettersOf(removed)]).toStrictEqual([['set v-ann {"kind":"heading"}', "del v-ann null"], ["Title: del aaaaa"]]);
+  expect([proposedOfFirst(struck), lettersOf(struck)]).toStrictEqual([['set v-ann {"kind":"heading"}', "del v-ann null"], ["Title: del aaaaa"]]);
 });
