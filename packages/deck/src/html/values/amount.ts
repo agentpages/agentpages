@@ -1,5 +1,5 @@
 import { Unfit } from "../faults/unfit.js";
-import { functionIn, isOperator, type CssPart, splitAt, textOf } from "../css/nodes.js";
+import { isOperator, type CssPart, splitAt, textOf } from "../css/nodes.js";
 
 /** What a value is read against. */
 export interface Surroundings {
@@ -33,7 +33,7 @@ const pxOfUnit = (unit: string, { size, canvas: { width, height } }: Surrounding
 const ANGLES: Readonly<Record<string, number>> = { deg: 1, turn: 360, rad: 180 / Math.PI, grad: 0.9 };
 
 /** A number as it is stored: at most three digits after the point. */
-export const numberText = (value: number): string => String(Number(value.toFixed(3)) + 0);
+export const numberText = (value: number): string => String(Number(value.toFixed(3)));
 
 const UNITS: readonly Unit[] = ["px", "share", "plain"];
 
@@ -100,28 +100,33 @@ const sharedUnit = (amounts: readonly Amount[]): Unit => {
   return unit;
 };
 
-const PICKS: Readonly<Record<string, (values: readonly number[]) => number>> = {
-  min: (values) => Math.min(...values),
-  max: (values) => Math.max(...values),
-  clamp: ([least = 0, wanted = 0, most = 0]) => Math.max(least, Math.min(wanted, most)),
+type Pick = (values: readonly number[]) => number;
+
+/** Of the least, the one wanted and the most. */
+const between: Pick = (values) => {
+  if (values.length !== 3) throw new Unfit("clamp() takes three sizes: the least, the one wanted and the most");
+  return Math.max(...values.slice(0, 1), Math.min(...values.slice(1)));
 };
 
-const picked = (name: string, { parts, around }: { parts: readonly CssPart[]; around: Surroundings }): Amount => {
+const PICKS: ReadonlyMap<string, Pick> = new Map<string, Pick>([
+  ["min", (values) => Math.min(...values)],
+  ["max", (values) => Math.max(...values)],
+  ["clamp", between],
+]);
+
+const picked = (pick: Pick, { parts, around }: { parts: readonly CssPart[]; around: Surroundings }): Amount => {
   const amounts = splitAt(parts, ",").map((part) => sumOf(part, around));
-  if (name === "clamp" && amounts.length !== 3) throw new Unfit("clamp() takes three sizes: the least, the one wanted and the most");
   const unit = sharedUnit(amounts);
-  const values = amounts.map((amount) => amount[unit]);
-  return { ...NONE, [unit]: PICKS[name]?.(values) ?? NaN };
+  return { ...NONE, [unit]: pick(amounts.map((amount) => amount[unit])) };
 };
-
-const CALCULATED = /^(?:calc|min|max|clamp)$/iu;
 
 const inFunction = (part: CssPart, around: Surroundings): Amount | undefined => {
   if (part.type === "Parentheses") return sumOf(part.children, around);
-  const calculation = functionIn(part, CALCULATED);
-  if (calculation === undefined) return undefined;
-  const name = calculation.name.toLowerCase();
-  return name === "calc" ? sumOf(calculation.children, around) : picked(name, { parts: calculation.children, around });
+  if (part.type !== "Function") return undefined;
+  const name = part.name.toLowerCase();
+  if (name === "calc") return sumOf(part.children, around);
+  const pick = PICKS.get(name);
+  return pick && picked(pick, { parts: part.children, around });
 };
 
 /** What a part amounts to, when it is a length, a share, a number or a sum of them. */
@@ -134,8 +139,9 @@ function amountOf(part: CssPart, around: Surroundings): Amount | undefined {
 }
 
 const angleText = (part: CssPart): string | undefined => {
-  const factor = part.type === "Dimension" ? ANGLES[part.unit.toLowerCase()] : undefined;
-  return part.type === "Dimension" && factor !== undefined ? `${numberText(Number(part.value) * factor)}deg` : undefined;
+  if (part.type !== "Dimension") return undefined;
+  const factor = ANGLES[part.unit.toLowerCase()];
+  return factor === undefined ? undefined : `${numberText(Number(part.value) * factor)}deg`;
 };
 
 const SUFFIX: Readonly<Record<Unit, string>> = { px: "px", share: "%", plain: "" };

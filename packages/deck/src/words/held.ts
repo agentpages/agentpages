@@ -49,13 +49,13 @@ export const wordsToStore = ({ words, data }: HeldIn, { id, words: { contents, n
 
 const plain = (words: readonly SlideWords[]): string => words.map(({ text }) => text).join("");
 
-const wordsIn = (node: SourceNode): string[] => (isTag(node) ? node.children.flatMap(wordsIn) : [node.text]);
+const wordsIn = (node: SourceNode): string => (isTag(node) ? ` ${node.children.map(wordsIn).join("")} ` : node.text);
 
 const textsIn = (content: ElementContent): string[] => {
   if ("words" in content) return [plain(content.words)];
   if ("items" in content) return content.items.map(({ words }) => plain(words));
   if ("rows" in content) return content.rows.flat().map(({ words }) => plain(words));
-  return "csv" in content ? content.csv.split("\n") : wordsIn(treeOf(content.svg));
+  return "csv" in content ? content.csv.split("\n") : [wordsIn(treeOf(content.svg))];
 };
 
 const collapsed = (texts: readonly string[]): string => texts.join(" ").replaceAll(/\s+/gu, " ").trim();

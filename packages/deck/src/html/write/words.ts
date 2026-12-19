@@ -1,6 +1,6 @@
-import type { Style } from "../../properties/styles.js";
+import type { Style, StyleName } from "../../properties/styles.js";
 import type { SlideWords } from "../content.js";
-import { keyOf } from "../look/base.js";
+import { DECORATION } from "../decoration.js";
 import { escaped } from "./escape.js";
 import { type Attributes, element, styleText } from "./tags.js";
 
@@ -11,29 +11,23 @@ const MARKS: readonly Mark[] = ["href", "bold", "italic", "underline", "strike",
 
 const TAGS: Readonly<Record<Mark, string>> = { href: "a", bold: "b", italic: "i", underline: "u", strike: "s", code: "code", script: "sup" };
 
-const tagOf = (mark: Mark, { script }: SlideWords): string => (mark === "script" && script === "sub" ? "sub" : TAGS[mark]);
-
-const hasSpace = ({ look }: SlideWords): boolean => look?.["margin-left"] !== undefined || look?.["margin-right"] !== undefined;
-
-/** The look that all of some words have, which is then said once around them. */
-const commonLook = (runs: readonly SlideWords[]): Style | undefined => {
-  const [first, ...more] = runs;
-  if (first === undefined || more.some(({ look }) => keyOf(look ?? {}) !== keyOf(first.look ?? {}))) return undefined;
-  return more.length > 0 && hasSpace(first) ? undefined : first.look;
-};
-
 /** Runs that stand together and have the same of one mark. */
-const groupedBy = (mark: Mark, runs: readonly SlideWords[]): SlideWords[][] => {
-  const groups: SlideWords[][] = [];
+interface Group {
+  said: SlideWords[Mark];
+  runs: [SlideWords, ...SlideWords[]];
+}
+
+const groupedBy = (mark: Mark, runs: readonly SlideWords[]): Group[] => {
+  const groups: Group[] = [];
   for (const run of runs) {
     const last = groups.at(-1);
-    if (last !== undefined && last[0]?.[mark] === run[mark]) last.push(run);
-    else groups.push([run]);
+    if (last !== undefined && last.said === run[mark]) last.runs.push(run);
+    else groups.push({ said: run[mark], runs: [run] });
   }
   return groups;
 };
 
-const isPreLook = (look: Style | undefined): boolean => look?.["white-space"]?.startsWith("pre") === true;
+export const isPreLook = (look: Style | undefined): boolean => look?.["white-space"]?.startsWith("pre") === true;
 
 const isMarked = (run: SlideWords, marks: readonly Mark[]): boolean => marks.some((mark) => run[mark] !== undefined);
 
@@ -45,13 +39,27 @@ const bare = (run: SlideWords, isPre: boolean): string => {
   return style === undefined ? text : element("span", { attributes: { style }, inner: text });
 };
 
-/** Runs whose look is said around them already. */
-const withoutLook = (runs: readonly SlideWords[]): SlideWords[] =>
+/** Runs without what is said of their look around them already. */
+const without = (said: Style, runs: readonly SlideWords[]): SlideWords[] =>
   runs.map((run) => {
-    const plain = { ...run };
-    delete plain.look;
-    return plain;
+    const look = Object.fromEntries(Object.entries(run.look ?? {}).filter(([name]) => !Object.hasOwn(said, name)));
+    return Object.assign({}, run, { look });
   });
+
+/** What the line under a link has from the link itself, and from no words in it. */
+const OF_LINE: readonly StyleName[] = ["color", ...DECORATION];
+
+/** What all the words of a link say of the line under them. A raised word has a size of its own. */
+const lineUnder = (runs: Group["runs"]): Style => {
+  const names = runs.some(({ script }) => script !== undefined) ? OF_LINE : [...OF_LINE, "font-size" as const];
+  return Object.fromEntries(Object.entries(runs[0].look ?? {}).filter(([name, value]) => names.some((one) => one === name && runs.every(({ look }) => look?.[one] === value))));
+};
+
+/** What the tag of a mark says of the look of the words in it: all of it, when nothing else does. */
+const lookOn = ([first, ...more]: Group["runs"], { mark, rest }: { mark: Mark; rest: readonly Mark[] }): Style => {
+  if (more.length === 0 && !isMarked(first, rest)) return first.look ?? {};
+  return mark === "href" ? lineUnder([first, ...more]) : {};
+};
 
 const marked = (runs: readonly SlideWords[], { marks, isPre }: { marks: readonly Mark[]; isPre: boolean }): string => {
   const [mark, ...rest] = marks;
@@ -62,13 +70,12 @@ const marked = (runs: readonly SlideWords[], { marks, isPre }: { marks: readonly
 };
 
 /** Some words in the tag of a mark, if they have it. The innermost tag says what they look like. */
-const wrapped = (group: readonly SlideWords[], { mark, rest, isPre }: { mark: Mark; rest: readonly Mark[]; isPre: boolean }): string => {
-  const [first] = group;
-  if (first?.[mark] === undefined) return marked(group, { marks: rest, isPre });
-  const look = group.some((run) => isMarked(run, rest)) ? undefined : commonLook(group);
-  const inner = marked(look === undefined ? group : withoutLook(group), { marks: rest, isPre: isPre || isPreLook(look) });
-  const attributes: Attributes = { ...(mark === "href" && { href: first.href }), style: look && styleText(look) };
-  return element(tagOf(mark, first), { attributes, inner });
+const wrapped = ({ said, runs }: Group, { mark, rest, isPre }: { mark: Mark; rest: readonly Mark[]; isPre: boolean }): string => {
+  if (said === undefined) return marked(runs, { marks: rest, isPre });
+  const look = lookOn(runs, { mark, rest });
+  const inner = marked(without(look, runs), { marks: rest, isPre: isPre || isPreLook(look) });
+  const attributes: Attributes = { ...(mark === "href" && { href: String(said) }), style: styleText(look) };
+  return element(said === "sub" ? "sub" : TAGS[mark], { attributes, inner });
 };
 
 /** HTML shows no break that nothing follows, so the last one needs another after it. */
@@ -78,4 +85,4 @@ const withLastBreak = (runs: readonly SlideWords[]): readonly SlideWords[] => {
 };
 
 /** Words as HTML. Where each space counts, a break is a new line. */
-export const wordsHtml = (runs: readonly SlideWords[], { isPre }: { isPre: boolean }): string => marked(withLastBreak(runs), { marks: MARKS, isPre });
+export const wordsHtml = (runs: readonly SlideWords[], { isPre = false }: { isPre?: boolean } = {}): string => marked(withLastBreak(runs), { marks: MARKS, isPre });
