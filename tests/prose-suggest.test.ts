@@ -139,18 +139,28 @@ test("[PROSE-36] [PROSE-38] blocks that have one name for a moment keep their su
   expect(edit.doc.children.slice(1).map((node) => suggestionsIn(schema.node("doc", null, [node])).size)).toStrictEqual([1, 1]);
 });
 
-const cellOf = (column: string, word: string): Node => schema.node("cell", { column }, [schema.node("textblock", { id: word }, [schema.text(word)])]);
+const cellOf = (column: string, [word, id = word]: [string, string?]): Node => schema.node("cell", { column }, [schema.node("textblock", { id }, [schema.text(word)])]);
 
 const tableOf = (row: readonly Node[]): Node => schema.node("table", { id: "table" }, [schema.node("row", { id: "row01" }, row)]);
 
 test("[DOC-67] a row with two cells of one column, as before a repair, gets a cell proposed and keeps the words of each", () => {
-  const cells = [cellOf("first", "one"), cellOf("last1", "two"), cellOf("last1", "three")];
+  const cells = [cellOf("first", ["one"]), cellOf("last1", ["two"]), cellOf("last1", ["three"])];
   const doc = schema.node("doc", null, [tableOf(cells)]);
-  const asked = new Transform(doc).replaceWith(0, doc.content.size, tableOf([...cells, cellOf("new01", "four")]));
+  const asked = new Transform(doc).replaceWith(0, doc.content.size, tableOf([...cells, cellOf("new01", ["four"])]));
   const { edit } = proposed(asked, ANN);
 
   expect(edit.doc.textContent).toBe("onetwothreefour");
   expect(suggestionsIn(edit.doc).size).toBe(1);
+});
+
+test("[DOC-67] two cells of one column with the same words are told apart by their blocks", () => {
+  const [first, second] = [cellOf("first", ["one"]), cellOf("last1", ["two"])];
+  const doc = schema.node("doc", null, [tableOf([first, second, cellOf("last1", ["two", "other"])])]);
+  const asked = new Transform(doc).replaceWith(0, doc.content.size, tableOf([first, second, cellOf("last1", ["two!", "other"])]));
+  const { edit } = proposed(asked, ANN);
+
+  expect(shown(decidedOn(edit.doc, true))).toBe(shown(asked.doc));
+  expect(decidedOn(edit.doc, false).toJSON()).toStrictEqual(doc.toJSON());
 });
 
 test("[PROSE-36] a block that is suggested to move takes no words along from another, though two blocks have one id for now", () => {

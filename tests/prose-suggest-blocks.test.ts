@@ -54,7 +54,31 @@ const blocksInCells = (): Node =>
     suggest: false,
   });
 
+const lastRowGone = (edit: Transform): Transform => {
+  const table = edit.doc.child(0);
+  return edit.delete(table.nodeSize - 1 - table.child(table.childCount - 1).nodeSize, table.nodeSize - 1);
+};
+
+const rowGone = (edit: Transform, row: number): Transform => {
+  const table = edit.doc.child(0);
+  const start = 1 + table.children.slice(0, row).reduce((sum, { nodeSize }) => sum + nodeSize, 0);
+  return edit.delete(start, start + table.child(row).nodeSize);
+};
+
+const typedIn = (edit: Transform, words: string): Transform => edit.insert(placeOf(edit.doc, words).pos + 2, schema.text("X"));
+
+const writtenAfter = (edit: Transform, words: string): Transform => {
+  const { pos, node } = placeOf(edit.doc, words);
+  return edit.insert(pos + node.nodeSize, schema.nodes.textblock.create(null, schema.text("new")));
+};
+
 test.each<[string, Edit, string[]]>([
+  ["to begin a cell whose first block goes, as a block of another cell goes", (edit) => putBeside(removed(removed(edit, "fff"), "d"), { words: "f", beside: "dd", side: "before" }), ["textblock d del", "textblock f move after d", "textblock fff del"]],
+  ["as the last row goes", (edit) => lastRowGone(putBeside(edit, { words: "f", beside: "d", side: "after" })), ["textblock f move after d", "row ghi del", "cell g del", "textblock g del", "cell h del", "textblock h del", "cell i del", "textblock i del"]],
+  ["to a cell that gets a new block", (edit) => writtenAfter(putBeside(edit, { words: "f", beside: "d", side: "after" }), "dd"), ["textblock new ins", "textblock f move after d"]],
+  ["out of a row that goes", (edit) => rowGone(putBeside(edit, { words: "dd", side: "after" }), 1), ["row cdddffffff del", "cell c del", "textblock c del", "cell ddd del", "textblock d del", "textblock dd move after table", "cell ffffff del", "textblock f del", "textblock ff del", "textblock fff del"]],
+  ["to another cell and is changed, as a block comes where it was", (edit) => typedIn(putBeside(writtenAfter(edit, "d"), { words: "dd", beside: "f", side: "after" }), "dd"), ["textblock dXd move after f", "textblock new ins"]],
+  ["to another cell and is changed, as a block comes before the table", (edit) => typedIn(putBeside(edit, { words: "dd", beside: "f", side: "after" }), "dd").insert(0, schema.nodes.textblock.create(null, schema.text("new"))), ["textblock new ins", "textblock dXd move after f"]],
   ["after a block of another cell", (edit) => putBeside(edit, { words: "f", beside: "d", side: "after" }), ["textblock f move after d"]],
   ["to begin a cell whose first block goes", (edit) => putBeside(removed(edit, "d"), { words: "f", beside: "dd", side: "before" }), ["textblock d del", "textblock f move after d"]],
   [
@@ -186,8 +210,8 @@ test("[PROSE-36] what someone writes where they took away words comes after thos
 test("[PROSE-36] a block that its author proposes to remove, or that others wrote in, is no block they propose whole: what they set it to is proposed", () => {
   const struck = suggestedAs(docFrom("Title\n\nnext"), [ANN, (edit) => edit.delete(0, 7)]);
   const written = suggestedAs(docFrom("Title"), [ANN, (edit) => edit.insert(0, schema.nodes.textblock.create({ id: "new01" }, schema.text("New")))]);
-  const typedIn = suggestedAs(written, [BEN, (edit) => edit.insert(4, schema.text("X"))]);
-  const set = [struck, typedIn].map((doc) => suggestedAs(doc, [ANN, (edit) => edit.setNodeAttribute(0, "kind", "heading")]));
+  const typedInto = suggestedAs(written, [BEN, (edit) => edit.insert(4, schema.text("X"))]);
+  const set = [struck, typedInto].map((doc) => suggestedAs(doc, [ANN, (edit) => edit.setNodeAttribute(0, "kind", "heading")]));
 
   expect(set.map((doc) => [String(doc.child(0).attrs.kind), proposedOfFirst(doc)])).toStrictEqual([
     ["paragraph", ["del v-ann null", 'set v-ann {"kind":"heading"}']],

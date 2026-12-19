@@ -84,8 +84,8 @@ export const replaced = (proposing: Proposing, { from, to, slice }: Replacing): 
   proposing.kept = [...kept.filter(({ at }) => at <= from), { at: from, size: edit.doc.content.size - size - grown + within }, ...later];
 };
 
-/** Says something of a node of the edited document in place of what its author said of that kind before. */
-export const proposedOf = ({ edit, by }: Proposing, { pos, kind, more }: { pos: number; kind: "set" | "move"; more: Cover["fields"] }): void => {
+/** Says something of a node of the edited document in place of what its author said of that kind before, or nothing. */
+export const proposedOf = ({ edit, by }: Proposing, { pos, kind, more }: { pos: number; kind: "set" | "move"; more: Cover["fields"] | null }): void => {
   const others = coversOf(edit.doc.nodeAt(pos) ?? edit.doc).filter((cover) => !(cover.kind === kind && isBy(by)(cover)));
-  setCovers(edit, [pos, [...others, coverOf(by, { kind, more })]]);
+  setCovers(edit, [pos, more === null ? others : [...others, coverOf(by, { kind, more })]]);
 };
