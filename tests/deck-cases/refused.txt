@@ -168,7 +168,7 @@ line 1, column 10, <chart>: There is no foo here. There are: mark, x, y, title, 
 ---
 <section><chart foo="1">{"mark":"bar","colors":["nope"]}\n\na,b</chart></section>
 line 1, column 10, <chart>: colors is ["nope"], and takes a list of 1 to 32, each a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
-line 1, column 17, <chart>: There is no foo here. It takes id, class, style, step, enter, locked, lang, dir, alt, width, height
+line 1, column 17, <chart>: There is no foo here. It takes id, class, style, step, enter, locked, lang, dir, alt
 ---
 <style>p{color}</style><section><p>x</p></section>
 line 1, column 15, <style>: This is not CSS near "p{color}": colon is expected. Write name: value; in selector { }
@@ -177,19 +177,19 @@ line 1, column 15, <style>: This is not CSS near "p{color}": colon is expected. 
 line 1, column 10, <style>: This is not CSS near "p{{}}": identifier is expected. Write name: value; in selector { }
 ---
 <style>p:hover{color:red}</style><section><p>x</p></section>
-line 1, column 8, p:hover: This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:hover: This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p::first-line{color:red}</style><section><p>x</p></section>
-line 1, column 8, p::first-line: This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p::first-line: This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p:nth-child(2 of .a){color:red}</style><section><p>x</p></section>
-line 1, column 8, p:nth-child(2 of .a): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:nth-child(2 of .a): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p:not(:hover){color:red}</style><section><p>x</p></section>
-line 1, column 8, p:not(:hover): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:not(:hover): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p:is(a::before){color:red}</style><section><p>x</p></section>
-line 1, column 8, p:is(a::before): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:is(a::before): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p || a{color:red}</style><section><p>x</p></section>
 line 1, column 11, <style>: This is not CSS near "p || a{color:red}": identifier or asterisk is expected. Write name: value; in selector { }
@@ -216,10 +216,10 @@ line 1, column 30, <p>: This is not CSS near "color:red;}": identifier is expect
 line 1, column 20, @x: A slide has no @x. Write plain rules, without it
 ---
 <style>p:root(1){color:red}</style><section><p>x</p></section>
-line 1, column 8, p:root(1): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:root(1): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p:nth-child(){color:red}</style><section><p>x</p></section>
-line 1, column 8, p:nth-child(): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:nth-child(): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <section><p style="width:10foo">x</p></section>
 line 1, column 20, <p>: width is "10foo", and takes px or %, such as 480px or 50%, fit-content or auto
@@ -483,16 +483,16 @@ line 1, column 15, <svg>: A drawing has no foo. Its look is in attributes such a
 line 1, column 22, <svg>: filter is "drop-shadow(0 0 1px red)", and takes blur(8px) or none
 ---
 <section><p>a <span style="padding:1px">b</span></p></section>
-line 1, column 28, <span>: padding: 1px makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, put it and the words beside it in a group with display: flex and a gap
+line 1, column 28, <span>: padding: 1px makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
 ---
 <section><p>a <span style="border:1px solid red">b</span></p></section>
-line 1, column 28, <span>: border: 1px solid red makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, put it and the words beside it in a group with display: flex and a gap
+line 1, column 28, <span>: border: 1px solid red makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
 ---
 <section><p>a <span style="opacity:.5">b</span></p></section>
-line 1, column 28, <span>: opacity: .5 makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, put it and the words beside it in a group with display: flex and a gap
+line 1, column 28, <span>: opacity: .5 makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
 ---
 <section><p>a <span style="position:relative;top:2px">b</span></p></section>
-line 1, column 46, <span>: top: 2px makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, put it and the words beside it in a group with display: flex and a gap
+line 1, column 46, <span>: top: 2px makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
 ---
 <section><p>a <a href="x">b</a></p></section>
 line 1, column 18, <a>: href is "x", and takes an address that starts with https://, http://, mailto: or #
@@ -520,8 +520,8 @@ line 1, column 24, <p>: It is pinned on one axis only, or sized in %, in a <div>
 line 1, column 24, <p>: It is pinned on one axis only, or sized in %, in a <div> that is not positioned. Give it left or right and top or bottom, or put position: relative on the <div>
 ---
 <section><ul><li style="position:absolute;left:0;top:0">a</li></ul></section>
-line 1, column 43, <li>: left on <li> is not kept: an item of a list holds words and their look. Set row-gap for the space between items, or use list-style: none on the list for items that are boxes
-line 1, column 50, <li>: top on <li> is not kept: an item of a list holds words and their look. Set row-gap for the space between items, or use list-style: none on the list for items that are boxes
+line 1, column 43, <li>: left on <li> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes
+line 1, column 50, <li>: top on <li> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes
 ---
 <section><div style="display:grid;place-content:center;grid-template-columns:1fr">a</div></section>
 line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
@@ -531,3 +531,223 @@ line 1, column 20, <p>: padding-top is "5%", and takes px, such as 24px
 line 1, column 20, <p>: padding-right is "5%", and takes px, such as 24px
 line 1, column 20, <p>: padding-bottom is "5%", and takes px, such as 24px
 line 1, column 20, <p>: padding-left is "5%", and takes px, such as 24px
+---
+<section><line from="a.middle" to="1234567,2"></line></section>
+line 1, column 16, <line>: from is "a.middle", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+line 1, column 32, <line>: to is "1234567,2", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><line from="x1,2" to="1,2x"></line></section>
+line 1, column 16, <line>: from is "x1,2", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+line 1, column 28, <line>: to is "1,2x", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><line from="1.2345,2" to="1,2.3456"></line></section>
+line 1, column 16, <line>: from is "1.2345,2", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+line 1, column 32, <line>: to is "1,2.3456", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><line from="1.x,2" to="1,2.x"></line></section>
+line 1, column 16, <line>: from is "1.x,2", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+line 1, column 29, <line>: to is "1,2.x", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><line from="a.top.b" to=""></line></section>
+line 1, column 16, <line>: from is "a.top.b", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+line 1, column 31, <line>: to is "", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><video src="file:dusk" loop="yes"></video></section>
+line 1, column 33, <video>: loop is "yes", and takes true, false
+---
+<section><img src="xfile:dusk" alt=""></section>
+line 1, column 15, <img>: src is "xfile:dusk", and takes file: and the id of a file, such as file:k3f9a
+---
+<section transition="zoom" lang="en"><p>a</p></section>
+line 1, column 10, <section>: transition is "zoom", and takes none, fade, push, move
+---
+<section><p noon="x">a</p></section>
+line 1, column 13, <p>: There is no noon here. It takes id, class, style, step, enter, locked, lang, dir
+---
+<section><a href="#a"><p>x</p></a></section>
+line 1, column 13, <a>: There is no href here. A link goes around words, and not around a box: put the <a> in the element that holds the words
+---
+<section><p>a <b foo="1">b</b> <a foo="1">b</a></p></section>
+line 1, column 18, <b>: There is no foo here. It takes id, class, style
+line 1, column 35, <a>: There is no foo here. It takes id, class, style, href, target, rel
+---
+<style>path{fill:url(x)}</style><section><svg><path d="M0"/></svg></section>
+line 1, column 13, <path>: fill leads out of the drawing. It takes only #id, of something in the same <svg>
+---
+<section><svg><path style="transform:scale(2)"/></svg></section>
+line 1, column 28, <path>: transform of <path> is not kept in a drawing. Write it as an attribute, such as transform="rotate(20 960 540)"
+---
+<section><svg><path style="overflow:hidden"/></svg></section>
+line 1, column 28, <path>: overflow of <path> is not kept in a drawing. A drawing is not cut at its box. To cut it, use a <clipPath>
+---
+<section><div style="display:grid;justify-items:center"><p>x</p><p>y</p></div></section>
+line 1, column 35, <div>: justify-items is not kept. Use a flex group with align-items, or align-self on each
+---
+<section><div style="display:grid;align-content:center;justify-content:center"><p>x</p><p>y</p></div></section>
+line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><div style="display:grid;align-content:center;justify-content:space-between"><p>x</p></div></section>
+line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><div style="display:grid;align-content:space-around"><p>x</p></div></section>
+line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><div style="align-content:center"><p>x</p></div></section>
+line 1, column 22, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><div style="display:grid;align-content:unsafe center"><p>x</p></div></section>
+line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><div>a <div style="display:inline-block">b</div></div></section>
+line 1, column 17, <div>: It is a box in a line with others. Put them in a group with display: flex, align-items: center and a gap, and the words beside it in a <span>
+---
+<section><div><div style="display:inline-block">a</div><div style="display:inline-block">b</div></div></section>
+line 1, column 15, <div>: It is a box in a line with others. Put them in a group with display: flex, align-items: center and a gap, and the words beside it in a <span>
+line 1, column 56, <div>: It is a box in a line with others. Put them in a group with display: flex, align-items: center and a gap, and the words beside it in a <span>
+---
+<section><div><img src="file:dusk" alt=""> a</div></section>
+line 1, column 15, <img>: It is a box in a line with others. Put them in a group with display: flex, align-items: center and a gap, and the words beside it in a <span>
+---
+<section><div style="display:flex;place-items:center;flex-wrap:wrap"><p>x</p></div></section>
+line 1, column 54, <div>: flex-wrap is not kept. Use display: grid with grid-template-columns, such as repeat(3, 1fr)
+---
+<section><div style="display:grid;align-content:center foo"><p>x</p></div></section>
+line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><line from="a.to.p" to="1,2"></line></section>
+line 1, column 16, <line>: from is "a.to.p", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><ul><li style="margin-bottom:8px">a</li><li>b</li><li>c</li></ul></section>
+line 1, column 60, <li>: The items of a list have one space between all of them. Set row-gap on the list
+---
+<section><ul><li>a</li><li style="margin-top:8px">b</li><li style="margin-top:4px">c</li></ul></section>
+line 1, column 68, <li>: The items of a list have one space between all of them. Set row-gap on the list
+---
+<section><ul><li>a</li><li>b</li><li style="margin-bottom:4px">c</li><li>d</li></ul></section>
+line 1, column 45, <li>: The items of a list have one space between all of them. Set row-gap on the list
+---
+<section><ul><li style="margin-bottom:-2px">a</li><li style="margin-top:-3px">b</li></ul></section>
+line 1, column 62, <li>: The items of a list have one space between all of them. Set row-gap on the list
+---
+<section><div style="width:50px;height:50px;background:url(data:dusk) center/cover"></div></section>
+line 1, column 45, <div>: background is "data:dusk", which is no file of the page. There are: file:dusk, file:arches
+---
+<section><table><tr scope="row"><td>a</td></tr></table></section>
+line 1, column 21, <tr>: There is no scope here. It takes id, class, style
+---
+<section><div style="overflow:hidden"><p>a</p></div></section>
+line 1, column 22, <div>: overflow is not kept. Leave it out: a slide is cut at its edge, and a picture at its own box, with object-fit and border-radius
+---
+<section><div style="display:contents">a</div></section>
+line 1, column 22, <div>: display is "contents", and takes block, flex, grid
+---
+<section><chart>{"mark":"bar","x":"a","y":["b"],"colors":[1,null,"rgb(1)","red","var(--a)"]}\n\na,b</chart></section>
+line 1, column 10, <chart>: colors is [1,null,"rgb(1)","#ff0000","var(--a)"], and takes a list of 1 to 32, each a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
+---
+<section><chart>{"mark":"bar","x":"a","y":["b"],"colors":"red"}\n\na,b</chart></section>
+line 1, column 10, <chart>: colors is "red", and takes a list of 1 to 32, each a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
+---
+<section><chart>{"mark":"bar","x":"a","y":["b"]\n\na,b</chart></section>
+line 1, column 10, <chart>: "{"mark":"bar","x":"a","y":["b"]" is not the start of a chart. A chart is a line of JSON, an empty line, and rows with a header, such as {"mark":"bar","x":"month","y":["sales"]}, then month,sales and Jan,12 each on a line of its own
+---
+<section><chart>{"mark":"bar","x":"a","y":["b"]}\n\n</chart></section>
+line 1, column 10, <chart>: "{"mark":"bar","x":"a","y":["b"]}" is not the start of a chart. A chart is a line of JSON, an empty line, and rows with a header, such as {"mark":"bar","x":"month","y":["sales"]}, then month,sales and Jan,12 each on a line of its own
+---
+<section><chart>{"mark":"bar","x":"a","y":["b"]}\n\na,b\n1,<b>2</b></chart></section>
+line 4, column 3, <b>: A chart holds words alone. Write &lt; for a <
+---
+<section><chart width="300" height="30">{"mark":"bar","x":"a","y":["b"]}\n\na,b</chart></section>
+line 1, column 17, <chart>: There is no width here. Use width in style
+line 1, column 29, <chart>: There is no height here. Use height in style
+---
+<section><line from="1,2" to="3,4" width="300"></section>
+line 1, column 36, <line>: There is no width here. Use width in style
+---
+<section><line from="none" to="some"></section>
+line 1, column 16, <line>: No element has the id "none". None of this HTML has an id: give one to what the line leads to
+line 1, column 28, <line>: No element has the id "some". None of this HTML has an id: give one to what the line leads to
+---
+<section><p id="a">x</p><div><p id="b">x</p><p>y</p><line from="a" to="none"></div></section>
+line 1, column 68, <line>: No element has the id "none". There are: a, b
+---
+<section>a<p id="a b">x</p></section>
+line 1, column 14, <p id="a b">: id is "a b", and takes 1 to 128 letters, digits, _ and -
+---
+<section><table><tr><td><div style="text-align:center">b</div></td></tr></table></section>
+line 1, column 25, <div>: A cell holds words, <br> and <span>, and <div> is a box by its text-align. Give it a column of its own, or colour the words
+---
+<section><ul><li style="text-align:right">a</li><li>b</li></ul></section>
+line 1, column 25, <li>: text-align on <li> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes
+---
+<section><chart>a<b>x</b>c</chart></section>
+line 1, column 10, <chart>: "a<b>c" is not the start of a chart. A chart is a line of JSON, an empty line, and rows with a header, such as {"mark":"bar","x":"month","y":["sales"]}, then month,sales and Jan,12 each on a line of its own
+line 1, column 18, <b>: A chart holds words alone. Write &lt; for a <
+---
+<section><chart>[]\n\na,b</chart></section>
+line 1, column 10, <chart>: "[]" is not the start of a chart. A chart is a line of JSON, an empty line, and rows with a header, such as {"mark":"bar","x":"month","y":["sales"]}, then month,sales and Jan,12 each on a line of its own
+---
+<section><ul><li>a<ul style="width:20px"><li>a1</li></ul></li></ul></section>
+line 1, column 30, <ul>: width on <ul> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes
+---
+<section><div>x<p style="position:absolute;height:50%">a</p></div></section>
+line 1, column 16, <p>: It is pinned on one axis only, or sized in %, in a <div> that is not positioned. Give it left or right and top or bottom, or put position: relative on the <div>
+---
+<section><table>x<tr><td>a</td></tr></table></section>
+line 1, column 17, <table>: A <table> holds rows, and here are words. Write <tr> with <th> and <td>, and other words over or under the table
+---
+<section><table><tr>x<td>a</td></tr></table></section>
+line 1, column 21, <tr>: A <tr> holds cells, and here are words. Write <tr> with <th> and <td>, and other words over or under the table
+---
+<section><table><tr><td colspan="100">a</td><td colspan="x1">a</td><td rowspan="1x">a</td></tr></table></section>
+line 1, column 25, <td>: colspan is "100", and takes a whole number from 1 to 99
+line 1, column 49, <td>: colspan is "x1", and takes a whole number from 1 to 99
+line 1, column 72, <td>: rowspan is "1x", and takes a whole number from 1 to 99
+---
+<section><table><tr><td><div style="opacity:.5;padding-left:4px">a</div></td></tr></table></section>
+line 1, column 25, <div>: A cell holds words, <br> and <span>, and <div> is a box by its opacity, padding-left. Give it a column of its own, or colour the words
+---
+<section style="width:100px;height:1080px"><p>a</p></section>
+line 1, column 17, <section>: width is "100px", and a slide of this deck is 1920px. Leave it out, and put what is smaller in a <div>
+---
+<section><p>a</p><aside><p>b<img src="file:dusk" alt=""></p></aside></section>
+line 1, column 25, <p>: Notes are paragraphs of words: write <p> in the <aside>. For a box on the slide, use a <div>
+---
+<section><p>a</p><aside><img src="file:dusk" alt=""></aside></section>
+line 1, column 25, <img>: Notes are paragraphs of words: write <p> in the <aside>. For a box on the slide, use a <div>
+---
+<section><div>a<hr style="display:inline">b</div></section>
+line 1, column 16, <hr>: border-top: 1px solid #9a9a9a makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
+line 1, column 16, <hr>: border-right: 1px solid #eeeeee makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
+line 1, column 16, <hr>: border-bottom: 1px solid #eeeeee makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
+line 1, column 16, <hr>: border-left: 1px solid #9a9a9a makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
+---
+<section><p style=color:nope>a</p><p style  =\n "color:nope">b</p><p style='color:nope'>c</p></section>
+line 1, column 19, <p>: color is "nope", and takes a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
+line 2, column 3, <p>: color is "nope", and takes a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
+line 2, column 30, <p>: color is "nope", and takes a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
+---
+<style>p::before{content:none of}</style><section><p>a</p></section>
+line 1, column 18, p::before: content is none of, and takes words in quotes, such as "→"
+---
+<style>p::before{content:not none}</style><section><p>a</p></section>
+line 1, column 18, p::before: content is not none, and takes words in quotes, such as "→"
+---
+<section><div><span style="padding:4px"><div>b</div></span></div></section>
+line 1, column 28, <span>: padding: 4px does nothing for the box in this <span>, which stands in a line. Write display: block on it
+---
+<section><div><span style="margin:9px;width:100px"><div>b</div></span></div></section>
+line 1, column 28, <span>: margin: 9px does nothing for the box in this <span>, which stands in a line. Write display: block on it
+line 1, column 39, <span>: width: 100px does nothing for the box in this <span>, which stands in a line. Write display: block on it
+---
+<section><div><span style="border:1px solid red;box-shadow:0 0 4px red"><div>b</div></span></div></section>
+line 1, column 28, <span>: border: 1px solid red does nothing for the box in this <span>, which stands in a line. Write display: block on it
+line 1, column 49, <span>: box-shadow: 0 0 4px red does nothing for the box in this <span>, which stands in a line. Write display: block on it
+---
+<section><mark>a<div>b</div></mark></section>
+line 1, column 10, <mark>: background: #ffff00 does nothing for the box in this <mark>, which stands in a line. Write display: block on it
+---
+<section><p>a<span style="margin-left:20px"></span>c</p></section>
+line 1, column 27, <span>: margin-left: 20px is beside no words, as this <span> has none. Put it on the words that the space is beside, in a <span>
+---
+<section><p>a <span style="margin:0 20px"><b> </b></span>c</p></section>
+line 1, column 28, <span>: margin: 0 20px is beside no words, as this <span> has none. Put it on the words that the space is beside, in a <span>

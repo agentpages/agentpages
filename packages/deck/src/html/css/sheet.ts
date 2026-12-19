@@ -1,8 +1,23 @@
-import { type CssNodePlain, type DeclarationPlain, type RulePlain, type SelectorPlain, type SyntaxParseError } from "css-tree";
+import type { AtrulePlain, CssNodePlain, DeclarationPlain, RulePlain, SyntaxParseError } from "css-tree";
 import type { Faults, Place } from "../faults/faults.js";
 import { cut } from "../faults/faults.js";
-import { isShallow, textOf, treeOfCss } from "./nodes.js";
-import { MOST_COMPOUNDS, type Selector, selectorOf, SELECTORS } from "./selector.js";
+import { TooMuch } from "../faults/too-much.js";
+import { orUnfit, Unfit } from "../faults/unfit.js";
+import { childrenOf, isShallow, nodesOf, textOf, treeOfCss } from "./nodes.js";
+import { type Selector, selectorOf } from "./selector.js";
+
+/** A sheet is parsed with positions, so each of these has one. */
+declare module "css-tree" {
+  interface RulePlain {
+    loc: CssLocation;
+  }
+  interface AtrulePlain {
+    loc: CssLocation;
+  }
+  interface DeclarationPlain {
+    loc: CssLocation;
+  }
+}
 
 /** A property as it was written, and where. */
 export interface Declaration {
@@ -22,12 +37,10 @@ export interface SheetRule {
 
 interface Sheet {
   css: string;
-  /** Where the CSS starts in the HTML. */
-  place: Place;
+  /** Where the CSS starts in the HTML, when it is from there. */
+  place?: Place;
   faults: Faults;
 }
-
-const placeIn = (node: CssNodePlain, sheet: Sheet): Place => node.loc?.start ?? sheet.place;
 
 const formFault = ({ faults, css }: Sheet, element: string) => (error: SyntaxParseError): void => {
   const near = cut(css.slice(Math.max(0, error.offset - 10), error.offset + 30).trim());
@@ -35,14 +48,10 @@ const formFault = ({ faults, css }: Sheet, element: string) => (error: SyntaxPar
   faults.add({ code: "css_form", place, element, reason: `This is not CSS near "${near}": ${error.message.toLowerCase()}. Write name: value; in selector { }` });
 };
 
-const treeIn = (sheet: Sheet, { context, element }: { context: string; element: string }): CssNodePlain[] => {
-  const { css, place, faults } = sheet;
-  if (!isShallow(css)) {
-    faults.add({ code: "limit", place, element, reason: "The CSS has too many brackets in each other. Close each one" });
-    return [];
-  }
-  const tree = treeOfCss(css, { context, positions: true, line: place.line, column: place.column, onParseError: formFault(sheet, element) });
-  return "children" in tree && tree.children !== null ? tree.children : [];
+const treeIn = (sheet: Sheet, { context, element }: { context: string; element: string }): readonly CssNodePlain[] => {
+  const { css, place } = sheet;
+  if (!isShallow(css)) throw new TooMuch("The CSS has too many brackets in each other. Close each one", place);
+  return childrenOf(treeOfCss(css, { context, positions: true, line: place?.line, column: place?.column, onParseError: formFault(sheet, element) }));
 };
 
 /** A part of the CSS as it was written. */
@@ -54,53 +63,50 @@ const declarationOf = (node: DeclarationPlain, { sheet, element }: { sheet: Shee
   name: node.property.startsWith("--") ? node.property : node.property.toLowerCase(),
   text: writtenIn(node.value, sheet),
   isImportant: node.important !== false,
-  place: placeIn(node, sheet),
+  place: node.loc.start,
   element,
 });
 
 const ONE_SIZE = "A slide has one size and no motion in CSS. Write plain rules; for a reveal, put step=\"1\" and enter=\"fade\" on the element";
 
-const AT_RULES: Readonly<Record<string, string>> = {
-  media: ONE_SIZE,
-  container: ONE_SIZE,
-  keyframes: ONE_SIZE,
-  import: "A slide loads no stylesheet. Write its rules in the <style>",
-  "font-face": "A slide loads no font. Name fonts that a computer has, with a family such as sans-serif after them",
-};
+const AT_RULES: ReadonlyMap<string, string> = new Map([
+  ["media", ONE_SIZE],
+  ["container", ONE_SIZE],
+  ["keyframes", ONE_SIZE],
+  ["import", "A slide loads no stylesheet. Write its rules in the <style>"],
+  ["font-face", "A slide loads no font. Name fonts that a computer has, with a family such as sans-serif after them"],
+]);
 
-const atRuleFault = (sheet: Sheet, { node, name }: { node: CssNodePlain; name: string }): void => {
+const atRuleFault = (sheet: Sheet, node: AtrulePlain): void => {
   sheet.faults.add({
     code: "at_rule",
-    place: placeIn(node, sheet),
-    element: `@${name}`,
-    reason: (Object.hasOwn(AT_RULES, name) ? AT_RULES[name] : undefined) ?? `A slide has no @${name}. Write plain rules, without it`,
+    place: node.loc.start,
+    element: `@${node.name}`,
+    reason: AT_RULES.get(node.name) ?? `A slide has no @${node.name}. Write plain rules, without it`,
   });
+};
+
+/** A rule in a rule starts with `&`, which stands for the selector around it. */
+const nestedFault = (sheet: Sheet, { node, element }: { node: RulePlain; element: string }): void => {
+  const nested = selectorText(node.prelude, sheet);
+  sheet.faults.add({ code: "selector_unknown", place: node.loc.start, element: nested, reason: `A rule in a rule is not read. Write it on its own, as ${nested.replaceAll("&", element)} { }` });
 };
 
 const declarationsIn = (nodes: readonly CssNodePlain[], { sheet, element }: { sheet: Sheet; element: string }): Declaration[] =>
   nodes.flatMap((node) => {
     if (node.type === "Declaration") return [declarationOf(node, { sheet, element })];
-    if (node.type === "Atrule") atRuleFault(sheet, { node, name: node.name });
-    if (node.type === "Rule") {
-      sheet.faults.add({ code: "selector_unknown", place: placeIn(node, sheet), element: selectorText(node.prelude, sheet), reason: `A rule in a rule is not read. Write it on its own, as ${element} ${selectorText(node.prelude, sheet)} { }` });
-    }
+    if (node.type === "Atrule") atRuleFault(sheet, node);
+    if (node.type === "Rule") nestedFault(sheet, { node, element });
     return [];
   });
-
-const selectorsOf = (rule: RulePlain): SelectorPlain[] => (rule.prelude.type === "SelectorList" ? rule.prelude.children.filter((child) => child.type === "Selector") : []);
-
-const selectorReason = ({ children }: SelectorPlain): string => {
-  const steps = children.filter(({ type }) => type === "Combinator").length + 1;
-  return steps > MOST_COMPOUNDS ? `This selector goes through ${String(steps)} elements, and ${String(MOST_COMPOUNDS)} are the most. Put a class on the element` : `This selector is not read. There are: ${SELECTORS}`;
-};
 
 const rulesOf = (rule: RulePlain, sheet: Sheet): SheetRule[] => {
   const element = selectorText(rule.prelude, sheet);
   const declarations = declarationsIn(rule.block.children, { sheet, element });
-  return selectorsOf(rule).flatMap((written) => {
-    const selector = selectorOf(written);
-    if (selector !== undefined) return [{ selector, declarations }];
-    sheet.faults.add({ code: "selector_unknown", place: placeIn(rule, sheet), element: selectorText(written, sheet), reason: selectorReason(written) });
+  return nodesOf(childrenOf(rule.prelude), "Selector").flatMap((written) => {
+    const selector = orUnfit(() => selectorOf(written));
+    if (!(selector instanceof Unfit)) return [{ selector, declarations }];
+    sheet.faults.add({ code: selector.code, place: rule.loc.start, element: selectorText(written, sheet), reason: selector.message });
     return [];
   });
 };
@@ -109,7 +115,7 @@ const rulesOf = (rule: RulePlain, sheet: Sheet): SheetRule[] => {
 export const rulesIn = (sheet: Sheet): SheetRule[] =>
   treeIn(sheet, { context: "stylesheet", element: "<style>" }).flatMap((node) => {
     if (node.type === "Rule") return rulesOf(node, sheet);
-    if (node.type === "Atrule") atRuleFault(sheet, { node, name: node.name });
+    if (node.type === "Atrule") atRuleFault(sheet, node);
     return [];
   });
 

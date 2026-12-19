@@ -55,3 +55,9 @@ test("[DECK-6] a small change of what was written changes only the element it is
   expect(second.contents).toEqual(new Map([...first.contents, ["a1", { words: [{ text: "Uno" }] }]]));
   expect(second.added).toEqual(NO_THEME);
 });
+
+test("[DECK-6] a raised word in a link keeps the size that it says", () => {
+  const link = '<a href="https://a.example" style="font-size:40px">a<sup style="font-size:40px">2</sup></a>';
+  const [slide = ""] = written(accepted(`<section><p>${link}</p></section>`));
+  expect(slide).toContain('<sup style="font-size:40px">2</sup>');
+});
