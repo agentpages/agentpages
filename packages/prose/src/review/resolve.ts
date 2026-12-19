@@ -65,7 +65,7 @@ const endGone = (edit: Transform, pos: number): void => {
   const next = edit.doc.nodeAt(end);
   if (next?.isTextblock !== true) return;
   edit.delete(end - 1, end + 1);
-  setCovers(edit, [pos, [...coversOf(node).filter((cover) => !isComingOrGoing(cover)), ...coversOf(next).filter(isComingOrGoing)]]);
+  setCovers(edit, [pos, [...coversOf(node).filter((cover) => !isComingOrGoing(cover)), ...coversOf(next).filter((cover) => isComingOrGoing(cover) || cover.kind === "comment")]]);
 };
 
 /** Settles the spans of a node that stays, or ends in the range, after those of what is in it. */
