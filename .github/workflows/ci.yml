@@ -120,7 +120,7 @@ jobs:
         run: |
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha')
           run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow CI --commit "$head" --event pull_request --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name | startswith("learned-"))] | length')
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --jq '[.artifacts[] | select((.name | startswith("learned-")) and (.expired | not))] | length')
           echo "Run $run of ${head:0:8} learned in $count shards."
           mkdir -p reports/mutation/known
           if [ "$count" -gt 0 ]; then
