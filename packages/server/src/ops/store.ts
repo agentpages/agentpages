@@ -94,12 +94,12 @@ const unknownMethod = (): Promise<Answer> => Promise.resolve({ kind: "unknown-me
 
 const modelsIn = ({ state }: Capability): string[] => state?.models ?? [];
 
-const hasModel = (capability: Capability, { model }: { model?: string }): boolean => model === undefined || modelsIn(capability).includes(model);
+const hasModels = (capability: Capability, { models = [] }: { models?: readonly string[] }): boolean => models.every((model) => modelsIn(capability).includes(model));
 
 const lists =
   (capability: Capability) =>
   (tool: string): tool is ToolName =>
-    isToolName(tool) && TOOLS[tool].requires.every((feature) => hasFeature(capability, feature)) && hasModel(capability, TOOLS[tool]);
+    isToolName(tool) && TOOLS[tool].requires.every((feature) => hasFeature(capability, feature)) && hasModels(capability, TOOLS[tool]);
 
 const listed = (capability: Capability): ToolName[] => Object.keys(TOOLS).filter(lists(capability));
 
@@ -138,14 +138,15 @@ const positive = (limit: number): number => {
 
 /**
  * A Store over the given ports. All it knows is in `ports.storage`: in memory it keeps only schemas it compiled. It
- * throws when `config` is not valid, or names a model that is not among `ports.models`.
+ * throws when `config` is not valid, or names a model that is not among `ports.models`, or those of decks without
+ * `ports.decks`.
  */
 export const createStore = (ports: Ports, config: StoreConfig): Store => {
   const capability = advertised(ports, config);
   checkModels(capability, ports);
   if (!URL.canParse(config.baseUrl)) throw new TypeError("baseUrl must be a URL.");
   const deps = depsOf(ports, { ...config, capability });
-  const making = { renderer: ports.renderer, queue: queueOf() };
+  const making = { renderer: ports.renderer, queue: queueOf(), decks: ports.decks };
   const tools = byName<Handler<unknown, unknown, Agent>>(toolsOf(capability, making));
   const operations = byName<Handler<unknown, unknown, Visitor>>(operationsOf(capability));
   const live = byName<Handler<unknown, unknown, Agent>>(liveHandlersOf(capability));

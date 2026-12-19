@@ -9,6 +9,8 @@ export interface Document {
   revision: number;
   updatedAt: string;
   updatedBy: Actor;
+  /** The state of a live document, in a list that was asked for states. */
+  state?: string;
 }
 
 export type Op =

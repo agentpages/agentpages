@@ -6,6 +6,7 @@ import { asked, choicesOf, fieldsOf, tagsOf } from "./asked.js";
 import {
   type Any,
   fieldOf,
+  hasLater,
   isArrayLike,
   isJsonObject,
   isMapLike,
@@ -138,8 +139,19 @@ const inParts = (given: Given): Issue[] => {
   return isObjectLike(schema) ? inObject({ ...given, schema, input }) : [];
 };
 
+/** What an input asks for that only a later version has. */
+const notYet = ({ schema, input, path }: Given): Issue[] => {
+  if (!hasLater(schema) || !isJsonObject(input)) return [];
+  const names = isVariantLike(schema) ? [input[schema.key]] : Object.keys(input);
+  return names
+    .map(String)
+    .filter((name) => schema.later.has(name))
+    .map((name) => ({ path, message: `${JSON.stringify(name)} is not in this version: ${String(schema.later.get(name))}.` }));
+};
+
 function mistakesIn(given: Given): Issue[] {
-  const inside = inParts(given);
+  const later = notYet(given);
+  const inside = later.length > 0 ? later : inParts(given);
   return inside.length > 0 ? inside : unfit(given);
 }
 

@@ -65,7 +65,7 @@ const makeLive = (spy: HistorySpy) => (target: { collection: string; id: string 
       spy.historyOpts.push(options);
       return Promise.resolve(spy.historyReply);
     },
-    at: (revision) => Promise.resolve({ ok: true, value: spy.states[revision] ?? null }),
+    at: (revision = 0) => Promise.resolve({ ok: true, value: spy.states[revision] ?? null }),
   };
 };
 

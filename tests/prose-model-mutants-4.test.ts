@@ -189,7 +189,7 @@ test("[PROSE-19] fitted sizes 2-char deletes, tokens merges graphemes and checks
   const dFit = schema.node("doc", null, [mkBlock("p1", [schema.text("z")]), mkBlock("p2", [schema.text("ab")])]);
   const [yFit, updates]: [Y.Doc, Uint8Array[]] = [makeYjs(dFit.children), []];
   yFit.on("update", (u: Uint8Array) => { updates.push(u); });
-  stepsWritten(yFit.getText(TEXT), [[new Transform(dFit).delete(1, 2).delete(3, 5)], { most: 660 }]);
+  stepsWritten(yFit.getText(TEXT), [[new Transform(dFit).delete(1, 2).delete(3, 5)], { most: 674 }]);
   expect(updates).toHaveLength(1);
   expect(blocksIn(makeYjs([mkBlock("p1", [schema.text("e", [schema.mark("bold")]), schema.text("\u0301")])]).getText(TEXT))[0]?.childCount).toBe(1);
   const dT = schema.node("doc", null, [schema.node("table", { id: "t1" }, [schema.node("row", { id: "r1" }, [mkCell({ column: "c1" }, ["p1", "a"])])])]);

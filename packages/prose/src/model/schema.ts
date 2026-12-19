@@ -8,6 +8,9 @@ export type TablePart = "row" | "cell";
 
 export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code";
 
+/** The marks that the words of a slide have and a document has not: `script`, letters set higher or lower, and `look`, how some look beside the others. */
+export type LookMarkName = "script" | "look";
+
 /** The marks that stay with their letters whatever others write. The rest are attributes of letters in a Yjs text. */
 export const SPAN_NAMES = ["link"] as const;
 
@@ -71,6 +74,9 @@ const ID: AttributeSpec = { default: null, validate: "string|null" };
 
 const atom = (attrs: Record<string, AttributeSpec>): NodeSpec => ({ group: "inline", inline: true, atom: true, attrs, leafText: () => ATOM_LETTER });
 
+/** What something looks like, as CSS, or null when nothing says so. */
+const LOOK: AttributeSpec = { default: null, validate: "string|null" };
+
 const PLACE: Record<string, AttributeSpec> = {
   id: ID,
   depth: { default: 0, ...valid(upTo(MAX_DEPTH)) },
@@ -83,6 +89,7 @@ const TEXT: Record<string, AttributeSpec> = {
   start: { default: null, ...valid((value) => value === null || upTo(MAX_START)(value)) },
   language: { default: "", validate: "string" },
   align: oneOf([null, ...DOC_ALIGNS]),
+  look: LOOK,
 };
 
 const isWidth = (value: unknown): boolean => isCount(value) && Number(value) >= COLUMN_WIDTHS[0] && Number(value) <= COLUMN_WIDTHS[1];
@@ -110,6 +117,9 @@ const CELL: Record<string, AttributeSpec> = {
   align: oneOf([null, "center", "right"]),
   color: oneOf([null, ...DOC_COLORS]),
   width: { default: null, ...valid((value) => value === null || isWidth(value)) },
+  header: oneOf([null, true]),
+  classes: { default: null, validate: "string|null" },
+  look: LOOK,
 };
 
 const LOOKS: Record<string, AttributeSpec> = {
@@ -118,8 +128,10 @@ const LOOKS: Record<string, AttributeSpec> = {
   width: oneOf([null, ...DOC_WIDTHS]),
 };
 
+type NodeName = BlockName | TablePart | AtomName | "doc" | "text";
+
 /** The schema of a document, or one that shows it the same. */
-export type DocSchema = Schema<BlockName | TablePart | AtomName | "doc" | "text", MarkName>;
+export type DocSchema = Schema<NodeName, MarkName>;
 
 /**
  * The ProseMirror schema of a document: a flat list of blocks, valid in any order and at any depth, so that no merge
@@ -131,8 +143,10 @@ export type DocSchema = Schema<BlockName | TablePart | AtomName | "doc" | "text"
  * is in, so that a row and a column that two people add at once can be told to lack a cell. `end` is what is left of a
  * table that someone removed while another person changed it: nothing, until the Store takes it away. A picture shows a
  * file of the page, with words that say what it shows. An embed shows another page, by its link.
+ *
+ * The words of a slide are of this schema too. Each model says which marks and attributes it has no use for.
  */
-export const schema: DocSchema = new Schema({
+export const schema: Schema<NodeName, MarkName | LookMarkName> = new Schema({
   nodes: {
     doc: { content: "block*", attrs: LOOKS },
     textblock: { group: "block", content: "inline*", whitespace: "pre", attrs: { ...PLACE, ...TEXT } },
@@ -161,5 +175,7 @@ export const schema: DocSchema = new Schema({
     italic: {},
     strike: {},
     code: {},
+    script: { attrs: { position: oneOf(["super", "sub"]) } },
+    look: { attrs: { css: { validate: "string" } } },
   },
 });

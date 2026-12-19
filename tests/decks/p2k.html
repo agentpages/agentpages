@@ -1,0 +1,90 @@
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#888}
+section{width:1920px;height:1080px;position:relative;overflow:hidden;background:#f4f0e8;color:#1c2321;font-family:"Avenir Next","Helvetica Neue",sans-serif;padding:96px 120px;margin-bottom:20px}
+.dark{background:#1c2321;color:#f4f0e8}
+.kick{font-size:28px;letter-spacing:.18em;text-transform:uppercase;color:#b0713a;font-weight:600}
+h1{font-family:Georgia,serif;font-weight:400;font-size:132px;line-height:1.02;margin-top:36px}
+h2{font-family:Georgia,serif;font-weight:400;font-size:70px;line-height:1.1;margin-top:24px;max-width:1500px}
+.sub{font-size:36px;margin-top:28px;color:#bdb6a8}
+.kpis{position:absolute;left:120px;right:120px;bottom:96px;display:flex;gap:0;border-top:2px solid #5a625f}
+.kpi{flex:1;padding-top:36px;padding-right:40px}
+.kpi+.kpi{padding-left:56px;border-left:2px solid #5a625f}
+.kpi .n{font-family:Georgia,serif;font-size:120px;line-height:1}
+.kpi .l{font-size:30px;margin-top:14px;letter-spacing:.08em;text-transform:uppercase;color:#bdb6a8}
+.kpi .c{font-size:40px;margin-top:10px;font-weight:600}
+.up{color:#7fc79f}.dn{color:#f08a7c}
+.chart{position:absolute;left:120px;top:300px}
+.side{position:absolute;right:120px;top:300px;width:420px}
+.seg{font-size:34px;text-anchor:middle;font-weight:600}
+.tot{font-size:44px;text-anchor:middle;font-family:Georgia,serif}
+.q{font-size:30px;text-anchor:middle;fill:#4a524f}
+.key{display:flex;align-items:center;gap:16px;font-size:32px;margin-bottom:20px}
+.key i{width:36px;height:36px;display:block}
+.big{font-family:Georgia,serif;font-size:96px;line-height:1;color:#b0713a;margin-top:56px}
+.note{font-size:32px;line-height:1.35;margin-top:14px;color:#3b4340}
+table{position:absolute;left:120px;top:330px;width:1180px;border-collapse:collapse;font-size:44px}
+th{font-size:28px;letter-spacing:.12em;text-transform:uppercase;color:#6a716e;font-weight:600;text-align:right;padding:0 28px 18px;border-bottom:3px solid #1c2321}
+th:first-child,td:first-child{text-align:left}
+td{text-align:right;padding:30px 28px;border-bottom:1px solid #cfc8ba;font-variant-numeric:tabular-nums}
+td:first-child{font-weight:600}
+tr.best td{background:#dcebe1;color:#1d5a3b;font-weight:700;border-bottom:1px solid #dcebe1}
+tr.bad td{background:#f4d9d4;color:#8f2a1f;font-weight:700;border-bottom:1px solid #f4d9d4}
+.callout{position:absolute;right:120px;width:480px;font-size:34px;line-height:1.3}
+.callout b{display:block;font-family:Georgia,serif;font-size:52px;font-weight:400;margin-bottom:8px}
+.risks{position:absolute;left:120px;right:120px;top:520px}
+.risk{display:grid;grid-template-columns:64px 740px 1fr;gap:0 32px;padding:30px 0;border-top:2px solid #1c2321;align-items:baseline}
+.risk .no{font-family:Georgia,serif;font-size:56px;color:#b0713a}
+.risk .t{font-size:40px;font-weight:600;line-height:1.2}
+.risk .a{font-size:36px;line-height:1.3;color:#3b4340}
+.risk .a em{font-style:normal;font-weight:700;color:#1c2321;text-transform:uppercase;letter-spacing:.1em;font-size:26px;margin-right:12px}
+.range{font-family:Georgia,serif;font-size:150px;line-height:1;margin-top:28px}
+.range span{color:#b0713a}
+.dark .risk .a{color:#bdb6a8}.dark .risk .a em{color:#f4f0e8}
+</style>
+<section class="dark">
+<div class="kick">Board report</div>
+<h1>Q3 2026 results<br>Harrow &amp; Pike</h1>
+<div class="sub">Revenue and margin up; free cash flow down</div>
+<div class="kpis">
+<div class="kpi"><div class="n">£48.2M</div><div class="l">Revenue</div><div class="c up">+11%</div></div>
+<div class="kpi"><div class="n">14.6%</div><div class="l">Operating margin</div><div class="c up">+1.9 points</div></div>
+<div class="kpi"><div class="n">£6.4M</div><div class="l">Free cash flow</div><div class="c dn">-£0.8M</div></div>
+</div>
+</section>
+<section>
+<div class="kick">Revenue by quarter, £M</div>
+<h2>All growth came from direct sales</h2>
+<div class="chart"><svg viewBox="0 0 1160 640" width="1160" height="640"><line x1="20" x2="1140" y1="560" y2="560" stroke="#1c2321" stroke-width="2"/><rect x="40" y="291.0" width="170" height="269.0" fill="#b9b2a4"/><text x="125.0" y="436.5" class="seg" fill="#1c2321">26.9</text><rect x="40" y="150.0" width="170" height="141.0" fill="#b0713a"/><text x="125.0" y="231.5" class="seg" fill="#fff">14.1</text><text x="125.0" y="132.0" class="tot">41.0</text><text x="125.0" y="606" class="q">Q4 25</text><rect x="310" y="293.0" width="170" height="267.0" fill="#b9b2a4"/><text x="395.0" y="437.5" class="seg" fill="#1c2321">26.7</text><rect x="310" y="133.0" width="170" height="160.0" fill="#b0713a"/><text x="395.0" y="224.0" class="seg" fill="#fff">16.0</text><text x="395.0" y="115.0" class="tot">42.7</text><text x="395.0" y="606" class="q">Q1 26</text><rect x="580" y="289.0" width="170" height="271.0" fill="#b9b2a4"/><text x="665.0" y="435.5" class="seg" fill="#1c2321">27.1</text><rect x="580" y="101.0" width="170" height="188.0" fill="#b0713a"/><text x="665.0" y="206.0" class="seg" fill="#fff">18.8</text><text x="665.0" y="83.0" class="tot">45.9</text><text x="665.0" y="606" class="q">Q2 26</text><rect x="850" y="297.0" width="170" height="263.0" fill="#b9b2a4"/><text x="935.0" y="439.5" class="seg" fill="#1c2321">26.3</text><rect x="850" y="78.0" width="170" height="219.0" fill="#b0713a"/><text x="935.0" y="198.5" class="seg" fill="#fff">21.9</text><text x="935.0" y="60.0" class="tot">48.2</text><text x="935.0" y="606" class="q">Q3 26</text></svg></div>
+<div class="side">
+<div class="key"><i style="background:#b0713a"></i>Direct sales</div>
+<div class="key"><i style="background:#b9b2a4"></i>Retail partners</div>
+<div class="big">+7.8</div>
+<div class="note">Direct, Q4 25 to Q3 26 (14.1 to 21.9)</div>
+<div class="big" style="color:#4a524f">-0.6</div>
+<div class="note">Partners over the same period (26.9 to 26.3)</div>
+</div>
+</section>
+<section>
+<div class="kick">Q3 2026 by region</div>
+<h2>Nordics lead; North America is the concern</h2>
+<table>
+<tr><th>Region</th><th>Revenue £M</th><th>Growth</th><th>Margin</th></tr>
+<tr><td>UK</td><td>21.4</td><td>+6%</td><td>16.1%</td></tr>
+<tr class="best"><td>Nordics</td><td>12.9</td><td>+19%</td><td>15.2%</td></tr>
+<tr><td>DACH</td><td>9.3</td><td>+14%</td><td>12.0%</td></tr>
+<tr class="bad"><td>North America</td><td>4.6</td><td>+3%</td><td>7.4%</td></tr>
+</table>
+<div class="callout" style="top:455px;color:#1d5a3b"><b>Best</b>Nordics: +19% growth at a 15.2% margin</div>
+<div class="callout" style="top:735px;color:#8f2a1f"><b>Concern</b>North America: +3% growth at a 7.4% margin</div>
+</section>
+<section class="dark">
+<div class="kick">Outlook</div>
+<div class="range">£183M <span>to</span> £187M</div>
+<div class="sub" style="margin-top:20px">Full-year revenue</div>
+<div class="risks" style="top:540px">
+<div class="risk" style="border-color:#5a625f"><div class="no">1</div><div class="t">Oak prices up 9%</div><div class="a"><em>Action</em>Secure oak supply and review pricing</div></div>
+<div class="risk" style="border-color:#5a625f"><div class="no">2</div><div class="t">Leeds line move in November</div><div class="a"><em>Action</em>Build stock ahead and phase the move</div></div>
+<div class="risk" style="border-color:#5a625f"><div class="no">3</div><div class="t">Weak North American dealer network</div><div class="a"><em>Action</em>Review dealers and support the weakest</div></div>
+</div>
+</section>

@@ -1,4 +1,5 @@
 import { BOARD } from "../boards/values.js";
+import { DECK, SLIDE } from "../decks/names.js";
 import { PROSE } from "../documents/tools.js";
 import type { Feature } from "../extension/constants.js";
 import type { Mutates } from "./methods.js";
@@ -11,8 +12,8 @@ export const isToolName = (name: string): name is ToolName => Object.hasOwn(TOOL
 export interface ToolInfo<T extends ToolName> {
   /** The Store lists the tool exactly when it advertises all of these. */
   readonly requires: readonly Feature[];
-  /** The model of live documents it must also have. */
-  readonly model?: string;
+  /** The models of live documents it must also have. */
+  readonly models?: readonly string[];
   readonly mutates: Mutates<Tools[T]["params"]>;
 }
 
@@ -40,10 +41,12 @@ export const TOOLS: { readonly [T in ToolName]: ToolInfo<T> } = {
   types_get: { requires: [], mutates: false },
   types_list: { requires: [], mutates: false },
   types_guide: { requires: [], mutates: false },
-  doc_edit: { requires: ["state"], model: PROSE, mutates: true },
-  doc_read: { requires: ["state"], model: PROSE, mutates: false },
-  pages_export: { requires: ["state", "files"], model: PROSE, mutates: true },
-  doc_import: { requires: ["state", "files"], model: PROSE, mutates: true },
-  board_edit: { requires: ["state"], model: BOARD, mutates: true },
-  board_read: { requires: ["state"], model: BOARD, mutates: false },
+  doc_edit: { requires: ["state"], models: [PROSE], mutates: true },
+  doc_read: { requires: ["state"], models: [PROSE], mutates: false },
+  pages_export: { requires: ["state", "files"], models: [PROSE], mutates: true },
+  doc_import: { requires: ["state", "files"], models: [PROSE], mutates: true },
+  deck_edit: { requires: ["state"], models: [DECK, SLIDE], mutates: true },
+  deck_read: { requires: ["state"], models: [DECK, SLIDE], mutates: false },
+  board_edit: { requires: ["state"], models: [BOARD], mutates: true },
+  board_read: { requires: ["state"], models: [BOARD], mutates: false },
 };

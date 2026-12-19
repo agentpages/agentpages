@@ -39,7 +39,7 @@ test.each(BOARD_COLORS)("[BOARD-16] the guide of drawing names the colour %s", (
 });
 
 /** Section 5.8 of the spec: the codes of its table. */
-const boardSection = spec.split("### 5.8 Boards")[1]?.split("## 6. Types")[0] ?? "";
+const boardSection = spec.split("### 5.8 Boards")[1]?.split(/^##+ /mu)[0] ?? "";
 const codes = [...boardSection.matchAll(/^\| `(\w+)` \| `\w+` \|/gmu)].map(([, code = ""]) => code);
 
 test.each(codes)("[TYPES-19] one guide of whiteboards teaches what to do about %s", (code) => {

@@ -100,6 +100,8 @@ export const DOC_VIEW = "<!doctype html><title>Document</title>";
 
 export const WHITEBOARD_VIEW = "<!doctype html><title>Whiteboard</title>";
 
+export const SLIDES_VIEW = "<!doctype html><title>Slides</title>";
+
 /** A folder of browser code, until the test is finished. */
 export const newFolder = (): string => {
   const folder = mkdtempSync(join(tmpdir(), "agentpages-cli-"));
@@ -108,6 +110,7 @@ export const newFolder = (): string => {
   writeFileSync(join(folder, "signin.js"), ASSETS.signinJs);
   writeFileSync(join(folder, "render.js"), ASSETS.renderJs);
   writeFileSync(join(folder, "doc.html"), DOC_VIEW);
+  writeFileSync(join(folder, "slides.html"), SLIDES_VIEW);
   writeFileSync(join(folder, "whiteboard.html"), WHITEBOARD_VIEW);
   onTestFinished(() => {
     rmSync(folder, { recursive: true });

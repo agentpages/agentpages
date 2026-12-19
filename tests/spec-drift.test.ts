@@ -2,6 +2,7 @@ import {
   BOARD,
   BODY_PATTERN,
   CapabilitySchema,
+  DECK,
   DEFAULT_LIMIT,
   DESCRIPTION_PATTERN,
   DOC_ATTRIBUTE,
@@ -39,6 +40,7 @@ import {
   MAX_PART_SCALE,
   BLOCK_ATTRIBUTE,
   RETRY_BASE_MS,
+  SLIDE,
   SETTLE_QUIET_MS,
   TIMESTAMP_PATTERN,
   TOOL_SCHEMAS,
@@ -66,18 +68,18 @@ const methodsOfSpec: [string, unknown][] = methodRows.map((row) => [
   { feature: featureOf(row.name.split("/")[1])[0] ?? null, to: destinationOf(row), mutates: row.params.includes("opId") },
 ]);
 
-/** Sections 5.7 and 5.8: the model of live documents that the tools of documents and boards need. */
-const MODELS: Record<string, string> = { "5.7 Documents": PROSE, "5.8 Boards": BOARD };
+/** Sections 5.7 to 5.9: the models of live documents that the tools of documents, boards and decks need. */
+const MODELS: Record<string, string[]> = { "5.7 Documents": [PROSE], "5.8 Boards": [BOARD], "5.9 Decks": [DECK, SLIDE] };
 
 /** Section 5.5: `pages_render` needs `render`. Section 4.4: the files of documents need `files` and the model `prose` (FILES-14). */
 const NEEDS: Record<string, object> = {
   pages_render: { requires: ["render"] },
-  pages_export: { requires: ["state", "files"], model: PROSE },
-  doc_import: { requires: ["state", "files"], model: PROSE },
+  pages_export: { requires: ["state", "files"], models: [PROSE] },
+  doc_import: { requires: ["state", "files"], models: [PROSE] },
 };
 
 const neededBy = ({ name, section }: Exchange): object =>
-  section in MODELS ? { requires: ["state"], model: MODELS[section] } : (NEEDS[name] ?? { requires: featureOf(name.split("_")[0]) });
+  section in MODELS ? { requires: ["state"], models: MODELS[section] } : (NEEDS[name] ?? { requires: featureOf(name.split("_")[0]) });
 
 const toolsOfSpec: [string, unknown][] = allTools.map((row) => [
   row.name,

@@ -39,6 +39,8 @@ const FIELD_RULES: Record<string, RuleName> = {
   "Capability.version": "version",
   "DocQuote.find": "quote",
   "DocView.text": "quote",
+  "DeckQuote.find": "quote",
+  "DeckView.text": "quote",
   "NewBoardElement.at": "coordinate",
   "BoardProperties.size": "boardSide",
   "BoardProperties.text": "boardText",
@@ -74,17 +76,18 @@ const FIELD_RULES: Record<string, RuleName> = {
   "crop.height": "share",
 };
 
-/** Sections 5.7 and 5.8: the id of a block or an element is what the Store finds it by, and any text can be looked for. */
-const UNRULED = new Set(["DocView.id", "BoardView.id"]);
+/** Sections 5.7 to 5.9: the id of a block, a slide or an element is what the Store finds it by, and any text can be looked for. */
+const UNRULED = new Set(["DocView.id", "DeckView.id", "DeckFill.id", "section.id", "BoardView.id"]);
 
-/** Sections 5.7 and 5.8: the types whose fields are all there are. */
+/** Sections 5.7 to 5.9: the types whose fields are all there are. */
 const CLOSED = new Set([
   "DocTarget", "DocQuote", "DocBlocks", "DocPlaces", "DocContent", "DocOp", "DocView",
+  "DeckPlace", "DeckThings", "DeckWhere", "DeckQuote", "DeckCells", "DeckWorded", "DeckSettable", "DeckWritten", "DeckContent", "DeckInserted", "DeckFill", "section", "DeckOp", "DeckView",
   "BoardPoint", "BoardBox", "BoardProperties", "NewBoardElement", "BoardTarget", "where", "BoardSpot", "BoardArrange", "BoardOp", "to", "BoardView",
 ]);
 
-/** Section 5.8: an edit of a board has at least one op. */
-const NEVER_EMPTY_TYPE = new Set(["BoardOp"]);
+/** Sections 5.8 and 5.9: an edit of a board has at least one op, and an insert from layouts at least one slide (DECK-53). */
+const NEVER_EMPTY_TYPE = new Set(["BoardOp", "DeckFill"]);
 
 /** Section 5.8: the fields whose types are held to rules of their own there. */
 const OF_THEIR_OWN = new Set(["boxes"]);
@@ -113,6 +116,7 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   format: "string",
   part: "string",
   tab: "string",
+  states: "boolean",
 };
 
 const KEYWORDS: Record<string, string> = {
@@ -273,7 +277,7 @@ const FILLED: Bounds = { min: 1, max: Infinity };
 const saying = (shape: Shape): Shape => union((shape.options ?? []).map(({ fields }) => object(fields.map((field) => ({ ...field, shape: format("quote") })), true)));
 
 const inputField = ({ name, optional, shape }: Field, owner: Shape): Field => {
-  const isInserted = name === "content" && owner.fields.some((field) => field.name === "side");
+  const isInserted = name === "content" && owner.fields.some((field) => field.name === "side") && (shape.options ?? []).some((option) => option.fields.some((each) => each.name === "markdown"));
   return { name, optional, shape: isInserted ? saying(shape) : asInput(shape, name) };
 };
 
@@ -284,7 +288,8 @@ const simpleInput = (shape: Shape, name: string): Shape => {
 
 /** Section 5 (STORE-9): what a tool takes where a method takes `shape`. Every object in it is closed. */
 export function asInput(shape: Shape, name = ""): Shape {
-  const { kind, options, item, fields, key, bounds } = shape;
+  const { kind, options, item, items, fields, key, bounds } = shape;
+  if (items !== undefined) return tuple(items.map((each) => asInput(each, name)));
   if (options !== undefined) return union(options.map((option) => asInput(option, name)));
   if (item !== undefined) return kind === "record" ? record(asInput(item), key) : array(asInput(item, name), NEVER_EMPTY.has(name) ? FILLED : bounds);
   return kind === "object" ? object(fields.map((field) => inputField(field, shape)), true) : simpleInput(shape, name);
