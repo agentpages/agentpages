@@ -13,7 +13,7 @@ interface Putting {
 export const puttingIn = (yjs: Y.Doc): Putting => {
   let puts: Put[] = [];
   return {
-    noted: (write) => ({ ...write, act: () => { puts.push(...write.act()); } }),
+    noted: (write) => ({ ...write, act: () => { for (const put of write.act()) puts.push(put); } }),
     closing: () => {
       const all = puts;
       puts = [];
