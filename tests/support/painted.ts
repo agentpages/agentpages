@@ -33,13 +33,16 @@ const computed = (value: string): string => value.replaceAll(/#[0-9a-f]{6}/gu, (
 /** What an attribute of a drawing says of its look, such as `fill`. */
 const drawnAs = (element: Element, name: string): string | null => (element instanceof SVGElement ? element.getAttribute(name.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)) : null);
 
+/** A browser names the colour of a shadow first. */
+const colourFirst = (value: string): string => value.replace(/^(.*px) (rgba?\(.*\))$/u, "$2 $1");
+
 const real = globalThis.getComputedStyle;
 
 const styleOf = (element: Element): CSSStyleDeclaration =>
   new Proxy(real(element), {
     get: (style, name) => {
       const value: unknown = Reflect.get(style, name, style);
-      return computed(drawnAs(element, String(name)) ?? (typeof value === "string" && value !== "" ? value : UNSET[String(name)] ?? ""));
+      return colourFirst(computed(drawnAs(element, String(name)) ?? (typeof value === "string" && value !== "" ? value : UNSET[String(name)] ?? "")));
     },
   });
 

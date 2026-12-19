@@ -25,7 +25,7 @@ const hostOf = (element: Element): HTMLElement | undefined => {
 };
 
 const canvasOf = (element: Element): { width: number; height: number } => {
-  const screen = element.closest<HTMLElement>(".screen, .inspected");
+  const screen = element.closest<HTMLElement>(".screen, .inspected, .sheets");
   return { width: Number(screen?.style.getPropertyValue("--slide-width")), height: Number(screen?.style.getPropertyValue("--slide-height")) };
 };
 

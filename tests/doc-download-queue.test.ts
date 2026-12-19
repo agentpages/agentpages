@@ -115,7 +115,7 @@ test("[FILES-19] [RENDER-25] [RENDER-26] a page that was republished while its P
   await inTurn([1, 2, 3], finish);
   await waiting;
 
-  expect(jobs.map(({ version, print }) => [version, print])).toStrictEqual([[1, undefined], [2, true], [2, true]]);
+  expect(jobs.map(({ version, print }) => [version, print])).toStrictEqual([[1, undefined], [2, "page"], [2, "page"]]);
 });
 
 const downloadIn = ({ client: { files } }: Connected): ReturnType<Files["download"]> => {

@@ -69,7 +69,7 @@ export interface Http {
 export const httpLink: (http: Http) => ShellLink;
 
 // @public
-export const mountRender: (document: Document) => Pick<Mounted, "inspect">;
+export const mountRender: (document: Document) => Pick<Mounted, "inspect" | "print">;
 
 // @public
 export const mountShell: (document: Document) => void;
