@@ -14,7 +14,7 @@ import { changedBy } from "./whole.js";
  * first op, so that an op can neither see nor change what another one writes. Either every op is done or none.
  */
 export const edit = (doc: Node, edits: Edits): EditResult => {
-  const { random, names, suggest = false } = edits;
+  const { random, names } = edits;
   const changes = changesFor(doc, edits);
   if ("refusal" in changes) return changes;
   const plain = changedBy(doc, { changes, random });
@@ -24,5 +24,5 @@ export const edit = (doc: Node, edits: Edits): EditResult => {
   const refusal = refusalFor(doc, { edits, changes, asked, made: transform.doc });
   if (refusal !== undefined) return { refusal };
   const notices = new Set([...changes.flatMap((change) => change.notices), ...settling, ...told]);
-  return { transform, says, text: named(changeLines(doc, transform.doc), names), notices: [...notices], files: filesShown(doc, { now: asked, suggest }) };
+  return { transform, says, text: named(changeLines(doc, transform.doc), names), notices: [...notices], files: filesShown(doc, { ...edits, now: asked }) };
 };

@@ -45,6 +45,10 @@ test("[DOC-32] refuses invalid width, out-of-bounds spans, row spans, and stray 
   const stray = refused(doc, { op: "set", target: { blocks: [id], row: 1, col: 1 }, level: 2 });
   expect(stray.code).toBe("wrong_target");
   expect(stray.message).toContain("Cells have no `level`");
+
+  const justified = refused(doc, { op: "set", target: { blocks: [id], row: 1, col: 1 }, align: "justify" });
+  expect(justified.code).toBe("wrong_target");
+  expect(justified.message).toContain("Cells are aligned left, center or right.");
 });
 
 test("[DOC-35] replacing cell markdown keeps the existing textblock id", () => {

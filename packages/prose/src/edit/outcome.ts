@@ -22,11 +22,10 @@ const suggested = (plain: Transform, { by, random }: Edits): Outcome => {
   return { transform: edit, says: "letters", told: [`This is suggestion ${s}: people accept or reject it.`] };
 };
 
-const done = (plain: Transform, { ops, random }: Edits): Outcome => {
+const done = (plain: Transform, { ops }: Edits): Outcome => {
   settled(plain);
   const decisions = ops.filter(isDecision);
   for (const { op, suggestion } of decisions) decided(plain, { suggestion, accept: op === "accept" });
-  complete(plain, random);
   return { transform: plain, says: decisions.length > 0 ? "decision" : "words", told: [] };
 };
 

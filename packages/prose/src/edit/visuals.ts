@@ -6,6 +6,7 @@ import { schema } from "../model/schema.js";
 import { wordsWithout } from "../review/marks.js";
 import { chartOf } from "../visuals/chart.js";
 import { isVisual, visualErrors } from "../visuals/check.js";
+import type { Edits } from "./types.js";
 
 const NO_ALT = "A picture needs words that say what it shows, as in ![a bar chart of sales by month](file:sales-png).";
 
@@ -36,9 +37,8 @@ const nodesIn = (doc: Node): Node[] => {
 };
 
 /** What an edit asks for: the document with it, and whether that is a suggestion. */
-interface Asked {
+interface Asked extends Pick<Edits, "suggest"> {
   now: Node;
-  suggest: boolean;
 }
 
 /** A block that an edit makes or changes, and its words: as the document has them, or as a suggestion would. */
@@ -51,7 +51,7 @@ const changedIn = (before: Node, { now, suggest }: Asked): Shown[] => {
   const was = new Map(nodesIn(before).map((node) => [idOf(node), node]));
   return nodesIn(now)
     .filter((node) => was.get(idOf(node))?.eq(node) !== true)
-    .map((node) => ({ node, source: wordsWithout(node, suggest ? "del" : "ins") }));
+    .map((node) => ({ node, source: wordsWithout(node, suggest === true ? "del" : "ins") }));
 };
 
 const fileOf = ({ node, source }: Shown): string | undefined => {

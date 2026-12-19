@@ -17,6 +17,5 @@ interface Planned {
 export const refusalFor = (doc: Node, { edits, changes, asked, made }: Planned): ProseRefusal | undefined => {
   const { suggest = false } = edits;
   const refusal = visualRefusal(doc, { now: asked, suggest }) ?? reviewRefusal(doc, { ...edits, changes, now: suggest ? made : asked });
-  if (refusal !== undefined || !made.eq(doc)) return refusal;
-  return new Refused("no_change", { message: "This changes nothing: the document says already what you send. If that is what you want, it is done." }).refusal;
+  return refusal ?? (made.eq(doc) ? new Refused("no_change", { message: "This changes nothing: the document says already what you send. If that is what you want, it is done." }).refusal : undefined);
 };
