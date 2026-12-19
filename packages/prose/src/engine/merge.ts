@@ -29,5 +29,5 @@ export const mergeOf: LiveModel["merge"] = (document, brought) =>
     const outcome = arrived(yjs, { document, brought, named: named.value });
     if (!outcome.ok) return [undefined, outcome];
     const made = change(repaired(yjs, { document, merged: outcome.value, housed }));
-    return [outcome.value.claims.contest.opposed.length > 0 ? undefined : made, { ok: true, value: made }];
+    return [made, { ok: true, value: made }];
   });

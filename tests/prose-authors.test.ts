@@ -202,3 +202,10 @@ test("[PROSE-36] [PROSE-27] what someone says in the name of another, of letters
 
   expect(linesOf(document)).toStrictEqual(['one t<ins s="sugg1" by="Ann">ab</ins>wo', "zz"]);
 });
+
+test("[PROSE-36] an update with a suggestion that no document can read is refused as malformed", () => {
+  const document = writtenAs("one two");
+  const update = doneBy(document, (_, yjs) => { spansOf(yjs).set("odd", { kind: "ins", s: "sugg1", by: "v-ann", name: "Ann", runs: "1.0.1", color: "red" }); });
+
+  expect(refusalOf(proseModel.merge(document, { update, by: ANN }))).toMatchObject({ error: "InvalidParams", message: "The update is not one of a document: A document has no field color on a ins." });
+});
