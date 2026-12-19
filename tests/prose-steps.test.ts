@@ -151,6 +151,22 @@ test("[LIVE-12] what fits exactly is one change, where letters count 100 bytes a
   expect([bytes - 1, bytes].map((most) => sizesOf(replaced, most).length)).toStrictEqual([2, 1]);
 });
 
+const commented = (doc: Transform): Transform => doc.replaceWith(1, 2, schema.text("b", [schema.mark("comment", { thread: "t1" })]));
+
+test("[LIVE-12] [PROSE-47] letters that carry a thread count what says so too", () => {
+  const bytes = 2 * (100 + JSON.stringify(["b", UNMARKED]).length) + 200 + 100 + JSON.stringify(["comment", { thread: "t1" }]).length;
+
+  expect([bytes - 1, bytes].map((most) => sizesOf(commented, most).length)).toStrictEqual([2, 1]);
+});
+
+const dated = (doc: Transform): Transform => doc.replaceWith(1, 2, schema.node("date", { day: "2026-09-29" }));
+
+test("[LIVE-12] an atom counts what its embed holds", () => {
+  const bytes = 100 + JSON.stringify(["a", UNMARKED]).length + 100 + JSON.stringify([{ kind: "date", day: "2026-09-29" }, UNMARKED]).length + 200;
+
+  expect([bytes - 1, bytes].map((most) => sizesOf(dated, most).length)).toStrictEqual([2, 1]);
+});
+
 /** A text of two blocks after a change of it, and how many changes that took when none may have more than so many bytes. */
 const rewritten = (change: (doc: Transform) => Transform, most: number): { text: Y.Text; changes: number } => {
   const text = textOf(["abc", "def"]);
