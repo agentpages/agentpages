@@ -23,7 +23,7 @@ const readWords = ({ content }: Y.Item): void => {
 const readTouched = (yjs: Y.Doc, { brought, markers }: MergeEffect): void => {
   const live = brought.filter(({ deleted }) => !deleted);
   live.forEach(readWords);
-  for (const marker of markers) nodeOf({ marker, ops: [], start: 0 });
+  for (const marker of markers) nodeOf({ marker, ops: [], spans: [], start: 0 });
   for (const { parent, parentSub } of live) if (parent === spansOf(yjs)) spanIn(spansOf(yjs).get(String(parentSub)));
   checkLook(yjs);
   checkEntries(yjs, live.flatMap((item) => saidBy(yjs, item).flat()));

@@ -179,7 +179,7 @@ test("[PROSE-12] a mark that is null where its attributes belong cannot be read"
 test("[PROSE-12] a divider that holds letters cannot be read", () => {
   const runs = runsIn(docFrom(proseModel.state(writtenAs("---"))).getText(TEXT));
 
-  expect(() => runs.map(({ marker, start }) => blockOf([{ marker, ops: [{ insert: "a" }], start }]))).toThrow(Unreadable);
+  expect(() => runs.map((run) => blockOf([{ ...run, ops: [{ insert: "a", spans: [] }] }]))).toThrow(Unreadable);
 });
 
 const OUT_OF_PLACE = { error: "InvalidParams", message: expect.stringContaining("where they say they were not") as unknown };

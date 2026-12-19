@@ -48,7 +48,7 @@ test("[PROSE-12] the number of a footnote is one place of the text, an object th
   const document = writtenAs(NOTED);
   const note = idsOf(document)[2];
 
-  expect(runsIn(docFrom(proseModel.state(document)).getText(TEXT))[0]?.ops).toStrictEqual([{ insert: "one" }, { insert: { kind: "footnote", note } }, { insert: " two" }]);
+  expect(runsIn(docFrom(proseModel.state(document)).getText(TEXT))[0]?.ops).toStrictEqual(["one", { kind: "footnote", note }, " two"].map((insert) => ({ insert, attributes: undefined, spans: [] })));
   expect(linesOf(document)).toStrictEqual(["one[n2] two", "three", "[n2]: why"]);
 });
 
