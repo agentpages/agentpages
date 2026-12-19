@@ -13,6 +13,7 @@ const WORDS: readonly [what: string, html: string, content: ElementContent][] = 
   ["marks in each other", "<p><b>a<i>b</i></b><code>c</code></p>", { words: [{ text: "a", bold: true }, { text: "b", bold: true, italic: true }, { text: "c", code: true }] }],
   ["breaks and the space around them", "<p> a <br> b  c </p>", { words: [{ text: "a\nb c" }] }],
   ["each space of a <pre>", "<pre>\na\n  b</pre>", { words: [{ text: "a\n  b" }] }],
+  ["the line ends of a <pre>, however they are written", "<pre>a\rb\r\nc</pre>", { words: [{ text: "a\nb\nc" }] }],
   ["raised and lowered words", "<p>x<sup>2</sup>y<sub>i</sub></p>", { words: [{ text: "x" }, { text: "2", script: "super" }, { text: "y" }, { text: "i", script: "sub" }] }],
   ["a <b> that is not bold", '<p><b style="font-weight:400;color:red">x</b></p>', { words: [{ text: "x", look: { color: "#ff0000", "font-weight": "400" } }] }],
   [
@@ -39,6 +40,7 @@ const WORDS: readonly [what: string, html: string, content: ElementContent][] = 
       ],
     },
   ],
+  ["the rows of a chart with the line ends of an old computer", '<chart>{"mark":"bar"}\r\rq,v\ra,1\r</chart>', { csv: "q,v\na,1" }],
   ["the rows of a chart", '<chart>{"mark":"bar"}\n\nq,v\na,1\n</chart>', { csv: "q,v\na,1" }],
 ];
 
@@ -100,6 +102,11 @@ test("[DECK-3] a picture that CSS puts behind an element is a picture pinned in 
   expect(slides[0]?.slide.elements[0]?.children[0]).toMatchObject({ kind: "picture", attributes: { file: "dusk" }, style: { position: "absolute", "object-fit": "cover" } });
 });
 
+test("[DECK-3] the rules of a page that names its slides reach elements alone", () => {
+  const { slides } = accepted("<style>section>p{color:red}</style><p>a</p>", { as: "elements" });
+  expect(slides.flatMap(stylesOf)).toEqual([{ kind: "text", attributes: { tag: "p" }, style: { color: "#ff0000" } }]);
+});
+
 test("[DECK-3] elements alone are read for a slide that is there, and keep clear of the ids it has", () => {
   const { slides } = accepted('<p id="x">One</p>Two', { as: "elements", theme: NO_THEME, hasSlides: true });
   expect(slides.map(({ slide }) => slide.elements.map(({ id }) => id))).toEqual([["x", "n1"]]);
@@ -110,4 +117,30 @@ test("[DECK-4] the colours and fonts of the whole page are those of the theme", 
   const { added, slides } = accepted("<style>:root{--ink:#112233;--head:Georgia, serif}h1{font-family:var(--head);color:var(--ink)}</style><section><h1>a</h1><h1>b</h1></section>");
   expect(added).toEqual({ colors: { ink: "#112233" }, fonts: { head: "Georgia, serif" }, kinds: { h1: { color: "var(--ink)", "font-family": "var(--head)" } }, styles: [] });
   expect(slides[0]?.slide.elements.map(({ style }) => style)).toEqual([{}, {}]);
+});
+
+test("[DECK-3] a slide, a cell and an item say only what the HTML says of them", () => {
+  const { slides, contents } = accepted('<section><table><tr><td rowspan="2">a</td><td>b</td></tr></table></section><section id="s"><li>a<ol><li>b</li></ol></li></section>');
+  expect(slides.map(({ id, slide }) => ({ id, attributes: slide.attributes, kinds: slide.elements.map(({ kind }) => kind) }))).toEqual([
+    { id: undefined, attributes: {}, kinds: ["text"] },
+    { id: "s", attributes: {}, kinds: ["text"] },
+  ]);
+  expect(slides.map((slide) => "id" in slide)).toEqual([false, true]);
+  const cell = { header: false, classes: [], style: {} };
+  expect([...contents.values()]).toStrictEqual([
+    { rows: [[{ ...cell, rowspan: 2, words: [{ text: "a" }] }, { ...cell, words: [{ text: "b" }] }]] },
+    { items: [{ depth: 0, ordered: false, words: [{ text: "a" }] }, { depth: 1, ordered: true, words: [{ text: "b" }] }] },
+  ]);
+});
+
+test("[DECK-3] words and lists are texts, with the tag that says what they are, and no tag when none does", () => {
+  const { slides } = accepted("<section><div>a</div><h4>b</h4><ol><li>c</li></ol><li>d</li><table></table></section>");
+  const made = slides.flatMap(({ slide }) => slide.elements).map(({ kind, attributes }) => ({ kind, attributes }));
+  expect(made).toStrictEqual([
+    { kind: "text", attributes: {} },
+    { kind: "text", attributes: { tag: "h3" } },
+    { kind: "text", attributes: { tag: "ol" } },
+    { kind: "text", attributes: { tag: "ul" } },
+    { kind: "text", attributes: { tag: "table" } },
+  ]);
 });

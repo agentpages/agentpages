@@ -43,7 +43,7 @@ const readAll = ({ html, as, canvas, theme, hasSlides, taken, files, newId }: Ht
   const body = treeOf(html);
   const sheets = sheetsIn(body);
   const styler = new Styler({ theme, sheets, canvas, faults });
-  const making: HtmlMaking = { styler, faults, notices: new Set(), files };
+  const making: HtmlMaking = { styler, faults, notices: new Set(), files, ends: [] };
   if (as === "elements") wrapped(making, body);
   const drafts = new Slides(making, canvas).in(body);
   const shared = new Shared({ theme, hasSlides, styler, notices: making.notices, newId }, dressedIn(drafts));
