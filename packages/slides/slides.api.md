@@ -5,10 +5,42 @@
 ```ts
 
 import { ClientPorts } from '@agentpages/client';
+import { ElementContent } from '@agentpages/deck';
+import { Files } from '@agentpages/client';
+import { HtmlSlide } from '@agentpages/deck';
+import { PowerPointFile } from '@agentpages/pptx';
+import { Theme } from '@agentpages/deck';
 import { TypesPublishParams } from '@agentpages/protocol';
 
 // @public
 export const mountSlidesView: (element: Element, ports: ClientPorts) => Promise<void>;
+
+// @public
+export interface PptxDeck {
+    // (undocumented)
+    canvas: {
+        width: number;
+        height: number;
+    };
+    // (undocumented)
+    files?: Pick<Files, "get">;
+    // (undocumented)
+    slide: (id: string) => {
+        slide: HtmlSlide["slide"];
+        contents: ReadonlyMap<string, ElementContent>;
+        notes?: HtmlSlide["notes"];
+    };
+    // (undocumented)
+    slides: readonly {
+        id: string;
+        isSkipped?: boolean;
+    }[];
+    // (undocumented)
+    theme: Theme;
+}
+
+// @public
+export const pptxOf: (deck: PptxDeck) => Promise<PowerPointFile>;
 
 // @public
 export const slidesType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;

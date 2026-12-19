@@ -48,7 +48,8 @@ It prints two lines to use once each: a `claude mcp add …` command that connec
 | `@agentpages/doc` | The document type and its editor | protocol, client, prose |
 | `@agentpages/parts` | What the views of the types are made of | protocol, client |
 | `@agentpages/whiteboard` | The type of whiteboards and the view that shows them | protocol, client, board, parts |
-| `@agentpages/slides` | The type of slides and the view that shows them | protocol, client, prose, deck, parts |
+| `@agentpages/pptx` | Writes a measured deck as an editable PowerPoint file | nothing |
+| `@agentpages/slides` | The type of slides, their view and the browser export | protocol, client, prose, deck, parts, pptx |
 | `@agentpages/renderer` | The renderer of a Store: pictures of pages, taken in Chromium | protocol, server |
 | `agentpages` | A Store, its host, the document editor and the views of slides and whiteboards as one local server | protocol, storage, server, sqlite, mcp, prose, deck, doc, slides, board, whiteboard, shell, renderer |
 

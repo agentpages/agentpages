@@ -29,6 +29,7 @@
     "@agentpages/client": "workspace:^",
     "@agentpages/deck": "workspace:^",
     "@agentpages/parts": "workspace:^",
+    "@agentpages/pptx": "workspace:^",
     "@agentpages/prose": "workspace:^",
     "@agentpages/protocol": "workspace:^",
     "valibot": "^1.5.0",
