@@ -24,6 +24,6 @@ export const coverWords = (node: Node): string[] => ownSaid(node);
 export const coverLooks = (table: Node): TableLook[] => [
   ...table.children.flatMap((row, at) => ownSaid(row, [table]).map((value) => ({ of: `row ${String(at + 1)}`, value }))),
   ...gridOf(table).slots.flatMap(({ node, row, col }) =>
-    ownSaid(node, [table, ...table.children]).map((value) => ({ of: `row ${String(row + 1)} col ${String(col + 1)}`, value })),
+    ownSaid(node, [table, ...table.children.slice(row, row + 1)]).map((value) => ({ of: `row ${String(row + 1)} col ${String(col + 1)}`, value })),
   ),
 ];

@@ -170,3 +170,17 @@ test("[PROSE-39] the outline says what is proposed of a block, and what is said 
     "@t1 ins=s0001 (row 2: comment=t9) (row 2 col 2: comment=t8) | c1 | c2 | (2 rows)",
   ]);
 });
+
+test("[PROSE-39] a thread on a cell of one row and the whole of the next shows on that cell and on that row, once each", () => {
+  const thread = { kind: "comment", fields: { thread: "t9" } };
+  const doc = schema.node("doc", null, [
+    schema.node("table", { id: "t1", spans: null }, [
+      schema.node("row", { id: "r1", spans: null }, [cellOf("c1", null), cellOf("c2", [thread])]),
+      schema.node("row", { id: "r2", spans: [thread] }, [cellOf("c1", [thread]), cellOf("c2", [thread])]),
+    ]),
+  ]);
+
+  expect(textOf(doc, { kind: "outline" }).replaceAll(/ [\da-f]{8}/gu, "").split("\n").slice(1)).toStrictEqual([
+    "@t1 (row 2: comment=t9) (row 1 col 2: comment=t9) | c1 | c2 | (2 rows)",
+  ]);
+});
