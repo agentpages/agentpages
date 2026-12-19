@@ -41,6 +41,11 @@ describe("tables", () => {
     expect(read(now)).toContain("| Ship | Ann | Fri |\n| Fix | Dan | Tue |\n| Test");
   });
 
+  test("[PROSE-24] inserts rows as plain lines, with or without the bars at their ends", () => {
+    const now = done(doc(), { op: "insert", at: { blocks: [tableId()], row: 2 }, side: "after", content: { markdown: "Fix | Dan | Tue\n| Pen | Eve | Wed" } }).doc;
+    expect(read(now)).toContain("| Ship | Ann | Fri |\n| Fix | Dan | Tue |\n| Pen | Eve | Wed |\n| Test");
+  });
+
   test("[DOC-28] adds a column to every row in one op", () => {
     const now = done(doc(), { op: "insert", at: { blocks: [tableId()], col: 1 }, side: "after", content: { markdown: "Size\nS\nL" } }).doc;
     expect(read(now)).toContain("| Item | Size | Owner | Due |");

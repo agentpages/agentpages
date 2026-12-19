@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { Agent, request } from "node:http";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { publish } from "./support/cli-page.ts";
 import { type Command, newPlace } from "./support/cli.ts";
 import { ask, until } from "./support/sockets.ts";
@@ -46,8 +46,12 @@ test("[HOST-14] the command looks for what another one on its data changed, ten 
   expect(everyMs).toContain(100);
 });
 
-test("[HOST-17] a held request ends when its connection closes", async () => {
+test("[HOST-17] a held request ends when its connection closes, before its time is up", async () => {
   const { command, url } = await serving();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const asked = await onceHeld(1, () => request({ host: "127.0.0.1", ...postTo(command.port) }).end(headsOf(url)));
   const before = headsIn(command);
   const gone = once(asked, "error");
