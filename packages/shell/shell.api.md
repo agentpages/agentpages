@@ -8,6 +8,7 @@ import { Answer } from '@agentpages/protocol';
 import { Capability } from '@agentpages/protocol';
 import { HostEvent } from '@agentpages/host';
 import { McpUiPermissions } from '@agentpages/protocol';
+import { Mounted } from '@agentpages/host';
 import { PageInfo } from '@agentpages/protocol';
 import { StoreLink } from '@agentpages/host';
 import { Thread } from '@agentpages/protocol';
@@ -68,7 +69,7 @@ export interface Http {
 export const httpLink: (http: Http) => ShellLink;
 
 // @public
-export const mountRender: (document: Document) => void;
+export const mountRender: (document: Document) => Pick<Mounted, "inspect">;
 
 // @public
 export const mountShell: (document: Document) => void;

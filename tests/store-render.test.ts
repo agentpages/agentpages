@@ -1,5 +1,5 @@
-import { type Answer, type Diagnostic, TOOL_SCHEMAS } from "@agentpages/protocol";
-import type { Renderer, RenderJob } from "@agentpages/server";
+import { type Answer, TOOL_SCHEMAS } from "@agentpages/protocol";
+import type { PageProblem, Renderer, RenderJob } from "@agentpages/server";
 import { expect, test, vi } from "vitest";
 import { gate, settle } from "./support/host.ts";
 import { type HeldRenderer, heldRenderer, PICTURE, rendererOf } from "./support/renderer.ts";
@@ -29,7 +29,7 @@ test("[RENDER-3] a Store advertises the limits of its renderer, and lists pages_
 });
 
 test("[RENDER-1] [RENDER-4] [RENDER-5] a render answers its result with the picture beside it, and the seq of the page scope", async () => {
-  const diagnostics: Diagnostic[] = [{ kind: "script-error", message: "Error: no" }];
+  const diagnostics: PageProblem[] = [{ kind: "script-error", message: "Error: no" }];
   const { target, url, jobs } = await withPage({ ...PICTURE, size: { width: 400, height: 300 }, settled: false, diagnostics, diagnosticsTruncated: true });
   const answer = await rendering(target, { viewport: { width: 400, height: 300 }, theme: "dark", y: 50 });
 
@@ -278,10 +278,10 @@ test("[RENDER-21] a render is answered nothing that only a real host has", async
   expect(answers).toStrictEqual(methods.map(() => ({ kind: "unknown-method", code: -32_601 })));
 });
 
-test("[RENDER-5] a Store without state renders too, at seq 0", async () => {
+test("[RENDER-5] [RENDER-16] a Store without state renders too, at seq 0, and says that nothing went wrong", async () => {
   const { renderer } = rendererOf(PICTURE);
   const target = world({ ports: { renderer }, config: { capability: { limits: ADVERTISED.limits } } });
   await call(target, PUBLISHED);
 
-  expect(resultOf(TOOL_SCHEMAS.pages_render.result, await rendering(target)).seq).toBe(0);
+  expect(resultOf(TOOL_SCHEMAS.pages_render.result, await rendering(target))).toMatchObject({ seq: 0, diagnostics: [], diagnosticsTruncated: false });
 });

@@ -3,6 +3,7 @@ import { startPoll } from "../heads/poll.js";
 import { createAttendance } from "../presence/attendance.js";
 import { startPings } from "../liveness/ping.js";
 import type { HostPorts, Mounted, Serving } from "../types.js";
+import { askingView } from "./asking.js";
 import { type FrameViews, framesOf } from "./frames.js";
 import { answering } from "./requests.js";
 
@@ -48,6 +49,7 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
     view.isInitialized = true;
     view.stopPings = startPings({ peer, timers: ports.timers, timeoutMs, lost });
     attendance.begin();
+    inspector.begin();
   };
   const frames = framing(serving, { ports, peer: () => peer });
   const peer = createPeer(ports, {
@@ -59,6 +61,7 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
       if (message.method === SET && set.ok && view.isInitialized) attendance.set(set.value.data);
     },
   });
+  const inspector = askingView(peer, timeoutMs);
   const say = speaker(peer, view);
   const attendance = createAttendance([serving, ports], say(OTHERS));
   const hearsCommits = (): boolean => capability.state?.liveChanges === true && view.isInitialized;
@@ -70,5 +73,5 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
     if (view.isInitialized && view.isResponsive) await peer.request({ method: UI_TEARDOWN, params: TEARDOWN, timeoutMs });
     peer.close();
   };
-  return { close: () => (view.closed ??= close()) };
+  return { inspect: inspector.inspect, close: () => (view.closed ??= close()) };
 };

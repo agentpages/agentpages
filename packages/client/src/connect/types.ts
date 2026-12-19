@@ -1,4 +1,4 @@
-import type { HostCapability, Port, Timers } from "@agentpages/protocol";
+import type { HostCapability, Methods, Port, Timers } from "@agentpages/protocol";
 import type { Files } from "../files/files.js";
 import type { Frames } from "../frames/frames.js";
 import type { Identity } from "../identity/identity.js";
@@ -32,4 +32,9 @@ export interface Client {
    * Present exactly when the host opens links.
    */
   readonly openLink?: (url: string) => Promise<boolean>;
+}
+
+/** What a view does when its host asks it to (section 4.5). The host is told that the view has no method that is not here. */
+export interface ViewHandlers {
+  inspect?: (params: Methods["agentpages/view/inspect"]["params"]) => Promise<Methods["agentpages/view/inspect"]["result"]>;
 }

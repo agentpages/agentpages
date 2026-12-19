@@ -7,6 +7,6 @@ import * as v from "valibot";
 import type { ExchangeSchemas } from "../common/validate.js";
 
 export const DECK_TOOL_SCHEMAS: ExchangeSchemas<DeckTools> = {
-  deck_edit: toolExchange(DeckEditSchema, sealed(v.object({ seq: CountSchema, text: v.string(), notices: v.array(v.string()) }))),
+  deck_edit: toolExchange(DeckEditSchema, sealed(v.object({ seq: CountSchema, text: v.string(), notices: v.array(v.string()), layout: v.exactOptional(v.string()) }))),
   deck_read: toolExchange(DeckReadSchema, sealed(v.object({ seq: CountSchema, text: v.string() }))),
 };

@@ -279,6 +279,10 @@ export const RULES = {
   count: integerRule(0, MAX_COUNT),
   side: integerRule(1, MAX_COUNT),
   share,
+  /** Section 2.1: where something is on a part, which may begin before it, and a measure, which may have a decimal. */
+  place: { ...integerRule(-MAX_COUNT, MAX_COUNT), valid: fc.integer() },
+  measure: { base: "number", accepts: (value: unknown) => typeof value === "number" && value >= 0 && value <= MAX_COUNT, valid: fc.constantFrom(0, 1, 4.5, 21), near: numbers },
+  color: stringRule({ accepts: (text) => text.length === 7 && text.startsWith("#") && madeOf(HEX)(text.slice(1)), valid: hex(6).map((digits) => `#${digits}`), extremes: ["#fff", "#FFFFFF", "ffffff0"] }),
   coordinate: integerRule(-BOARD_STATED.coordinate, BOARD_STATED.coordinate),
   boardSide: integerRule(1, BOARD_STATED.boardSide),
   columns: integerRule(1, BOARD_STATED.columns),

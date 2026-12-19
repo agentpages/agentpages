@@ -48,10 +48,10 @@ const makeHarnessState = (tabs: Document[], store: { followers: Map<string, Live
     commit: ({ ops }) => {
       store.commits.push([...ops]);
       for (const op of ops) if (op.op === "delete") docs.delete(op.id);
-      shelfFollower?.reset([...docs.values()]);
+      shelfFollower?.reset([...docs.values()], 0);
       return Promise.resolve(OK_COMMIT);
     },
-    follow: (_spec, to) => { shelfFollower = to; to.reset([...docs.values()]); to.current(true); return () => {}; },
+    follow: (_spec, to) => { shelfFollower = to; to.reset([...docs.values()], 0); to.current(true); return () => {}; },
     live: ({ id }) => ({ merge: () => new Promise(() => {}), follow: (to) => { store.followers.set(id, to); return () => {}; }, history: unused, at: unused }),
     watchUnsent: (notify) => { notify(0, true); return () => {}; },
   };

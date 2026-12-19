@@ -1,4 +1,4 @@
-import type { Answer, Cancel, Capability, HostRequest, PageInfo, Port, Timers, ViewerAccess, ViewRequest } from "@agentpages/protocol";
+import type { Answer, Cancel, Capability, HostRequest, Inspection, PageInfo, Port, Timers, ViewerAccess, ViewRequest } from "@agentpages/protocol";
 
 /** The way to the Store, for one viewer. Neither function rejects: a transport failure is `Unavailable`. */
 export interface StoreLink {
@@ -67,6 +67,12 @@ export interface HostPorts {
 }
 
 export interface Mounted {
+  /**
+   * Asks the view to show these parts of the page one after the other, and to say what looks wrong on each. It waits for
+   * the view to be initialized, and then `requestTimeoutMs` for the answer. Nothing when the view has no parts, or gives
+   * no answer that is one. Ask one view once at a time.
+   */
+  inspect(parts: string[]): Promise<Inspection | undefined>;
   /**
    * Stops asking the Store, sends `ui/resource-teardown` to a view that is initialized and responsive, waits for its
    * answer at most `requestTimeoutMs`, then stops listening. A second call does nothing more.

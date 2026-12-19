@@ -1,5 +1,5 @@
 import type { ClientPorts } from "@agentpages/client";
-import { type Places, serve, type StoreLink } from "@agentpages/host";
+import { type Mounted, type Places, serve, type StoreLink } from "@agentpages/host";
 import { type Port, PROTOCOL_VERSION } from "@agentpages/protocol";
 import { onTestFinished, vi } from "vitest";
 import { counter, LOOKING, type ManualTimers, manualTimers, portPair } from "./bridge.ts";
@@ -12,7 +12,7 @@ import { capabilityWith, type StoredPage } from "./stored-page.ts";
 type Denial = Parameters<typeof failed>[0];
 
 /** A view of a page in a real Store, as someone has it who may read or change the page. */
-export interface OpenView {
+export interface OpenView extends Pick<Mounted, "inspect"> {
   element: HTMLElement;
   timers: ManualTimers;
   /** The methods that the Store fails at. A test changes them. */
@@ -139,7 +139,7 @@ export const openStoredView = async (stored: StoredPage, { mount, models, refuse
   };
   const { files, ...others } = capabilityWith(models);
   const capability = { version: PROTOCOL_VERSION, ...others, ...(lacks !== "files" && { files }) };
-  serve({ url: stored.url, version: 1, viewId: uuid(person), capability, access, link: linkTo(stored, { ...kept, underway, late }), on }, { ...ports, now: kept.timers.now, sight: LOOKING, places: NO_ROOM, port: counted(far, underway), id: counter("host-") });
+  const mounted = serve({ url: stored.url, version: 1, viewId: uuid(person), capability, access, link: linkTo(stored, { ...kept, underway, late }), on }, { ...ports, now: kept.timers.now, sight: LOOKING, places: NO_ROOM, port: counted(far, underway), id: counter("host-") });
   await mount(kept.element, { ...ports, port: counted(near, underway), clock: { now: () => 0 }, opId: () => uuid(person * 1000 + opIds()), report: (error) => { throw error; } });
   await settled(underway);
   resized();
@@ -147,7 +147,7 @@ export const openStoredView = async (stored: StoredPage, { mount, models, refuse
     kept.timers.advance(ms);
     await settled(underway);
   };
-  return { ...kept, answer: late.answer, pass };
+  return { ...kept, inspect: (parts) => mounted.inspect(parts), answer: late.answer, pass };
 };
 
 /** The one element that a selector finds. */
