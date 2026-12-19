@@ -7,9 +7,11 @@ const pairsIn = (css: string): [string, string][] =>
     return [one.slice(0, at), one.slice(at + 1)];
   });
 
-/** A look as a text holds it: CSS without spaces around, each property once, in the order of their letters. */
+const byName = ([a]: [string, string], [b]: [string, string]): number => (a < b ? -1 : Number(a > b));
+
+/** A look as a text holds it: CSS without spaces around, each property once, in the order of their names. */
 export const lookText = (style: Style): string | null =>
-  Object.entries<string>(style).map(([name, value]) => `${name}:${value}`).toSorted().join(";") || null;
+  Object.entries<string>(style).toSorted(byName).map(([name, value]) => `${name}:${value}`).join(";") || null;
 
 /** The look that a text holds. */
 export const lookIn = (css: unknown): Style => (typeof css === "string" ? Object.fromEntries(pairsIn(css)) : {});

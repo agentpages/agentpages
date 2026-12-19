@@ -11,7 +11,7 @@ const placeOf = (end: LineEnd, boxOf: BoxOf): { box: Area | undefined; side?: Bo
   "x" in end ? { box: { left: end.x, top: end.y, width: 0, height: 0 } } : { box: boxOf(end.element), side: end.side };
 
 /** The two ends of a line. Undefined while one of them is at nothing. */
-const endsOf = ({ from, to }: ElementAttributes, boxOf: BoxOf): [LinePoint, LinePoint] | undefined => {
+export const endsOf = ({ from, to }: ElementAttributes, boxOf: BoxOf): [LinePoint, LinePoint] | undefined => {
   if (from === undefined || to === undefined) return undefined;
   const [near, far] = [placeOf(from, boxOf), placeOf(to, boxOf)];
   if (near.box === undefined || far.box === undefined) return undefined;
