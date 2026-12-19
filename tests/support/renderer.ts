@@ -2,7 +2,7 @@ import type { Picture, Rendered, Renderer, RenderJob } from "@agentpages/server"
 import { gate, settle } from "./host.ts";
 
 /** A picture, whose size is that of the window when it does not say. */
-type Shown = Omit<Picture, "size"> & Partial<Pick<Picture, "size">>;
+export type Shown = Omit<Picture, "size"> & Partial<Pick<Picture, "size">>;
 
 /** A picture of a page with nothing wrong. Its bytes are no PNG. */
 export const PICTURE: Shown = { data: "UE5H", settled: true, page: { width: 1280, height: 2400 }, diagnostics: [], diagnosticsTruncated: false };

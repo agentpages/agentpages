@@ -60,7 +60,7 @@ const makeState = (fixture: ShelfFixture, followers: Map<string, LiveFollower>):
     list: refusing,
     commit: () => Promise.resolve({ ok: true, value: { seq: 1, at: "2026-09-29T12:00:00.000Z", by: { kind: "agent" }, opId: "op", changes: [] } }),
     follow: (_spec, to: Follower) => {
-      to.reset(fixture.documents);
+      to.reset(fixture.documents, 0);
       to.current(true);
       return () => {};
     },

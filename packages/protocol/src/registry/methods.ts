@@ -50,6 +50,7 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M> } = {
   "agentpages/doc/import": { feature: null, to: "host", mutates: true },
   "agentpages/pages/download": { feature: null, to: "host", mutates: false },
   "agentpages/view/reveal": { feature: null, to: "view", mutates: false },
+  "agentpages/view/inspect": { feature: null, to: "view", mutates: false },
   "agentpages/frames/open": { feature: "frames", to: "host", mutates: false },
 };
 

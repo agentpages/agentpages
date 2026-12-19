@@ -1,9 +1,11 @@
-import type { Diagnostic, RenderInput, RenderLimits, RenderBlock } from "@agentpages/protocol";
+import type { Diagnostic, Inspection, LayoutFinding, RenderInput, RenderLimits, RenderBlock } from "@agentpages/protocol";
 
 /** What to take a picture of, or to print, and how. */
-export interface RenderJob extends Required<Omit<RenderInput, "block">> {
+export interface RenderJob extends Required<Omit<RenderInput, "block" | "part">> {
   /** The block to show alone. Without one, the render shows what a window shows. */
   block?: RenderBlock;
+  /** The parts of the page for its view to inspect (section 4.5). The picture is of the last one that is there. */
+  inspect?: string[];
   /** The page's current `url`. */
   url: string;
   /** The page's current version. */
@@ -14,6 +16,9 @@ export interface RenderJob extends Required<Omit<RenderInput, "block">> {
   print?: true;
 }
 
+/** What went wrong in a page, whatever it looks like. */
+export type PageProblem = Exclude<Diagnostic, LayoutFinding>;
+
 export interface Picture {
   /** The PNG, or the PDF, as base64. */
   data: string;
@@ -22,8 +27,10 @@ export interface Picture {
   settled: boolean;
   /** The size of the whole page. */
   page: { width: number; height: number };
-  diagnostics: Diagnostic[];
+  diagnostics: PageProblem[];
   diagnosticsTruncated: boolean;
+  /** What the view says of the parts of the job. Absent when the job has none, or the view knows of none. */
+  inspection?: Inspection;
 }
 
 /** A picture, or why there is none: the page shows no block of that id, or it kept the browser from taking it in time. */

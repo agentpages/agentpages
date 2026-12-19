@@ -28,7 +28,7 @@ const NO_WORDS: HeldWords = { contents: new Map(), notes: [] };
 const isSame = (one: Theme, other: Theme): boolean => JSON.stringify(one) === JSON.stringify(other);
 
 /** What to show of a deck. The theme stays the same object while it says the same, so that no slide is drawn for nothing. */
-export const shownDeck = (now: DeckNow, before: ShownDeck | undefined): ShownDeck => {
+export const shownDeck = (now: DeckNow, before?: ShownDeck): ShownDeck => {
   const { attributes, theme, outline } = now.deck ?? NO_DECK;
   const runs = runsOf(outline);
   const slide = (id: string): SlideNow => ({ slide: now.slide(id) ?? EMPTY, ...(now.words(id) ?? NO_WORDS) });

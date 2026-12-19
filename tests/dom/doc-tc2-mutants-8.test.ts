@@ -38,7 +38,7 @@ const mountChips = async (nodes: Node[], options: { access?: ViewerAccess; docs?
     get: () => Promise.reject(new Error("unused")),
     list: () => Promise.reject(new Error("unused")),
     commit: () => Promise.resolve(OK_RESULT),
-    follow: (_spec, to) => { to.reset(options.docs ?? []); to.current(true); return () => {}; },
+    follow: (_spec, to) => { to.reset(options.docs ?? [], 0); to.current(true); return () => {}; },
     live: ({ id }) => {
       liveIds.push(id);
       return {
