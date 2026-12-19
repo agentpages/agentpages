@@ -20,7 +20,7 @@ export interface AuthoredSuggestion extends Author {
 /** A mark in the schema of a node, which may be an editor's own copy of the schema. */
 export const markOf = (node: Node, name: SpanMark): MarkType => {
   const type = node.type.schema.marks[name];
-  if (type === undefined) throw new TypeError(`The schema has no mark ${name}.`);
+  if (type === undefined) throw new TypeError(name);
   return type;
 };
 
