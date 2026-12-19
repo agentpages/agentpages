@@ -118,6 +118,6 @@ export interface Put {
 /** What says which spans new letters and markers have, but for those that they have as the letters they are written again for. */
 export const putCovered = function* (yjs: Y.Doc, puts: readonly Put[]): Generator<YjsWrite> {
   const [rootOf, spansAt] = [rootsOf(yjs), spannedIn(yjs)];
-  const changes = puts.flatMap(({ ids, covers }) => ids.map((id) => ({ id: rootOf(id), gone: [], come: without(covers, spansAt(id)) })));
+  const changes = puts.flatMap(({ ids, covers }) => ids.map((id) => ({ id: rootOf(id), come: without(covers, spansAt(id)) })));
   for (const change of lettersOf(changes, "come")) yield* covered(yjs, change);
 };
