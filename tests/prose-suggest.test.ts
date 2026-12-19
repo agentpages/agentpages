@@ -75,6 +75,7 @@ const PLAN = "# Plan\n\nWe ship it\n\n- one\n- two\n\n| a | b |\n|---|---|\n| c 
 /** Seeds far apart: the first number drawn from a small seed is near 0, so each would make one change only. */
 const SEEDS = Array.from({ length: 400 }, (_, at) => at * 104_729);
 
+const unnamed = (doc: Node): string => JSON.stringify(doc.toJSON(), (key, value: unknown) => (key === "id" ? undefined : value));
 const doneSome = (doc: Node, { acts, most, random }: { acts: readonly Act[]; most: number; random: Random }): Transform => {
   const edit = new Transform(doc);
   Array.from({ length: 1 + below(random, most) }).forEach(() => { acts[below(random, acts.length)]?.(edit, random); });
@@ -92,7 +93,7 @@ test.each<[string, number, Act[]]>([
     const edit = doneSome(doc, { acts, most, random });
     const suggestion = proposed(edit, { by: ANN, random: counting() }).edit.doc;
 
-    expect([seed, shown(decidedOn(suggestion, true))]).toStrictEqual([seed, shown(edit.doc)]);
+    expect([seed, unnamed(decidedOn(suggestion, true))]).toStrictEqual([seed, unnamed(edit.doc)]);
     expect([seed, decidedOn(suggestion, false).toJSON()]).toStrictEqual([seed, doc.toJSON()]);
     expect([...suggestionsIn(decidedOn(suggestion, true)).keys()]).toStrictEqual([]);
   }

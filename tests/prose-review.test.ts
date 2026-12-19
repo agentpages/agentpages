@@ -25,6 +25,13 @@ test("[PROSE-37] an agent's edit of a person's open suggestion is refused, with 
   expect("transform" in elsewhere).toBe(true);
 });
 
+test("[PROSE-37] words an agent writes in a block that a person proposes to turn into a heading change nothing of that and are not refused", () => {
+  const doc = suggestedBy(docFrom("We ship on Friday."), { by: ANN, ops: [{ op: "set", target: { blocks: ["a0"] }, kind: "heading", level: 2 }] });
+  const result = edit(doc, { ops: [{ op: "insert", at: { find: "Friday" }, side: "after", content: { text: " soon" } }], random: counting(), names: NAMES, by: AGENT });
+
+  expect("transform" in result).toBe(true);
+});
+
 test("[PROSE-37] an op over several blocks is refused where one of them holds a person's open suggestion, and says which", () => {
   const doc = suggestedBy(docFrom("Keep\n\nWe ship on Friday."), { by: ANN, ops: [FRIDAY] });
   const [s] = suggestionsIn(doc).keys();
