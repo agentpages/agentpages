@@ -1,61 +1,61 @@
-import { execFileSync } from "node:child_process";
-import { statSync } from "node:fs";
-import { remembered } from "./memory.ts";
-import { mutatedSources } from "./sources.ts";
+import { readFileSync, statSync } from "node:fs";
+import { type Outcome, remembered } from "./memory.ts";
+import { fileOf } from "./order.ts";
+import { type Scope, scopeSince, sourcesIn } from "./scope.ts";
 
 interface Shard {
   ms: number;
   sources: string[];
 }
 
-/** How long the tests of the mutants of one shard take, over the eight processes of a machine. */
-const SHARD_MS = 8 * 240_000;
+/** How long the tests of the mutants of one shard take, over the eight processes of a machine: about as long as the run without a mutant that each shard starts with. */
+const SHARD_MS = 8 * 300_000;
 
 /** The measured mean, for a source that no run has measured. */
 const MS_PER_BYTE = 5;
 
-/** Cap shards so huge PRs stay under 60m per shard without repeating dry runs across 100+ jobs. */
-const MAX_SHARDS = 45;
-const MAX_FILES_PER_SHARD = 3;
+/** GitHub runs 20 jobs of the account at once. Past that, shards wait for each other; quick, browser and a second run keep the rest. */
+const MAX_SHARDS = 16;
 
-const changedSince = (base: string): Set<string> =>
-  new Set(execFileSync("git", ["diff", "--name-only", "--merge-base", base, "HEAD"], { encoding: "utf8" }).split("\n"));
+const scope = scopeSince(process.env.MUTATION_BASE ?? "");
+const outcomes = remembered();
+const sources = sourcesIn(scope, outcomes);
 
-const base = process.env.MUTATION_BASE ?? "";
-const changed = base === "" ? undefined : changedSince(base);
-const sources = changed === undefined ? mutatedSources() : mutatedSources().filter((source) => changed.has(source));
-
-if (sources.length === 0) {
-  console.log("[]");
-  process.exit(0);
-}
-
-const measured = new Map<string, number>();
-remembered().forEach(({ source, ms }) => {
-  measured.set(source, (measured.get(source) ?? 0) + ms);
-});
-
-const costOf = (source: string): number => measured.get(source) ?? statSync(source).size * MS_PER_BYTE;
-
-const costs = sources
-  .map((source) => ({ source, ms: costOf(source) }))
-  .toSorted((a, b) => b.ms - a.ms);
-
-const total = costs.reduce((sum, { ms }) => sum + ms, 0);
-const count = Math.min(MAX_SHARDS, sources.length, Math.max(1, Math.ceil(total / SHARD_MS), Math.ceil(sources.length / MAX_FILES_PER_SHARD)));
-
-const shards = Array.from({ length: count }, (): Shard => ({ ms: 0, sources: [] }));
-
-const lightest = (): Shard => {
-  const open = shards.filter(({ sources: list }) => list.length < MAX_FILES_PER_SHARD);
-  const pool = open.length > 0 ? open : shards;
-  return pool.reduce((least, shard) => (shard.ms < least.ms ? shard : least));
+const measured = (source: string): number => {
+  const its = outcomes.filter((outcome) => outcome.source === source);
+  return its.length > 0 ? its.reduce((sum, { ms }) => sum + ms, 0) : statSync(source).size * MS_PER_BYTE;
 };
 
-costs.forEach(({ source, ms }) => {
-  const shard = lightest();
-  shard.ms += ms;
-  shard.sources.push(source);
-});
+const changedShare = (lines: [number, number][], source: string): number => {
+  const changed = lines.reduce((sum, [from, to]) => sum + to - from + 1, 0);
+  return Math.min(1, changed / readFileSync(source, "utf8").split("\n").length);
+};
 
-console.log(JSON.stringify(shards.map(({ sources: list }) => list.join(" "))));
+const isTouched = (tests: string[], { noticedBy }: Outcome): boolean => noticedBy !== undefined && tests.includes(fileOf(noticedBy));
+
+/** What the mutants of a source that the scope tests are expected to take: a share of the source as large as its changed lines, and those a changed test noticed. */
+const costOf = (source: string): number => {
+  if (!scope.since) return measured(source);
+  const ofTouched = outcomes.filter((outcome) => outcome.source === source && isTouched(scope.tests, outcome)).reduce((sum, { ms }) => sum + ms, 0);
+  return measured(source) * changedShare(scope.lines[source] ?? [], source) + ofTouched;
+};
+
+const shardsOf = (sorted: { source: string; ms: number }[], total: number): Shard[] => {
+  const count = Math.min(MAX_SHARDS, sorted.length, Math.max(1, Math.ceil(total / SHARD_MS)));
+  const shards = Array.from({ length: count }, (): Shard => ({ ms: 0, sources: [] }));
+  sorted.forEach(({ source, ms }) => {
+    const lightest = shards.reduce((least, shard) => (shard.ms < least.ms ? shard : least));
+    lightest.ms += ms;
+    lightest.sources.push(source);
+  });
+  return shards;
+};
+
+const plan = (chosen: string[], { since }: Scope): string[] => {
+  const costs = chosen.map((source) => ({ source, ms: costOf(source) })).toSorted((a, b) => b.ms - a.ms);
+  const shards = shardsOf(costs, costs.reduce((sum, { ms }) => sum + ms, 0));
+  console.error(`${since ? "Since the base" : "Every mutant"}: ${chosen.length} sources, about ${shards.map(({ ms }) => Math.round(ms / 8 / 60_000)).join(", ")} minutes a shard.`);
+  return shards.map(({ sources: list }) => list.join(" "));
+};
+
+console.log(JSON.stringify(sources.length === 0 ? [] : plan(sources, scope)));

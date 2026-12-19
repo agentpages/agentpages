@@ -6,6 +6,7 @@ import { type DryRunOptions, type DryRunResult, DryRunStatus, type ErrorMutantRu
 import { strykerPlugins as vitestPlugins } from "@stryker-mutator/vitest-runner";
 import { FOLDER, learn, mutantName, type Outcome, remembered } from "./memory.ts";
 import { fileOf, isTimed, likeliestFirst, noticedBefore, type Timed, timeOf } from "./order.ts";
+import { isOnChangedLine, readScope, stillDecides } from "./scope.ts";
 
 type VitestFactory = (typeof vitestPlugins)[number]["factory"];
 
@@ -41,6 +42,11 @@ const textOf = ({ fileName, location: { start, end } }: Mutant): string => {
 
 const nameOf = (mutant: Mutant): string => mutantName(mutant.mutatorName, mutant.replacement, textOf(mutant));
 
+const linesOf = ({ location: { start, end } }: Mutant): [number, number] => [start.line + 1, end.line + 1];
+
+const resultOf = (noticedBy: string): MutantRunResult =>
+  noticedBy.endsWith("#") ? { status: MutantRunStatus.Timeout, reason: "As before" } : { status: MutantRunStatus.Killed, killedBy: [noticedBy], failureMessage: "As before", nrOfTests: 0 };
+
 /** The threads that run test files. A thread that a mutant keeps busy forever listens to nobody, so it is ended from here. */
 const threads = new Set<Worker>();
 process.on("worker", (thread) => {
@@ -69,6 +75,7 @@ interface Noticed {
 class LikeliestTestFirst implements TestRunner {
   readonly #vitest: TestRunner;
   readonly #outcomes = remembered();
+  readonly #scope = readScope();
   #tests: Timed[] = [];
 
   constructor(vitestRunner: TestRunner) {
@@ -97,12 +104,27 @@ class LikeliestTestFirst implements TestRunner {
     if (this.#tests.length === 0) this.#tests = timedTests();
     const source = path.relative(process.cwd(), options.sandboxFileName);
     const mutant = nameOf(options.activeMutant);
+    const before = this.#asBefore(options, { source, mutant });
+    if (before !== undefined) {
+      learn(before);
+      return resultOf(before.noticedBy);
+    }
     const started = performance.now();
     const { result, noticedBy } = await this.#firstToNotice(options, this.#batches(options, { source, mutant }));
     const outcome: Outcome = { source, mutant, ms: Math.round(performance.now() - started), ...(noticedBy === undefined ? {} : { noticedBy }) };
     learn(outcome);
     this.#outcomes.push(outcome);
     return result;
+  }
+
+  /** The outcome a mutant keeps without a run: it is off the changed lines, and every test that noticed it before still decides it. */
+  #asBefore({ activeMutant, testFilter }: MutantRunOptions, { source, mutant }: Pick<Outcome, "source" | "mutant">): Required<Outcome> | undefined {
+    const scope = this.#scope;
+    if (!scope.since || isOnChangedLine(scope, { source, lines: linesOf(activeMutant) })) return undefined;
+    const covering = new Set(testFilter ?? this.#tests.map(({ id }) => id));
+    const before = this.#outcomes.filter((outcome) => outcome.source === source && outcome.mutant === mutant);
+    const decided = before.filter((outcome): outcome is Required<Outcome> => outcome.noticedBy !== undefined && stillDecides(scope, { noticedBy: outcome.noticedBy, covering }));
+    return decided.length === before.length ? decided[0] : undefined;
   }
 
   #batches({ testFilter }: MutantRunOptions, { source, mutant }: Pick<Outcome, "source" | "mutant">): Timed[][] {

@@ -43,7 +43,7 @@ A test states a requirement from the spec or a feature from [spec/features.md](s
 - **End-to-end tests** live in `tests/` and run the whole system in one process with in-memory adapters: an agent publishes over MCP, a page loads in a host, viewers write, the agent reads it back. No network, no external services.
 - **Browser tests** live in `browser/` and run the built command in Chromium, for what no test in Node can show. Install it once with `pnpm exec playwright install chromium`.
 - **Tests of speed** count work, such as what is read or the steps taken. Only browser tests read a clock.
-- **Mutation testing** changes the code and reruns the tests. Every change must make a test fail. Every pull request tests every change to every source file. Earlier runs only tell it which test to try first: a change counts as noticed when a test fails now. While you work, run `pnpm test:mutation <file>`, or `pnpm test:mutation changed` for the source files your branch touches.
+- **Mutation testing** changes the code and reruns the tests. Every change must make a test fail. A pull request tests every change on a line it adds or alters, and every change noticed before by a test file that it alters or deletes, or whose imports it alters. Any other change keeps the outcome of an earlier run while the test that noticed it still covers it. A weekly run on `main` tests every change again. While you work, run `pnpm test:mutation <file>` for every change in a file, or `pnpm test:mutation changed` for what your branch changed.
 
 ## Rules and their enforcers
 
@@ -75,7 +75,7 @@ A test states a requirement from the spec or a feature from [spec/features.md](s
 | Pull request description within 250 words | CI |
 | Design rules 1 to 7 | review |
 
-`pnpm check:quick` builds, then runs all of them at the same time except `test:mutation`, `test:browser` and `check:upstream`. `pnpm check` adds `test:mutation`. CI runs the same commands and `test:browser`, with mutation testing split into shards that take equally long. To run all of it for a pushed branch that has no pull request yet, start it by hand: `gh workflow run CI --ref <branch>`.
+`pnpm check:quick` builds, then runs all of them at the same time except `test:mutation`, `test:browser` and `check:upstream`. `pnpm check` adds `test:mutation changed`. CI runs the same commands and `test:browser`, with mutation testing split into shards that take equally long. A push to `main` tests no change again: it keeps what its pull request learned. To run all of it for a pushed branch that has no pull request yet, start it by hand: `gh workflow run CI --ref <branch>`.
 
 ## Roles
 
