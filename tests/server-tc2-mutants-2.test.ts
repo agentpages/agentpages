@@ -73,4 +73,16 @@ describe("renderer print option", () => {
     expect(child.got).toStrictEqual([{ address: "https://pages.test/print", settleTimeoutMs: 10_000, viewport: JOB.viewport, theme: "dark", y: 40, print: told }]);
     await expect(rendered).resolves.toMatchObject({ kind: "picture", picture: PICTURE });
   });
+
+  test("[RENDERER-1] [VIEW-6] an export passes the format and the part to the render process", async () => {
+    const child = fakeProcess();
+    const renderer = createRenderer({ limits: LIMITS, address: () => "https://pages.test/print", start: () => child });
+    const rendered = renderer.render({ ...JOB, export: "pptx", part: "s2" });
+    await pass();
+    await succeed({ renderer, processes: [child] });
+
+    expect(child.got).toMatchObject([{ export: { format: "pptx", part: "s2" } }]);
+    expect(child.got[0]).not.toHaveProperty("print");
+    await expect(rendered).resolves.toMatchObject({ kind: "picture" });
+  });
 });

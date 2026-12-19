@@ -1,13 +1,12 @@
-import { type DocNames, type FilesLimits, insteadOf, MAIN, PDF_FORMAT, PNG_FORMAT, PROSE } from "@agentpages/protocol";
+import { type FilesLimits, insteadOf, PDF_FORMAT, PNG_FORMAT } from "@agentpages/protocol";
 import type { Reader } from "@agentpages/storage";
-import { tabOf } from "../documents/text.js";
-import { found, modelOf } from "../live/find.js";
-import { countIn, ok, type Outcome, refuse } from "../pipeline/index.js";
+import { ok, type Outcome, refuse } from "../pipeline/index.js";
 import type { Renderer } from "../ports/renderer.js";
 import type { Queue } from "../render/queue.js";
-import { pageScope, revisionKey } from "../state/keys.js";
 import { exportsOf } from "../types/conform.js";
 import { type Asked, type FileMaking, type MadeFile, printed } from "./print.js";
+import { modelMade } from "./tab.js";
+import { madeByView } from "./viewed.js";
 
 /** What files of pages need: how large one may be, what prints pages, and the queue that they wait in. */
 export interface Exporting {
@@ -21,33 +20,20 @@ const notExported = (format: string, { formats, renderer }: Pick<Exporting, "ren
   return refuse({ error: "InvalidParams", message: `format: this page is not saved as ${format}. ${insteadOf(format, all)}` });
 };
 
-/** The names that a viewer sees, who knows their own. */
-const seenBy = async ({ deps, principal, target: { info } }: Asked, names: DocNames): Promise<DocNames> => {
-  const viewer = await deps.actors.viewerOf({ principal, pageId: info.pageId });
-  return viewer?.name === undefined ? names : { ...names, people: [...names.people, { id: viewer.id, name: viewer.name }] };
-};
+const NO_BROWSER = refuse({ error: "InvalidParams", message: "format: the view of the page makes this file in a browser, and this Store has none. Ask for another format." });
 
-/** Makes a file of a tab as it is now, with the model of its collection. */
+/** Whether a model of the Store makes files of this format. The view of a page makes those of any other format of its type. */
+const isModelMade = ({ models }: Asked["deps"], format: string): boolean => [...models.values()].some(({ files }) => files?.exports.includes(format) === true);
+
+/** Makes a file of a page in a format of its type: with the model of a tab, or with the view in the renderer. */
 const converted = async (tx: Reader, { context, exporting }: { context: Asked; exporting: Exporting }): Promise<Outcome<FileMaking>> => {
-  const { deps, params: { format, part = MAIN }, target: page } = context;
+  const { deps, params: { format }, target: page } = context;
   const exports = await exportsOf(tx, page);
   const declared = exports.get(format);
-  const refused = notExported(format, { formats: exports.keys(), renderer: exporting.renderer });
-  if (declared === undefined) return refused;
-  const text = await tabOf(tx, { deps, page, tab: part });
-  if (!text.ok) return text;
-  const { named, names } = text.value;
-  const scope = pageScope(page.info.pageId);
-  const revision = countIn(await tx.get(revisionKey(scope, named)), "revision");
-  const { held, document, at } = await found(tx, { deps, sought: { scope, named, revision, models: new Map([[named.collection, PROSE]]) } });
-  const files = modelOf(deps, held.model).files;
-  if (files?.exports.includes(format) !== true) return refused;
-  const asked = { format, names: await seenBy(context, names), at: at ?? page.info.updatedAt };
-  const make = async (): Promise<Outcome<MadeFile>> => {
-    const made = await files.export(document, asked);
-    return made.ok ? ok({ bytes: made.value.blob, mimeType: declared.mimeType, losses: made.value.losses }) : refuse(made.refusal);
-  };
-  return ok({ pageId: page.info.pageId, isPrint: false, make });
+  const { renderer } = exporting;
+  if (declared === undefined) return notExported(format, { formats: exports.keys(), renderer });
+  if (isModelMade(deps, format)) return modelMade(tx, { context, mimeType: declared.mimeType });
+  return renderer === undefined ? NO_BROWSER : ok(madeByView(context, { renderer, mimeType: declared.mimeType }));
 };
 
 const NOTES_IN_PDF = refuse({ error: "InvalidParams", message: "notes: only a pdf has notes. Ask for format pdf, or leave notes out." });

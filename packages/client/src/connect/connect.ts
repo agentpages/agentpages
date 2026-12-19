@@ -78,10 +78,11 @@ const answering = async <M extends MethodName>({ id, params }: Asked, { method, 
 /** The answer to a request of the host. That to a teardown is the last thing the view sends (EXT-8, RPC-4). */
 const serve = (session: Session, asked: Asked): Promise<Served> | Served => {
   const { method } = asked;
-  const { inspect, print } = session.handlers;
+  const { inspect, print, export: exported } = session.handlers;
   if (method === PING) return { result: {} };
   if (method === "agentpages/view/inspect") return answering(asked, { method, expected: "parts must be a list of at most 100 ids.", handler: inspect });
   if (method === "agentpages/view/print") return answering(asked, { method, expected: "as must be pdf or png, part an id, and notes, for a pdf only, true.", handler: print });
+  if (method === "agentpages/view/export") return answering(asked, { method, expected: "format and part must be ids.", handler: exported });
   if (method !== UI_TEARDOWN) return { error: methodNotFound() };
   session.end();
   return { result: {}, last: true };
