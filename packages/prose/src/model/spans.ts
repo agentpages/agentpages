@@ -2,7 +2,7 @@ import type { Attrs, Mark, Node } from "prosemirror-model";
 import * as Y from "yjs";
 import { isMarker, lettersIn, yjsOf } from "./again.js";
 import { KIND, SPANS } from "./names.js";
-import { type IdRun, lastUpTo } from "./ranges.js";
+import { type IdRun, lastUpTo, type Runs } from "./ranges.js";
 import { rootsOf } from "./roots.js";
 import { type Cover, isRecord, type SpanName, spans as shapes } from "./schema.js";
 import { unreadable } from "./unreadable.js";
@@ -15,7 +15,7 @@ export type Over = true | "gone" | null;
 
 /** What an entry says of letters and markers, by their ids. */
 export interface Span extends Cover {
-  runs: IdRun[];
+  runs: Runs;
   over: Over;
 }
 
@@ -52,6 +52,9 @@ const runIn = (text: string): IdRun => {
   return { client, from, to: from + length };
 };
 
+/** The runs that an entry says, the first and then the others. */
+const runsIn = (text: string): Runs => [runIn(text.split(" ", 1).join()), ...text.split(" ").slice(1).map(runIn)];
+
 /** Reads an entry. What its kind does not have, or has not a valid value, is an error. */
 export const spanIn = (value: unknown): Span => {
   if (!isRecord(value)) throw unreadable(`span ${String(value)}`);
@@ -61,11 +64,14 @@ export const spanIn = (value: unknown): Span => {
   if (stray !== undefined) throw unreadable(`field ${stray} on a ${kind}`);
   const mark = shapes.mark(kind, given);
   shapes.text(" ", [mark]).check();
-  return { kind, fields: mark.attrs, over: overIn(over), runs: String(runs).split(" ").map(runIn) };
+  return { kind, fields: mark.attrs, over: overIn(over), runs: runsIn(String(runs)) };
 };
 
+/** What an entry is written from: a span, and the runs it says it of. */
+export type Saying = Omit<Span, "runs"> & { runs: readonly IdRun[] };
+
 /** An entry that says a span. */
-export const entryOf = ({ kind, fields, runs, over }: Span): Attrs => ({
+export const entryOf = ({ kind, fields, runs, over }: Saying): Attrs => ({
   [KIND]: kind,
   ...fields,
   ...(over === null ? {} : { over }),
