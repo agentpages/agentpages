@@ -14,6 +14,8 @@ export interface RenderJob extends Required<Omit<RenderInput, "block" | "part">>
   part?: string;
   /** A file in place of the picture: a PDF of the page as it is, or a file of the sheets that its view lays out (section 4.5). */
   print?: "page" | SheetsFile;
+  /** A format of the page's type that its view makes, in place of the picture (VIEW-6). */
+  export?: string;
 }
 
 /** A file of the sheets that a view lays out: a PDF, with notes or without, or a ZIP of a PNG of each. */
@@ -36,6 +38,8 @@ export interface Picture {
   inspection?: Inspection;
   /** What the file has. Absent when the job asks for none, or the view lays out no sheets. */
   printout?: Printout;
+  /** What the file that the view made does not carry. Present exactly when the job asks for an export and the view made it. */
+  losses?: string[];
 }
 
 /** A picture, or why there is none: the page shows no block of that id, or it kept the browser from taking it in time. */

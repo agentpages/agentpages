@@ -271,7 +271,7 @@ A model of a live collection may turn its documents into files and back. These m
 | `[FILES-18]` | `agentpages/pages/download` | `{ format, part?, notes? }` | `{ blob, mimeType, losses: string[] }` |
 
 - A Store has `export` and `download` exactly when it advertises `files` and `state`, and `import` when its `state` has the model `prose` too. `[FILES-14]`
-- `export` saves as the file `fileId`, under the rules of `put`, the file the model makes of `part` of the page as it is now, with the `mimeType` that the type declares for `format`. A part of a document is a tab, `main` without `part`. `losses` says, in words for a person, what the file could not carry. Where the Store advertises `render` (section 5.5), `pdf` is a format of every page, and `png` of a page whose view lays it out (VIEW-21): a ZIP of a PNG of each sheet. `notes: true` asks for a `pdf` with what is written beside the parts. Any other `format`, `png` of a page that its view does not lay out, or `notes` with a format other than `pdf`, returns `InvalidParams`. `[FILES-15]`
+- `export` saves as the file `fileId`, under the rules of `put`, the file the model makes of `part` of the page as it is now, with the `mimeType` that the type declares for `format`. A part of a document is a tab, `main` without `part`. `losses` says, in words for a person, what the file could not carry. Where the Store advertises `render` (section 5.5), `pdf` is a format of every page, and `png` of a page whose view lays it out (VIEW-21): a ZIP of a PNG of each sheet. A format of the type's `exports` that no model makes, the view of the page makes in the renderer, when the Store asks it with `export` (VIEW-5). `notes: true` asks for a `pdf` with what is written beside the parts. Any other `format`, `png` of a page that its view does not lay out, or `notes` with a format other than `pdf`, returns `InvalidParams`. `[FILES-15]`
 - `download` answers with the bytes that `export` would save, and changes nothing. It needs read access, which is checked again when its turn comes (RENDER-26): the file is of the page as it is then. A file larger than `maxFileBytes` returns `LimitExceeded`. `[FILES-19]`
 - A file holds only what the viewer who asks for it sees of the part: no comments, no earlier or deleted text, no other part, and not who wrote what. A mention is `@` and the name that the viewer sees, the owner's too, or `@someone` where they see none. `[FILES-20]`
 - The model `prose` makes `md`, Markdown with tables, tasks and footnotes, where each chip is its label, and `docx`, a Word file, whose times are when the text last changed. The same page gives the same bytes. `[FILES-16]`
@@ -286,6 +286,7 @@ These go from the host to the view. A page that shows documents one at a time, s
 | `[VIEW-1]` | `agentpages/view/reveal` | `{ collection, id }` | `{}` |
 | `[VIEW-10]` | `agentpages/view/inspect` | `{ parts }` | `Inspection` |
 | `[VIEW-20]` | `agentpages/view/print` | `ViewPrintParams` | `Printout` |
+| `[VIEW-5]` | `agentpages/view/export` | `{ format, part? }` | `{ blob, losses: string[] }` |
 
 - The element that shows a document carries the attribute `data-agentpages-doc="<collection>/<id>"`. `[VIEW-2]`
 - A view answers `reveal` only once that element is present and visible. If it cannot show the document, it answers `NotFound`. `[VIEW-3]`
@@ -293,6 +294,7 @@ These go from the host to the view. A page that shows documents one at a time, s
 - A host that gets no answer to `reveal` within `requestTimeoutMs` treats it as failed. `[VIEW-9]`
 - `inspect` names parts of the page by id, such as slides, at most 100. The view shows each of them alone, as large as it fits, says what looks wrong on it, and keeps the last one on screen. `reports` has a `PartReport` (section 5.5) for each part that is there, in the order asked for, and `parts` the ids of the first 100 parts there are. Each part is drawn as one commit to the `page` scope left it, and `seq` is the `seq` of that commit, or 0 when there is none. `[VIEW-11]`
 - `print` lays the page out for a file: one part a sheet, each sheet of the same size, one under the other from the top left corner, and nothing else. Without `part` these are the parts that a person is shown, in order. A part that is named is laid out whatever it is, and alone. `notes` adds what is written beside the parts. The view answers once all of it is drawn, as one commit left it. `[VIEW-21]`
+- `export` makes a file of the page in a format of its type's `exports`, of the part that it names, or of all of the page. `blob` is its bytes, and `losses` says what it could not carry, as in `export` of section 4.4. A view that cannot make the file, such as of a part it does not have, fails the request. `[VIEW-6]`
 
 ```ts
 /** What to lay a page out for. */
@@ -1424,7 +1426,7 @@ A person who may write the page changes the deck in the same view:
 - `small_text`: words are under 24 px as they are drawn, in a drawing that is scaled too. Superscripts and subscripts are not counted. `[DECK-86]`
 - `empty`: a text has no words, and no fill, border or picture that would make it decoration. `[DECK-87]`
 
-**A file of a deck.** Whoever may read a deck may have a file of it, with `export` or `download` (section 4.4): a PDF, with its notes or without, or the PNG of each slide. The Store prints or pictures the sheets that the view lays out for `print` (section 4.5). A `part` is a slide.
+**A file of a deck.** Whoever may read a deck may have a file of it, with `export` or `download` (section 4.4): a PDF, with its notes or without, the PNG of each slide, or a PowerPoint file, the `format` `pptx` of the type's `exports`. The Store prints or pictures the sheets that the view lays out for `print` (section 4.5), and the view makes the PowerPoint file for `export`. A `part` is a slide.
 
 - A sheet is a slide at the size of the deck, after its last step and with nothing that moves. The slides that are `skipped` have none, unless one is named. `[DECK-91]`
 - A PDF has one page for each sheet, of the same size. Its words are text that can be selected and found, in fonts that the file holds. A link works, and one to `#` and the id of a slide goes to its page. `[DECK-92]`
@@ -1432,6 +1434,7 @@ A person who may write the page changes the deck in the same view:
 - A video is its poster, or its first picture when it has none. `[DECK-94]`
 - `losses` names the slides that were left out, that have notes the file lacks, a video, another page, steps or a transition, and in a PNG those with links. `[DECK-95]`
 - In a ZIP the pictures are named by their place in it, `001.png` and on. `[DECK-96]`
+- A PowerPoint file has a slide for each slide of the deck, hidden where it is skipped, or only the slide that `part` names. Each text is a text box that can be changed, in the place and size that the view draws it. `losses` names what it does not carry, by slide. `[DECK-108]`
 - A deck with no slide to show has no file: `InvalidParams`. A slide that is not there returns `NotFound`, which names those there are. `[DECK-97]`
 
 ## 7. Reliability

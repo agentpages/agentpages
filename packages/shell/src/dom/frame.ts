@@ -20,6 +20,9 @@ const FEATURES = {
 
 const SANDBOX = "allow-scripts allow-same-origin";
 
+/** What a host asks of the view of a page that is rendered. */
+export type RenderView = Pick<Mounted, "inspect" | "print" | "export">;
+
 export interface Stage {
   /** Where the frame goes. */
   element: HTMLElement;
@@ -70,7 +73,7 @@ const letIn = (frame: HTMLIFrameElement): void => {
 /** Puts a page into a sandboxed frame on the stage and serves it there. */
 export const embedOn =
   (make: Make, { element, id, downloads, ...serving }: Stage) =>
-  ({ src, title, version, permissions, access }: Framed, on: (event: HostEvent) => void): Embedded & Pick<Mounted, "inspect" | "print"> => {
+  ({ src, title, version, permissions, access }: Framed, on: (event: HostEvent) => void): Embedded & RenderView => {
     const frame = make("iframe", {
       attributes: { title, sandbox: downloads ? `${SANDBOX} allow-downloads` : SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
     });
@@ -80,6 +83,7 @@ export const embedOn =
     return {
       inspect: (parts) => mounted.inspect(parts),
       print: (asked) => mounted.print(asked),
+      export: (asked) => mounted.export(asked),
       close: () => mounted.close(),
       remove: () => {
         void mounted.close();

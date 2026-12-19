@@ -21,13 +21,14 @@ type Address = Promise<string | undefined>;
 
 type File = Extract<Awaited<ReturnType<Files["get"]>>, { ok: true }>["value"];
 
-const blobOf = ({ bytes, file: { mimeType } }: File): string => URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));
+/** An address backed by a blob of the file. */
+export const blobOf = ({ bytes, file: { mimeType } }: File): string => URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));
 
 /** An address that has the file in it, so that it works in a copy of the page too. */
 export const dataOf = ({ bytes, file: { mimeType } }: File): string => `data:${mimeType};base64,${toBase64(bytes)}`;
 
 /** Reads each file once. One that cannot be had is asked for again the next time. */
-export const createPictures = (files: Files | undefined, addressOf: (file: File) => string = blobOf): Pictures => {
+export const createPictures = (files: Pick<Files, "get"> | undefined, addressOf: (file: File, id: string) => string = blobOf): Pictures => {
   const known = new Map<string, Address>();
   const held = new Map<string, PictureFile>();
   const read = async (key: string, reading: () => Address): Address => {
@@ -43,7 +44,7 @@ export const createPictures = (files: Files | undefined, addressOf: (file: File)
   const hold = (id: string, file: File): string => {
     const { file: { name, mimeType }, bytes } = file;
     held.set(id, { name, mimeType, bytes });
-    return addressOf(file);
+    return addressOf(file, id);
   };
   const whole = (id: string): Address =>
     once(id, async () => {

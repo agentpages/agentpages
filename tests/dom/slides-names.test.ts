@@ -70,7 +70,8 @@ test("[SLIDE-28] the slide, the buttons and the messages have names and roles", 
         div role="group" aria-label="Download"
           button type="button" PDF
           button type="button" PDF with notes
-          button type="button" PNG"
+          button type="button" PNG
+          button type="button" PowerPoint"
   `);
   expect(partOf(deck, ".said, .status")).toMatchInlineSnapshot(`
     "p class="said" aria-live="polite"
