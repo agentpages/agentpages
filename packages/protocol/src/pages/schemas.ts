@@ -44,7 +44,7 @@ const AskedSchema: Raw<Empty> = told(v.object({}), "an empty object, {}, to ask 
 
 const permissionsOf = (asked: Raw<Empty>): Entries<McpUiPermissions> => {
   const grant = v.exactOptional(asked);
-  return { camera: grant, microphone: grant, geolocation: grant, clipboardWrite: grant };
+  return { camera: grant, microphone: grant, geolocation: grant, clipboardWrite: grant, fullscreen: grant };
 };
 
 type HtmlEntries = { html: Raw<string>; csp: Optional<McpUiCsp>; permissions: Optional<McpUiPermissions> };

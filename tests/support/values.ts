@@ -68,7 +68,7 @@ export const array = (item: Shape, { min, max }: Bounds = ANY_LENGTH): Shape => 
   kind: "array",
   accepts: (value) =>
     Array.isArray(value) && value.length >= min && value.length <= max && value.every(item.accepts),
-  valid: fc.array(item.valid, { minLength: min, maxLength: Math.max(min, 3) }),
+  valid: fc.array(item.valid, { minLength: min, maxLength: Math.min(max, 3) }),
   fields: [],
   item,
   bounds: { min, max },

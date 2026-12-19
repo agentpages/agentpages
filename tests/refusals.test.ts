@@ -4,10 +4,11 @@ import { boardWorld } from "./support/board-tools.ts";
 import { documentWorld } from "./support/documents.ts";
 import { faultsIn, mistakesOfTool, requiredOf } from "./support/mistakes.ts";
 import { PICTURE, rendererOf } from "./support/renderer.ts";
+import { DECK_PORTS, WITH_DECKS } from "./support/stored-deck.ts";
 import { TOOL_NAMES } from "./support/subjects.ts";
 import { call, failureOf, type World, world } from "./support/store.ts";
 
-const WORLDS = [documentWorld(), boardWorld(), world({ ports: { renderer: rendererOf(PICTURE).renderer } })];
+const WORLDS = [documentWorld(), boardWorld(), world({ ports: DECK_PORTS, config: { capability: WITH_DECKS } }), world({ ports: { renderer: rendererOf(PICTURE).renderer } })];
 
 const worldWith = (tool: ToolName): World => {
   const target = WORLDS.find(({ tools }) => tools.includes(tool));

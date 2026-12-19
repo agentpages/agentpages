@@ -3,7 +3,7 @@ import type { Ids } from "./ids.js";
 import type { RateLimiter } from "./limiter.js";
 import type { Logger } from "./logger.js";
 import type { Presences } from "./presences.js";
-import type { LiveModel } from "@agentpages/protocol";
+import type { DeckEditor, LiveModel } from "@agentpages/protocol";
 import type { Renderer } from "./renderer.js";
 import type { Timers } from "@agentpages/protocol";
 import type { Clock, Storage, Wake } from "@agentpages/storage";
@@ -23,6 +23,8 @@ export interface Ports {
   compiler: SchemaCompiler;
   /** The models of live collections, by the names a type declares them under. */
   models: ReadonlyMap<string, LiveModel>;
+  /** Who edits and reads decks. A Store that has the models of decks has one. */
+  decks?: DeckEditor;
   /** What renders pages. A Store without one does not advertise `render`. */
   renderer?: Renderer;
 }

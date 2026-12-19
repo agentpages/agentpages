@@ -52,7 +52,7 @@ const makeState = (fixture: ShelfFixture, followers: Map<string, LiveFollower>):
     },
     merge: () => Promise.resolve({ ok: true, value: { seq: 1, at: "2026-09-29T12:00:00.000Z", by: { kind: "agent" }, opId: "op", changes: [] } }),
     history: () => Promise.resolve({ ok: true, value: { revisions: fixture.revisions ?? [] } }),
-    at: (rev): Promise<CallResult<Uint8Array | null>> => Promise.resolve({ ok: true, value: fixture.states?.[rev] ?? null }),
+    at: (rev = 0): Promise<CallResult<Uint8Array | null>> => Promise.resolve({ ok: true, value: fixture.states?.[rev] ?? null }),
   });
   return {
     limits: LIMITS,

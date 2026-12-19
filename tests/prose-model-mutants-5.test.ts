@@ -142,8 +142,8 @@ test("[DOC-35] large checks new row id against existing table and enforces exact
   const md = `| a |\n|---|\n| 1 |\n\n| ${"y".repeat(400)} |\n|---|\n| 2 |`;
   const op = { op: "replace" as const, target: { find: "a" }, content: { markdown: "x".repeat(300) } };
   const names = { me: "", people: [], enums: [], tabs: [] };
-  expect(proseModel.edit(writtenAs(md), { edit: { ops: [op], names }, maxUpdateBytes: 1292 })).toMatchObject({ ok: false, refusal: { code: "row_too_large" } });
-  expect(proseModel.edit(writtenAs(md), { edit: { ops: [op], names }, maxUpdateBytes: 1293 }).ok).toBe(true);
+  expect(proseModel.edit(writtenAs(md), { edit: { ops: [op], names }, maxUpdateBytes: 1318 })).toMatchObject({ ok: false, refusal: { code: "row_too_large" } });
+  expect(proseModel.edit(writtenAs(md), { edit: { ops: [op], names }, maxUpdateBytes: 1319 }).ok).toBe(true);
 });
 
 test("[DOC-26] [PROSE-19] table end keys distinguish tables and table moves record around markers only in single saves", () => {

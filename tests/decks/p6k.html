@@ -1,0 +1,116 @@
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111}
+section{position:relative;width:1920px;height:1080px;overflow:hidden;background:#1a1038;color:#fff4e0;font-family:"Avenir Next","Helvetica Neue",sans-serif}
+.disp{font-family:"Bodoni 72","Didot",Georgia,serif;font-weight:700}
+.amber{color:#ffb347}
+.eyebrow{font-size:30px;letter-spacing:.28em;text-transform:uppercase;font-weight:600;color:#ffb347}
+svg{position:absolute;overflow:visible}
+.abs{position:absolute}
+
+/* 1 */
+.s1 .bg{position:absolute;inset:0;background:url(file:dusk) center/cover}
+.s1 .veil{position:absolute;inset:0;background:linear-gradient(90deg,rgba(26,16,56,.92) 0%,rgba(26,16,56,.7) 45%,rgba(26,16,56,0) 80%)}
+.s1 h1{position:absolute;left:120px;top:200px;font-size:230px;line-height:.92;letter-spacing:-.01em}
+.s1 .dates{position:absolute;left:124px;top:690px;font-size:58px;font-weight:600}
+.s1 .where{position:absolute;left:124px;top:775px;font-size:44px;opacity:.9}
+.s1 .free{position:absolute;left:124px;top:890px;padding:20px 44px;border-radius:60px;background:#ffb347;color:#2a1450;font-size:40px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+
+/* 2 */
+.s2{background:linear-gradient(160deg,#1a1038,#3a1a5c)}
+.s2 .left{position:absolute;left:110px;top:120px;width:560px}
+.s2 h2{font-size:120px;line-height:1;margin-top:28px}
+.s2 .note{margin-top:40px;font-size:34px;opacity:.85;line-height:1.35}
+.s2 ul{position:absolute;left:760px;top:90px;width:1050px;list-style:none}
+.s2 li{display:flex;align-items:center;height:174px;border-bottom:2px solid rgba(255,179,71,.3);gap:36px}
+.s2 .day{width:120px;font-size:64px;font-weight:700;color:#ffb347}
+.s2 .what{flex:1;font-size:50px;font-weight:600}
+.s2 .time{font-size:50px;font-variant-numeric:tabular-nums;font-weight:500}
+.s2 li.hi{background:#ffb347;color:#2a1450;border-radius:18px;border:0;padding:0 30px;margin:6px -30px}
+.s2 li.hi .day{color:#2a1450}
+
+/* 3 */
+.s3{background:linear-gradient(180deg,#1a1038 0%,#4a1f5a 55%,#0d0a26 55%,#0d0a26 100%)}
+.s3 .big{position:absolute;left:110px;top:40px;font-size:330px;line-height:1;color:#ffb347}
+.s3 .sub{position:absolute;left:120px;top:430px;font-size:52px;font-weight:600;width:900px;line-height:1.2}
+.s3 .steps{position:absolute;left:110px;right:110px;top:740px;display:flex;gap:40px}
+.s3 .step{flex:1;padding:34px 40px;border-radius:24px;background:rgba(255,244,224,.1);border:2px solid rgba(255,179,71,.5)}
+.s3 .step b{display:block;font-size:34px;letter-spacing:.2em;color:#ffb347;margin-bottom:14px}
+.s3 .step span{font-size:44px;font-weight:600;line-height:1.2}
+
+/* 4 */
+.s4{background:#fff4e0;color:#2a1450}
+.s4 .bar{position:absolute;left:0;top:0;width:36px;height:1080px;background:#e8622c}
+.s4 .eyebrow{position:absolute;left:120px;top:90px;color:#c4471a}
+.s4 h2{position:absolute;left:120px;top:140px;font-size:130px}
+.s4 .grid{position:absolute;left:120px;right:120px;top:350px;display:grid;grid-template-columns:1fr 1fr;gap:36px}
+.s4 .card{height:300px;padding:40px 48px;border-radius:28px;background:#2a1450;color:#fff4e0}
+.s4 .card:nth-child(2),.s4 .card:nth-child(3){background:#e8622c;color:#fff}
+.s4 .card h3{font-size:34px;letter-spacing:.2em;text-transform:uppercase;color:#ffb347;margin-bottom:18px}
+.s4 .card:nth-child(2) h3,.s4 .card:nth-child(3) h3{color:#2a1450}
+.s4 .card p{font-size:50px;font-weight:600;line-height:1.15}
+</style>
+
+<section class="s1">
+<div class="bg"></div><div class="veil"></div>
+<svg style="left:1500px;top:70px" width="360" height="560" viewBox="0 0 360 560">
+<defs><radialGradient id="g1"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#e8622c"/></radialGradient>
+<radialGradient id="h1"><stop offset="0" stop-color="#ffb347" stop-opacity=".6"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs>
+<circle cx="180" cy="300" r="260" fill="url(#h1)"/>
+<line x1="180" y1="0" x2="180" y2="120" stroke="#fff4e0" stroke-width="4"/>
+<rect x="110" y="110" width="140" height="22" rx="8" fill="#5a2a1a"/>
+<ellipse cx="180" cy="290" rx="130" ry="170" fill="url(#g1)"/>
+<path d="M180 120V460M120 150C90 250 90 330 120 430M240 150C270 250 270 330 240 430" stroke="#a8401a" stroke-width="4" fill="none"/>
+<rect x="110" y="448" width="140" height="22" rx="8" fill="#5a2a1a"/>
+<path d="M180 470v70M165 470l-10 70M195 470l10 70" stroke="#ffb347" stroke-width="5"/>
+</svg>
+<h1 class="disp">Lantern<br>Week</h1>
+<div class="dates">9–15 November 2026</div>
+<div class="where">Old Harbour</div>
+<div class="free">Free entry</div>
+</section>
+
+<section class="s2">
+<div class="left">
+<div class="eyebrow">9–15 November</div>
+<h2 class="disp">The week,<br>by night</h2>
+<p class="note">Friday is the big one: floating lanterns on the water.</p>
+</div>
+<ul>
+<li><span class="day">Mon</span><span class="what">Opening parade</span><span class="time">18:00</span></li>
+<li><span class="day">Wed</span><span class="what">Lantern workshop</span><span class="time">16:00</span></li>
+<li class="hi"><span class="day">Fri</span><span class="what">Floating lanterns</span><span class="time">19:30</span></li>
+<li><span class="day">Sat</span><span class="what">Night market</span><span class="time">17:00–23:00</span></li>
+<li><span class="day">Sun</span><span class="what">Closing concert</span><span class="time">20:00</span></li>
+</ul>
+</section>
+
+<section class="s3">
+<svg style="left:0;top:0" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs><radialGradient id="g3"><stop offset="0" stop-color="#ffe3a0"/><stop offset=".5" stop-color="#ffb347"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs>
+<g fill="url(#g3)">
+<circle cx="1250" cy="200" r="60"/><circle cx="1500" cy="120" r="44"/><circle cx="1700" cy="260" r="64"/><circle cx="1400" cy="380" r="50"/><circle cx="1620" cy="470" r="40"/><circle cx="1180" cy="500" r="36"/><circle cx="1790" cy="110" r="30"/><circle cx="1330" cy="90" r="28"/>
+</g>
+<g fill="#ffb347"><ellipse cx="160" cy="625" rx="26" ry="6" opacity=".9"/><ellipse cx="160" cy="647" rx="26" ry="4" opacity=".25"/><ellipse cx="420" cy="660" rx="30" ry="7" opacity=".9"/><ellipse cx="420" cy="682" rx="30" ry="5" opacity=".25"/><ellipse cx="700" cy="615" rx="24" ry="6" opacity=".9"/><ellipse cx="700" cy="637" rx="24" ry="4" opacity=".25"/><ellipse cx="980" cy="650" rx="34" ry="8" opacity=".9"/><ellipse cx="980" cy="672" rx="34" ry="5" opacity=".25"/><ellipse cx="1250" cy="620" rx="40" ry="10" opacity=".9"/><ellipse cx="1250" cy="642" rx="40" ry="6" opacity=".25"/><ellipse cx="1500" cy="665" rx="34" ry="8" opacity=".9"/><ellipse cx="1500" cy="687" rx="34" ry="5" opacity=".25"/><ellipse cx="1700" cy="625" rx="44" ry="11" opacity=".9"/><ellipse cx="1700" cy="647" rx="44" ry="7" opacity=".25"/><ellipse cx="1840" cy="670" rx="26" ry="6" opacity=".9"/><ellipse cx="1840" cy="692" rx="26" ry="4" opacity=".25"/><ellipse cx="1100" cy="700" rx="22" ry="5" opacity=".9"/><ellipse cx="1100" cy="722" rx="22" ry="3" opacity=".25"/></g>
+</svg>
+<div class="eyebrow abs" style="left:120px;top:60px;display:none">Highlight</div>
+<div class="big disp">3,000</div>
+<div class="sub">paper lanterns set on the water by the crowd, Friday 19:30</div>
+<div class="steps">
+<div class="step"><b>1 · COLLECT</b><span>A lantern from 17:00 at Pier 4</span></div>
+<div class="step"><b>2 · WRITE</b><span>Your wish on the paper</span></div>
+<div class="step"><b>3 · LAUNCH</b><span>Together at 19:30</span></div>
+</div>
+</section>
+
+<section class="s4">
+<div class="bar"></div>
+<div class="eyebrow">Practical</div>
+<h2 class="disp">Getting here</h2>
+<div class="grid">
+<div class="card"><h3>By tram</h3><p>Tram 7 to Old Harbour</p></div>
+<div class="card"><h3>Access</h3><p>Step-free along the whole&nbsp;quay</p></div>
+<div class="card"><h3>If it rains</h3><p>Rain plan: the Customs Hall</p></div>
+<div class="card"><h3>Volunteers</h3><p>help@lanternweek.example</p></div>
+</div>
+</section>

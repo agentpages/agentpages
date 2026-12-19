@@ -134,6 +134,7 @@ export interface Following {
     collections: [string, ...string[]];
     // (undocumented)
     scope: Scope;
+    states?: boolean;
 }
 
 // @public
@@ -165,7 +166,7 @@ export interface LiveFollower {
 
 // @public
 export interface LiveHandle {
-    at(revision: number): Promise<CallResult<Uint8Array | null>>;
+    at(revision?: number): Promise<CallResult<Uint8Array | null>>;
     follow(to: LiveFollower): Cancel;
     history(paging: Paging): Promise<CallResult<StateHistoryResult>>;
     merge(update: Uint8Array): Promise<CallResult<Commit>>;
