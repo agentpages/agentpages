@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { chartOf, drawingOf, labelsOf, printMarkdown, proseModel, runsIn } from "@agentpages/prose";
 import { atEnd as writing, fence } from "./support/markdown.ts";
-import { doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, merging, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
+import { asking, doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, merging, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
 import { done, idsIn, markdownOf, refused, textOf, written } from "./support/prose.ts";
 import * as Y from "yjs";
 
@@ -58,7 +58,7 @@ test("[PROSE-50] [PROSE-11] an agent's caption that is too large for one update 
 
 /** The same, as a suggestion of the agent. */
 const suggestedFor = (document: Kept, [caption, maxUpdateBytes]: [string, number]): unknown => {
-  const verdict = proseModel.edit(document, { ...editing([{ op: "set", target: { blocks: idsOf(document) }, caption }]), maxUpdateBytes, suggest: true });
+  const verdict = asking(document, { ops: [{ op: "set", target: { blocks: idsOf(document) }, caption }], suggest: true }, maxUpdateBytes);
   return verdict.ok ? "done" : verdict.refusal.code;
 };
 

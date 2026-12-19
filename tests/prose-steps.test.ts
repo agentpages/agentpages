@@ -200,6 +200,17 @@ test("[LIVE-12] new attributes of blocks that stay are one change when they fit 
   expect([bytes - 1, bytes].map((most) => rewritten(quoted, most).changes)).toStrictEqual([2, 1]);
 });
 
+const THREAD = { kind: "comment", fields: { thread: "t1" } };
+
+const threaded = (doc: Transform): Transform => doc.insert(10, ["x", "y"].map((id) => schema.node("textblock", { id, spans: [THREAD] })));
+
+test("[LIVE-12] [PROSE-47] blocks that come with a thread count what says so too", () => {
+  const [, , ...markers] = attributesIn(rewritten(threaded, Infinity).text);
+  const bytes = bytesOf([...markers, ...markers.map(() => [THREAD.kind, THREAD.fields])]);
+
+  expect([bytes - 1, bytes].map((most) => rewritten(threaded, most).changes)).toStrictEqual([2, 1]);
+});
+
 const LOOKS = [{ kind: "paragraph", marks: bold }, { kind: "quote", marks: [] }];
 
 /** The first block has a new style and the second a new kind, in one step. */
