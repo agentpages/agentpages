@@ -1,5 +1,5 @@
 import type { Files } from "@agentpages/client";
-import type { FileInfo } from "@agentpages/protocol";
+import { toBase64 } from "@agentpages/protocol";
 import { type Crop, cut } from "./crop.js";
 
 /** A file that a view has read. */
@@ -19,8 +19,15 @@ export interface Pictures {
 
 type Address = Promise<string | undefined>;
 
+type File = Extract<Awaited<ReturnType<Files["get"]>>, { ok: true }>["value"];
+
+const blobOf = ({ bytes, file: { mimeType } }: File): string => URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));
+
+/** An address that has the file in it, so that it works in a copy of the page too. */
+export const dataOf = ({ bytes, file: { mimeType } }: File): string => `data:${mimeType};base64,${toBase64(bytes)}`;
+
 /** Reads each file once. One that cannot be had is asked for again the next time. */
-export const createPictures = (files: Files | undefined): Pictures => {
+export const createPictures = (files: Files | undefined, addressOf: (file: File) => string = blobOf): Pictures => {
   const known = new Map<string, Address>();
   const held = new Map<string, PictureFile>();
   const read = async (key: string, reading: () => Address): Address => {
@@ -33,9 +40,10 @@ export const createPictures = (files: Files | undefined): Pictures => {
     known.set(key, one);
     return one;
   };
-  const hold = (id: string, { file: { name, mimeType }, bytes }: { file: FileInfo; bytes: Uint8Array }): string => {
+  const hold = (id: string, file: File): string => {
+    const { file: { name, mimeType }, bytes } = file;
     held.set(id, { name, mimeType, bytes });
-    return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));
+    return addressOf(file);
   };
   const whole = (id: string): Address =>
     once(id, async () => {

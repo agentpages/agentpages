@@ -36,5 +36,6 @@ export interface Client {
 
 /** What a view does when its host asks it to (section 4.5). The host is told that the view has no method that is not here. */
 export interface ViewHandlers {
+  print?: (params: Methods["agentpages/view/print"]["params"]) => Promise<Methods["agentpages/view/print"]["result"]>;
   inspect?: (params: Methods["agentpages/view/inspect"]["params"]) => Promise<Methods["agentpages/view/inspect"]["result"]>;
 }

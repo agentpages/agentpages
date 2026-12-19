@@ -70,7 +70,7 @@ const letIn = (frame: HTMLIFrameElement): void => {
 /** Puts a page into a sandboxed frame on the stage and serves it there. */
 export const embedOn =
   (make: Make, { element, id, downloads, ...serving }: Stage) =>
-  ({ src, title, version, permissions, access }: Framed, on: (event: HostEvent) => void): Embedded & Pick<Mounted, "inspect"> => {
+  ({ src, title, version, permissions, access }: Framed, on: (event: HostEvent) => void): Embedded & Pick<Mounted, "inspect" | "print"> => {
     const frame = make("iframe", {
       attributes: { title, sandbox: downloads ? `${SANDBOX} allow-downloads` : SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
     });
@@ -79,6 +79,7 @@ export const embedOn =
     const mounted = mount({ ...serving, frame, version, access, on, open: opener({ ...serving, id }, new URL(src).origin) });
     return {
       inspect: (parts) => mounted.inspect(parts),
+      print: (asked) => mounted.print(asked),
       close: () => mounted.close(),
       remove: () => {
         void mounted.close();

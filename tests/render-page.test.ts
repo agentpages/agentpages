@@ -87,8 +87,38 @@ test("[RENDER-32] there is no picture of a part that the view did not show in ti
   expect(calls).toStrictEqual(["loaded", "inspect s2"]);
 });
 
-test("[RENDER-12] a picture of a page whose fonts never load is taken all the same", async () => {
-  const { picture } = taking({ loaded: () => new Promise(() => {}) });
+const PRINTOUT = { seq: 3, parts: ["s1", "s2"], sheets: ["s2"], sheet: { width: 1920, height: 1080 }, losses: [] };
+
+test("[VIEW-21] a page is printed at once when its view has laid it out, with what the view says of it", async () => {
+  const { calls, picture } = taking({ print: () => Promise.resolve(PRINTOUT) }, { print: { part: "s2" } });
+  await pass(0);
+
+  expect(calls).toStrictEqual(["loaded", "print s2", "scrollTo 0", "capture", "measure"]);
+  expect(await picture).toStrictEqual({ kind: "picture", picture: { data: "UE5H", size: { width: 800, height: 600 }, settled: true, page: { width: 800, height: 2000 }, printout: PRINTOUT, diagnostics: [], diagnosticsTruncated: false } });
+});
+
+test("[DECK-97] a page whose view lays out nothing is printed with what the view says", async () => {
+  const printout = { ...PRINTOUT, sheets: [] };
+  const { picture } = taking({ print: () => Promise.resolve(printout) }, { print: {} });
+  await pass(0);
+
+  await expect(picture).resolves.toMatchObject({ kind: "picture", picture: { settled: true, printout } });
+});
+
+test("[RENDER-25] a page whose view cannot lay it out is printed once it has settled", async () => {
+  const { calls, picture } = taking({ print: saying() }, { print: {} });
+  await pass(5000);
+
+  await expect(picture).resolves.toMatchObject({ kind: "picture", picture: { settled: true } });
+  expect(await picture).not.toHaveProperty("picture.printout");
+  expect(calls).toStrictEqual(["loaded", "print undefined", "loaded", "scrollTo 0", "scrollTo 0", "capture", "measure"]);
+});
+
+test.each([
+  { name: "fonts never load", page: { loaded: () => new Promise(() => {}) }, place: {} },
+  { name: "view does not lay it out in time", page: { print: () => new Promise<undefined>(() => {}) }, place: { print: {} } },
+])("[RENDER-12] [RENDER-25] a picture of a page whose $name is taken all the same", async ({ page, place }) => {
+  const { picture } = taking(page, place);
   await pass(10_000);
 
   await expect(picture).resolves.toMatchObject({ picture: { settled: false } });
