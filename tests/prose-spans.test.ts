@@ -4,7 +4,7 @@ import { Transform } from "prosemirror-transform";
 import * as Y from "yjs";
 import { expect, test } from "vitest";
 import { writeEdit } from "./support/body.ts";
-import { asking, docFrom, doneBy, editedIn, idsOf, type Kept, linesOf, mergedInto, merging, personAt, readText, refusalOf, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
+import { asking, docFrom, doneBy, editedIn, idsOf, type Kept, linesOf, markerOf, mergedInto, merging, personAt, readText, refusalOf, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
 import { seeded } from "./support/random.ts";
 
 const HERE = "https://a.io";
@@ -56,6 +56,30 @@ test.each([{ kind: "heading" }, { alt: "A cat" }])("[PROSE-34] a `set` to what a
   const document = writtenAs("one");
 
   expect(refusalOf(merging(document, spanning(document, (spans, client) => { spans.set("a", { kind: "set", s: "sugg1", by: "agent", to, runs: `${client}.3.1` }); })))).toBe("done");
+});
+
+/** The run of the letter or marker at a place of a text. */
+const runAt = (text: Y.Text, at: number): string => {
+  const { client, clock } = Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
+  return `${String(client)}.${String(clock)}.1`;
+};
+
+test("[PROSE-34] a link said of a marker, or a `set` said of letters, is no part of them", () => {
+  const document = writtenAs("one");
+  const before = readText(document, "outline");
+  mergedInto(document, doneBy(document, (text, yjs) => {
+    spansOf(yjs).set("a", { kind: "link", href: HERE, runs: runAt(text, 3) });
+    spansOf(yjs).set("b", { kind: "set", s: "sugg1", by: "agent", to: { kind: "heading" }, runs: runAt(text, 1) });
+  }));
+
+  expect(readText(document, "outline")).toBe(before);
+});
+
+test("[PROSE-34] a marker that has spans among its attributes is refused, and the refusal says so", () => {
+  const document = writtenAs("one");
+  const update = doneBy(document, (text) => { text.insertEmbed(text.length, markerOf({ type: "textblock", id: "two", spans: [] })); });
+
+  expect(refusalOf(merging(document, update))).toMatchObject({ error: "InvalidParams", message: expect.stringContaining("attribute spans") as unknown });
 });
 
 test("[PROSE-34] of two links that a letter has, it has the one whose key sorts last", () => {

@@ -2,7 +2,7 @@ import type { Attrs, Mark, Node, NodeType } from "prosemirror-model";
 import * as Y from "yjs";
 import { idsAt, yjsOf } from "./again.js";
 import { KIND, SPANS } from "./names.js";
-import { ATOM_NAMES, type AtomName, type BlockName, type DocSchema, isRecord, type MarkName, schema, type SpanMark, type TablePart } from "./schema.js";
+import { ATOM_NAMES, type AtomName, type BlockName, type DocSchema, isRecord, type MarkName, schema, type SpanMark, type SpanName, type TablePart } from "./schema.js";
 import { isSpanName, type Spanned, stretchesIn } from "./spans.js";
 import { unreadable, valid } from "./unreadable.js";
 
@@ -38,7 +38,7 @@ export interface Run {
 /** Whether a mark is an attribute of letters in a Yjs text. */
 const isFormat = (name: string): name is Exclude<MarkName, SpanMark> => Object.hasOwn(schema.marks, name) && !isSpanName(name);
 
-const isSpanMark = (name: string): name is SpanMark => Object.hasOwn(schema.marks, name) && isSpanName(name);
+const isSpanMark = (name: SpanName): name is SpanMark => Object.hasOwn(schema.marks, name);
 
 /** What a marker can be of. `end` is that of a table. */
 export type MarkerName = BlockName | TablePart;
@@ -175,7 +175,7 @@ const markedBy = ([marker, spans = []]: [Y.Map<unknown>, Spanned | undefined], t
   if (marker.has(SPANS)) throw unreadable(`attribute ${SPANS} in a text`);
   const attrs = attrsOf([...marker.entries()].filter(([name]) => name !== TYPE), type);
   const covers = spans.filter(({ kind }) => kind !== "link");
-  return covers.length === 0 || type.spec.attrs?.[SPANS] === undefined ? attrs : { ...attrs, [SPANS]: covers };
+  return covers.length === 0 ? attrs : { ...attrs, [SPANS]: covers };
 };
 
 const made = (run: Run, into: DocSchema): Node => {
