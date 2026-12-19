@@ -1,7 +1,7 @@
 import { proseModel, runsIn } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { type Kept, linesOf, personAt, save, writtenAs } from "./support/prose-live.ts";
+import { editedIn, idsOf, type Kept, linesOf, personAt, save, writtenAs } from "./support/prose-live.ts";
 
 const TABLE = ["| a | b |", "|---|---|", "| c | d |", "| e | f |"];
 
@@ -61,4 +61,16 @@ test("[PROSE-25] a row that comes back when its table is gone leaves its words a
   const document = writtenAs(["before", "", ...TABLE, "", "after"].join("\n"));
 
   expect(undone(document, [removeRow(1), restoreWithout]).toSorted()).toStrictEqual(["before", "c", "d"]);
+});
+
+/** The Store writes the table anew, and an agent adds a line to the first cell of a row. */
+const lineAdded = (document: Kept): void => {
+  writeAnew(document);
+  editedIn(document, { op: "insert", at: { blocks: [idsOf(document)[1] ?? ""], row: 2, col: 1 }, side: "end", content: { markdown: "\n\nmore" } });
+};
+
+test("[PROSE-25] a cell that a person removed comes back after the whole cell before it, though an agent added a line to that one", () => {
+  const document = writtenAs(["before", "", ...TABLE, "", "after"].join("\n"));
+
+  expect(undone(document, [removeColumn(1), lineAdded])).toStrictEqual(["before", "| a | b |", "|---|---|", "| c<br><br>more | d |", "| e | f |", "after"]);
 });

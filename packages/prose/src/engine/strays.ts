@@ -6,25 +6,22 @@ import { blockOf, groupsIn } from "../model/nested.js";
 import { byKey, lastUpTo } from "../model/ranges.js";
 import { rootsOf } from "../model/roots.js";
 
-interface Part {
-  holds: readonly string[];
-  /** What it can stand before in a table. */
-  before: readonly string[];
-}
+const CELL = ["cell", "row", "end"];
 
-const PARTS = new Map<string, Part>([
-  ["row", { holds: ["cell", "textblock"], before: ["row", "end"] }],
-  ["cell", { holds: ["textblock"], before: ["cell", "row", "end"] }],
+/** What a row or a cell can stand before in a table. */
+const BEFORE = new Map<string, readonly string[]>([
+  ["row", ["row", "end"]],
+  ["cell", CELL],
 ]);
 
-/** What some runs are that a row or a cell outside every table begins, or nothing for a block. */
-const partOf = ([run]: readonly Run[]): Part | undefined => (run === undefined ? undefined : PARTS.get(typeIn(run)));
+/** What the row or cell outside every table that some runs begin can stand before, or nothing for a block. */
+const beforeOf = ([run]: readonly Run[]): readonly string[] | undefined => (run === undefined ? undefined : BEFORE.get(typeIn(run)));
 
-/** The blocks of a text, with each row and cell outside every table that a merge brought as one with what it holds. */
+/** The blocks of a text, with each cell outside every table that a merge brought as one with the text it holds. */
 const sectionsOf = (groups: readonly Run[][], isBrought: (run: Run) => boolean): Run[][] =>
   groups.reduce<Run[][]>((sections, group) => {
     const last = sections.at(-1) ?? [];
-    const isHeld = group.every((run) => partOf(last)?.holds.includes(typeIn(run)) === true) && [...last, ...group].every(isBrought);
+    const isHeld = beforeOf(last) === CELL && group.every((run) => typeIn(run) === "textblock") && [...last, ...group].every(isBrought);
     if (isHeld) group.forEach((run) => { last.push(run); });
     else sections.push([...group]);
     return sections;
@@ -41,7 +38,7 @@ interface Standing {
 const standingBefore = (text: Y.Text, { letters, runs, moved }: Standing): ((id: Y.ID) => Run | undefined) => {
   const [yjs, rootOf] = [yjsOf(text), rootsOf(yjsOf(text))];
   const standing = new Map(letters.map(({ id, at }) => [keyOf(rootOf(id)), lastUpTo(runs, [at, ({ start }) => start])]));
-  const runOf = (item: Y.Item): Run | undefined => idsOf(item).map((id) => standing.get(keyOf(rootOf(id)))).findLast((run) => run !== undefined && !moved.has(run));
+  const runOf = (item: Y.Item): Run | undefined => idsOf(item).flatMap((id) => standing.get(keyOf(rootOf(id))) ?? []).findLast((run) => !moved.has(run));
   return (id) => {
     let item = itemOf(yjs, id);
     while (item !== null && runOf(item) === undefined) item = item.left;
@@ -49,10 +46,19 @@ const standingBefore = (text: Y.Text, { letters, runs, moved }: Standing): ((id:
   };
 };
 
+/** Where the marker of a run is in its text. */
+const markerAt = ({ start, ops }: Run): number => start + lengthOf(ops);
+
+/** A section with what it can stand before, if it is a row or a cell outside every table. */
+const strayOf = (section: Run[]): [Run[], readonly string[]][] => {
+  const before = beforeOf(section);
+  return before === undefined ? [] : [[section, before]];
+};
+
 /** The run that a row or a cell goes before in the table of the run it stood after, if that is in one. */
-const placeAfter = (groups: readonly Run[][], [stray, run]: [readonly Run[], Run | undefined]): Run | undefined => {
+const placeAfter = (groups: readonly Run[][], [before, run]: [readonly string[], Run | undefined]): Run | undefined => {
   const group = groups.find((runs) => runs.some((each) => each === run)) ?? [];
-  return group.slice(group.findIndex((each) => each === run) + 1).find((each) => partOf(stray)?.before.includes(typeIn(each)) === true);
+  return group.slice(group.findIndex((each) => each === run) + 1).find((each) => before.includes(typeIn(each)));
 };
 
 /**
@@ -63,11 +69,13 @@ const placeAfter = (groups: readonly Run[][], [stray, run]: [readonly Run[], Run
 export const straysHomed = (text: Y.Text, isNew: (id: Y.ID) => boolean): readonly Node[] => {
   const groups = groupsIn(text);
   const [letters, runs] = [lettersIn(text), groups.flat()];
-  const markersOf = (of: readonly Run[]): Y.ID[] => of.flatMap(({ start, ops }) => letters.slice(start + lengthOf(ops)).slice(0, 1)).map(({ id }) => id);
-  const sections = sectionsOf(groups, (run) => markersOf([run]).some(isNew));
-  const strays = sections.filter((section) => partOf(section) !== undefined);
-  const before = standingBefore(text, { letters, runs, moved: new Set(strays.flat()) });
-  const places = new Map(strays.map((stray) => [stray, markersOf(stray).map((id) => placeAfter(groups, [stray, before(id)]))[0]]));
+  const markerOf = (run: Run): Letter[] => letters.slice(markerAt(run), markerAt(run) + 1);
+  const brought = new Set(letters.filter(({ id }) => isNew(id)).map(({ at }) => at));
+  const sections = sectionsOf(groups, (run) => brought.has(markerAt(run)));
+  const parts = new Map(sections.flatMap(strayOf));
+  const strays = [...parts.keys()];
+  const standing = standingBefore(text, { letters, runs, moved: new Set(strays.flat()) });
+  const places = new Map([...parts].map(([stray, before]) => [stray, stray.flatMap(markerOf).map(({ id }) => placeAfter(groups, [before, standing(id)]))[0]]));
   const homes = byKey(strays, (stray) => places.get(stray));
   const withStrays = (section: readonly Run[]): Run[] => section.flatMap((run) => [...(homes.get(run) ?? []).flat(), run]);
   return sections
