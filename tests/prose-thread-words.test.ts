@@ -116,7 +116,7 @@ test("[PROSE-35] a block written anew keeps a thread on words that change in two
 test("[PROSE-41] a block written anew as another kind keeps the threads on it and nothing else said of it", () => {
   const spans = [{ kind: "comment", fields: { thread: "t1" } }, { kind: "set", fields: { s: "s0001", by: "agent", name: null, to: { kind: "heading" } } }];
   const doc = schema.node("doc", null, [schema.nodes.textblock.create({ id: "a0", spans }, schema.text("words")), schema.nodes.textblock.create({ id: "a1" }, schema.text("after"))]);
-  const rewritten = ["---", "new words"].map((markdown) => done(doc, { op: "replace", target: { blocks: ["a0"] }, content: { markdown }, force: true }).doc.child(0).attrs.spans);
+  const rewritten = ["---", "new words"].map((markdown): unknown => done(doc, { op: "replace", target: { blocks: ["a0"] }, content: { markdown }, force: true }).doc.child(0).attrs.spans);
 
   expect(rewritten).toStrictEqual([[spans[0]], [spans[0]]]);
 });
