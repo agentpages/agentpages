@@ -4,6 +4,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
 permissions:
   contents: read
 concurrency:
@@ -11,8 +13,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   plan:
+    if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-latest
     outputs:
+      base: ${{ steps.plan.outputs.base }}
       shards: ${{ steps.plan.outputs.shards }}
       has_shards: ${{ steps.plan.outputs.has_shards }}
     steps:
@@ -26,11 +30,15 @@ jobs:
           key: mutation-${{ github.run_id }}
           restore-keys: mutation-
       - id: plan
-        name: Share the source files out over shards that take equally long
+        name: Share the mutants to test out over shards that take equally long
         env:
-          MUTATION_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          shards=$(pnpm --silent test:mutation:plan)
+          if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then base=""
+          else base="origin/main"; fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          shards=$(MUTATION_BASE="$base" pnpm --silent test:mutation:plan)
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           if [ "$shards" = "[]" ]; then
             echo "has_shards=false" >> "$GITHUB_OUTPUT"
@@ -48,13 +56,15 @@ jobs:
     if: ${{ needs.plan.outputs.has_shards == 'true' }}
     name: mutation ${{ strategy.job-index }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         sources: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/install
       - uses: actions/cache/restore@v4
         with:
@@ -63,6 +73,7 @@ jobs:
           restore-keys: mutation-
       - env:
           SOURCES: ${{ matrix.sources }}
+          MUTATION_BASE: ${{ needs.plan.outputs.base }}
         run: pnpm test:mutation $SOURCES
       - uses: actions/upload-artifact@v4
         if: always()
@@ -70,17 +81,53 @@ jobs:
           name: learned-${{ strategy.job-index }}
           path: reports/mutation/learned
           overwrite: true
-          retention-days: 1
+          retention-days: 14
   remember:
-    if: ${{ !cancelled() && needs.quick.result == 'success' }}
+    if: ${{ !cancelled() && needs.quick.result == 'success' && github.event_name != 'push' }}
     needs: [quick, mutation]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: reports/mutation/known
+          key: mutation-${{ github.run_id }}
+          restore-keys: mutation-
       - uses: actions/download-artifact@v4
         with:
           pattern: learned-*
           merge-multiple: true
           path: reports/mutation/known
+      - uses: actions/cache/save@v4
+        with:
+          path: reports/mutation/known
+          key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
+  store:
+    name: remember what the pull request learned
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: reports/mutation/known
+          key: mutation-${{ github.run_id }}
+          restore-keys: mutation-
+      - name: Take the outcomes from the last run of the merged pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha')
+          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow CI --commit "$head" --event pull_request --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.name | startswith("learned-"))] | length')
+          echo "Run $run of ${head:0:8} learned in $count shards."
+          mkdir -p reports/mutation/known
+          if [ "$count" -gt 0 ]; then
+            gh run download "$run" -R "$GITHUB_REPOSITORY" --pattern 'learned-*' --dir learned
+            for shard in learned/*/; do cp -R "$shard." reports/mutation/known/; done
+          fi
       - uses: actions/cache/save@v4
         with:
           path: reports/mutation/known
@@ -100,8 +147,10 @@ jobs:
       - run: pnpm test:browser
   check:
     if: always()
-    needs: [plan, quick, mutation, browser]
+    needs: [plan, quick, mutation, store, browser]
     runs-on: ubuntu-latest
     steps:
       - name: Every part of pnpm check and the browser tests passed
-        run: test "${{ needs.plan.result }}" = success && test "${{ needs.quick.result }}" = success && (test "${{ needs.mutation.result }}" = success || test "${{ needs.mutation.result }}" = skipped) && test "${{ needs.browser.result }}" = success
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")'
