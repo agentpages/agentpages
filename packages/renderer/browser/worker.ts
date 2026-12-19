@@ -122,7 +122,7 @@ const render = async (browser: Browser, task: Task): Promise<void> => {
       scrollTo: (y) => root.evaluate((_, top) => { scrollTo({ top, behavior: "instant" }); }, y),
       measure: () => root.evaluate(({ scrollWidth, scrollHeight }) => ({ width: scrollWidth, height: scrollHeight })),
       showBlock: showingBlocks(page, task.viewport),
-      capture: await capturing(browser, { page, ...task }),
+      ...(await capturing(browser, { page, ...task })),
     },
     { ...task, watch },
   );

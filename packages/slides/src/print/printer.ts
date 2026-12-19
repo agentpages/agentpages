@@ -1,11 +1,15 @@
 import { make } from "@agentpages/parts";
 import { MAX_INSPECTED, type Printout, type ViewPrintParams } from "@agentpages/protocol";
 import { SlideView } from "../draw/slide-view.js";
+import { wordsOf } from "../draw/words.js";
 import type { Holder, StillSlide } from "../still/held.js";
 import { drawStill, showAt, stillPlace, type StillSource } from "../still/still.js";
 import { lossesOf } from "./losses.js";
 import { pose } from "./poster.js";
 import { soften } from "./soft.js";
+
+const notesOf = ({ number, notes }: StillSlide): HTMLElement =>
+  make("aside", { children: [make("h2", { children: [`Notes to slide ${String(number)}`] }), ...notes.map((words) => make("p", { children: wordsOf(words) }))] });
 
 /** Lays the slides of a deck out for a file: each on a sheet of its own size, one under the other, in place of all else. */
 export class Printer {
@@ -20,16 +24,17 @@ export class Printer {
   async print(asked: ViewPrintParams): Promise<Printout> {
     const deck = await this.#from.holder.deck;
     const { seq, slides, canvas } = deck;
-    const { part } = asked;
+    const { part, notes } = { notes: false, ...asked };
     const sheets = slides.filter(({ id, isSkipped }) => (part === undefined ? !isSkipped : id === part));
     const left = part === undefined ? slides.filter(({ isSkipped }) => isSkipped) : [];
     this.#open(deck, sheets);
     await sheets.reduce<Promise<void>>(async (before, slide) => {
       await before;
       const view = await this.#lay(deck, slide);
-      await soften(view.section);
+      if (asked.as === "pdf") await soften(view.section);
+      if (notes && slide.notes.length > 0) this.element.append(notesOf(slide));
     }, Promise.resolve());
-    return { seq, parts: slides.map(({ id }) => id).slice(0, MAX_INSPECTED), sheets: sheets.map(({ id }) => id), sheet: canvas, losses: lossesOf({ sheets, left }) };
+    return { seq, parts: slides.map(({ id }) => id).slice(0, MAX_INSPECTED), sheets: sheets.map(({ id }) => id), sheet: canvas, losses: lossesOf(asked, { sheets, left }) };
   }
 
   /** A browser prints only the destinations that links of the page itself name, and those of a slide are in its shadow. */

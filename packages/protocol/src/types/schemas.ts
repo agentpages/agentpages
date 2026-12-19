@@ -17,7 +17,7 @@ import {
 import { sealed } from "../common/seal.js";
 import type { Schema } from "../common/validate.js";
 import { htmlEntries, newHtmlEntries } from "../pages/schemas.js";
-import { PDF_FORMAT } from "./constants.js";
+import { PDF_FORMAT, PNG_FORMAT } from "./constants.js";
 import type { TypesTools } from "./tools.js";
 import type { TypeContent, TypeGuides, TypeInfo } from "./types.js";
 
@@ -29,7 +29,7 @@ const DataSchema: Raw<Collection> = v.object({ schema: JsonObjectSchema });
 
 const exportsOf = (mimeType: Raw<string>): Raw<TypeInfo["exports"]> =>
   mapOf({
-    key: told(v.pipe(v.string(), v.regex(ID_PATTERN), v.notValue(PDF_FORMAT)), `1 to 128 letters, digits, _ or -, and not "${PDF_FORMAT}", which every page has already`),
+    key: told(v.pipe(v.string(), v.regex(ID_PATTERN), v.notValues([PDF_FORMAT, PNG_FORMAT])), `1 to 128 letters, digits, _ or -, and not "${PDF_FORMAT}" or "${PNG_FORMAT}", which every page has already`),
     value: v.object({ title: NameSchema, mimeType, extension: v.string() }),
   });
 

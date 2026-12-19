@@ -1,3 +1,4 @@
+import type { ViewPrintParams } from "@agentpages/protocol";
 import { beforeEach, expect, test, vi } from "vitest";
 import { paint } from "../support/painted.ts";
 import { cuts, fills } from "../support/pictures.ts";
@@ -16,13 +17,13 @@ const opened = async (html: string): Promise<ViewedDeck> => {
 };
 
 /** The slide of a file, which is laid out from this html. */
-const slideOf = async (html: string): Promise<HTMLElement> => {
+const slideOf = async (html: string, as: ViewPrintParams["as"] = "pdf"): Promise<HTMLElement> => {
   const deck = await opened(html);
-  await deck.print({});
+  await deck.print({ as });
   return sectionIn(deck, ".sheets");
 };
 
-const printed = (html: string): Promise<HTMLElement> => slideOf(`<section>${html}</section>`);
+const printed = (html: string, as?: ViewPrintParams["as"]): Promise<HTMLElement> => slideOf(`<section>${html}</section>`, as);
 
 const layersIn = (slide: Element): HTMLElement[] => [...slide.querySelectorAll<HTMLElement>(".behind")];
 
@@ -77,6 +78,10 @@ test.each([
   ["a drawing of plain colours", `<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#ff0000"/><text>Words</text></svg>`],
 ])("[DECK-92] %s stays a drawing", async (_, html) => {
   expect(changedIn(await printed(html))).toStrictEqual([[], []]);
+});
+
+test("[DECK-91] in a PNG nothing is moved to a layer", async () => {
+  expect(changedIn(await printed(`<div style="${SHADOW};${FADE}"><p style="${GLOW}">Card</p></div>`, "png"))).toStrictEqual([[], []]);
 });
 
 test("[DECK-92] what is blurred is a picture already", async () => {
@@ -153,7 +158,7 @@ test("[DECK-92] a drawing with a soft shadow has its shadow in a picture under i
   const deck = await opened(`<section><svg viewBox="0 0 100 50" style="width:100px;height:50px;border-radius:8px;${SHADOW}"><text>Diagram</text></svg></section>`);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(3, 5, 100, 50));
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(40, 70, 100, 50));
-  await deck.print({});
+  await deck.print({ as: "pdf" });
   const slide = sectionIn(deck, ".sheets");
   const [layer, svg] = [layerIn(slide), inside(slide, "svg")];
 
@@ -186,7 +191,7 @@ test("[DECK-92] a fade over other fills that is behind a whole slide is one JPEG
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(1080);
   Object.assign(HTMLImageElement.prototype, { decode(this: HTMLImageElement) { drawings.push(decodeURIComponent(this.src)); return Promise.resolve(); } });
   Object.assign(HTMLCanvasElement.prototype, { toDataURL(this: HTMLCanvasElement, ...made: unknown[]) { return `data:${[this.width, this.height, cuts.length, ...made].join(" ")}`; } });
-  await deck.print({});
+  await deck.print({ as: "pdf" });
   const [slide, drawn] = [sectionIn(deck, ".sheets"), drawings.join("")];
 
   expect(drawn).toMatch(/^data:image\/svg\+xml,<svg [^>]*width="1920" height="1080"><foreignObject width="1920" height="1080"><div /u);

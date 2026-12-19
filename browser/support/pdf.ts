@@ -40,10 +40,12 @@ const wordsDrawn = (objects: Objects, drawing: string): string => {
   return Array.from(drawn, ([, id = "", shown = ""]) => {
     const font = fontOf(id);
     return Array.from(shown.matchAll(/<(\w+)> Tj/gu), ([, glyphs = ""]) => read(glyphs, font)).join("");
-  }).join("");
+  })
+    .join("")
+    .normalize("NFKC");
 };
 
-/** The words that Chromium printed into a PDF, in the order it drew them. */
+/** The words that Chromium printed into a PDF, in the order it drew them, with ligatures such as ﬁ as their letters. */
 export const wordsOf = (pdf: Uint8Array): string => {
   const objects = objectsIn(pdf);
   return wordsDrawn(objects, [...objects.values()].join("\n"));

@@ -533,3 +533,25 @@ main {
     transition: none !important;
   }
 }
+
+.downloads {
+  position: relative;
+}
+
+.downloads summary {
+  cursor: pointer;
+  padding: 0 6px;
+  line-height: 32px;
+}
+
+.downloads [role="group"] {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 8px var(--shade);
+}

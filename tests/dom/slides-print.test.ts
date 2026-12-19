@@ -20,7 +20,9 @@ const deckWith = async (html: string, said: Viewing = {}): Promise<ViewedDeck> =
   return deck;
 };
 
-const printOf = async (deck: ViewedDeck, asked: ViewPrintParams = {}): Promise<Printout> => {
+const PDF: ViewPrintParams = { as: "pdf" };
+
+const printOf = async (deck: ViewedDeck, asked: ViewPrintParams = PDF): Promise<Printout> => {
   const printout = await deck.print(asked);
   if (printout === undefined) throw new Error("The deck was not laid out.");
   return printout;
@@ -53,11 +55,11 @@ test("[VIEW-21] [DECK-91] a deck is laid out as a show has it, each slide on a s
 test("[DECK-91] a slide that is named is laid out alone, skipped or not, in place of what was laid out before", async () => {
   const deck = await deckWith(THREE, { outline: SKIPPING, set: { size: "4:3" } });
   await printOf(deck);
-  const printout = await printOf(deck, { part: "s2" });
+  const printout = await printOf(deck, { as: "png", part: "s2" });
 
   expect(printout).toMatchObject({ sheets: ["s2"], sheet: { width: 1440, height: 1080 }, losses: [] });
   expect(sheetsIn(deck)).toStrictEqual(["Two"]);
-  expect(await printOf(deck, { part: "s9" })).toMatchObject({ parts: ["s1", "s2", "s3"], sheets: [], losses: [] });
+  expect(await printOf(deck, { as: "png", part: "s9" })).toMatchObject({ parts: ["s1", "s2", "s3"], sheets: [], losses: [] });
 });
 
 test("[DECK-92] every sheet can be led to", async () => {
@@ -81,9 +83,17 @@ test("[DECK-92] a slide is as large as its sheet, and has its styles in a drawin
 
 test("[VIEW-21] a view that lays its page out names the first 100 parts of many, and misses nothing of a slide that nobody wrote", async () => {
   const deck = await deckWith("<section></section>", { outline: Array.from({ length: 101 }, (_, at) => ({ id: `s${at + 1}`, kind: "slide" })) });
-  const { parts, losses } = await printOf(deck, { part: "s2" });
+  const { parts, losses } = await printOf(deck, { as: "png", part: "s2" });
 
   expect([parts.length, parts.at(-1), losses]).toStrictEqual([100, "s100", []]);
+});
+
+test("[DECK-93] the notes of a slide follow it when they are asked for", async () => {
+  const deck = await deckWith(THREE);
+  const { sheets, losses } = await printOf(deck, { as: "pdf", notes: true });
+
+  expect([sheets, losses]).toStrictEqual([["s1", "s2", "s3"], []]);
+  expect(sheetsIn(deck)).toStrictEqual(["One", "<h2>Notes to slide 1</h2><p>First <b>note</b></p><p>Second</p>", "Two", "Three"]);
 });
 
 const ALL = `<section transition="push"><video src="file:arches"></video><frame page="${PAGE_ID}"></frame><p enter="fade">A <a href="https://example.com">link</a></p></section>
@@ -98,6 +108,7 @@ test("[DECK-95] what a file does not show is said, with the slides that have it"
   const deck = await deckWith(ALL);
 
   expect((await printOf(deck)).losses).toStrictEqual(["Notes are left out: slide 3 (s3).", ...ON_ALL]);
+  expect((await printOf(deck, { as: "png" })).losses).toStrictEqual(["Notes are left out: slide 3 (s3).", ...ON_ALL, "Links do not open in a picture: slides 1 (s1), 2 (s2), 3 (s3)."]);
 });
 
 test.each([[20, ""], [21, " and 1 more"]])("[DECK-95] of %i slides with the same loss the first 20 are named", async (count, others) => {
@@ -161,7 +172,7 @@ test("[DECK-94] a video that failed already holds nothing up, and one whose pict
   vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(2);
   showPictures({ canDraw: false });
 
-  expect([failed, await deck.print({}), picturesIn(deck, "poster")]).toStrictEqual([[null], undefined, [null]]);
+  expect([failed, await deck.print(PDF), picturesIn(deck, "poster")]).toStrictEqual([[null], undefined, [null]]);
 });
 
 test("[DECK-94] a video whose file is not there holds nothing up", async () => {
@@ -172,7 +183,7 @@ test("[DECK-94] a video whose file is not there holds nothing up", async () => {
 });
 
 test("[VIEW-21] a view that cannot show a deck lays out nothing", async () => {
-  const { result } = await askWithoutDeck("agentpages/view/print", {});
+  const { result } = await askWithoutDeck("agentpages/view/print", { as: "pdf" });
 
   expect(result).toStrictEqual({ seq: 0, parts: [], sheets: [], sheet: { width: 1, height: 1 }, losses: [] });
 });

@@ -75,7 +75,7 @@ test("[TOOLS-3] the Store lists a tool exactly when it advertises the features t
   const { state, files } = ADVERTISED;
   const always = [...PAGE_TOOLS, ...COMMENT_TOOLS, ...TYPE_TOOLS];
 
-  expect(new Set(world().tools)).toStrictEqual(new Set([...always, ...STATE_TOOLS, ...FILE_TOOLS]));
+  expect(new Set(world().tools)).toStrictEqual(new Set([...always, ...STATE_TOOLS, ...FILE_TOOLS, "pages_export"]));
   expect(new Set(tools({}))).toStrictEqual(new Set(always));
   expect(new Set(tools({ state }))).toStrictEqual(new Set([...always, ...STATE_TOOLS]));
   expect(new Set(tools({ files }))).toStrictEqual(new Set([...always, ...FILE_TOOLS]));

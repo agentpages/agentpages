@@ -34,6 +34,7 @@
   "dependencies": {
     "@agentpages/protocol": "workspace:^",
     "@agentpages/server": "workspace:^",
+    "jszip": "^3.10.2",
     "playwright-core": "1.65.2"
   },
   "devDependencies": {

@@ -20,9 +20,14 @@ export interface Inspection {
 }
 
 /** What to lay a page out for. Without `part`, all that a person is shown of it. */
-export interface ViewPrintParams {
-  part?: string;
-}
+export type ViewPrintParams =
+  | {
+      as: "pdf";
+      part?: string;
+      /** Adds what is written beside the parts. */
+      notes?: true;
+    }
+  | { as: "png"; part?: string };
 
 /** A page laid out for a file: each part on a sheet, one under the other. */
 export interface Printout extends Pick<Inspection, "seq" | "parts"> {

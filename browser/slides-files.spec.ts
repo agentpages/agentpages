@@ -1,14 +1,16 @@
 import { expect, type Page } from "@playwright/test";
+import JSZip from "jszip";
+import { readFile } from "node:fs/promises";
 import type { Deployment } from "../tests/support/agent.ts";
 import { deckOf } from "../tests/support/trial-decks.ts";
 import { publishDeck } from "./support/deck.ts";
 import { jpegsOf, pagesOf } from "./support/pdf.ts";
-import { type Printed, printedOf } from "./support/printing.ts";
+import { type Printed, printedOf, type ToPrint } from "./support/printing.ts";
 import { test } from "./support/test.ts";
 import { PHOTO } from "./support/typed-page.ts";
 
-/** The PDF of a page, which there must be. */
-const madeOf = async (command: Deployment, asked: { pageId: string; part?: string }): Promise<Printed> => {
+/** The file of a page, which there must be. */
+const madeOf = async (command: Deployment, asked: ToPrint): Promise<Printed> => {
   const made = await printedOf(command, asked);
   if (!("bytes" in made)) throw new Error(String(made.message));
   return made;
@@ -105,19 +107,50 @@ const middleOf = (page: Page, picture: Uint8Array): Promise<number[]> =>
     return [...(context?.getImageData(0, 0, 1, 1).data ?? [])].slice(0, 3);
   }, [Buffer.from(picture).toString("base64"), picture[0] === 0xff ? "image/jpeg" : "image/png"] as const);
 
-test("[DECK-94] [DECK-95] a video without a poster is its first picture", async ({ command, page }) => {
+test("[DECK-94] [DECK-95] a video without a poster is its first picture, in a PDF and in a PNG", async ({ command, page }) => {
   const arches = { mimeType: "video/webm", blob: await filmed(page) };
   const { pageId } = await publishDeck(command, { html: `<section><video src="file:arches" style="position:absolute;left:0px;top:0px;width:1920px;height:1080px"></video></section>`, photos: { dusk: PHOTO, arches } });
   const pdf = await madeOf(command, { pageId });
+  const { files } = await JSZip.loadAsync((await madeOf(command, { pageId, format: "png", part: "s1" })).bytes);
+  const [png] = await Promise.all(Object.values(files).map((file) => file.async("uint8array")));
+  if (png === undefined) throw new Error("No PNG in the ZIP.");
+  const [red, green, blue] = await middleOf(page, png);
 
   expect(pagesOf(pdf.bytes)).toMatchObject([{ pictures: 1 }]);
   expect(pdf.losses).toEqual(["Videos are still pictures without sound: slide 1 (s1)."]);
+  expect(Number(green) - Number(red) - Number(blue)).toBeGreaterThan(100);
+});
+
+test("[DECK-93] notes follow their slide, on as many pages as they take, at the size of the deck", async ({ command }) => {
+  const line = "Pause here and let them read. ";
+  const { pageId } = await publishDeck(command, { html: `<section><h1>One</h1><aside><p>${line.repeat(120)}</p></aside></section><section><h1>Two</h1></section>`, set: { size: "4:3" } });
+  const { bytes, losses } = await madeOf(command, { pageId, notes: true });
+  const pages = pagesOf(bytes);
+  const [slide, ...rest] = pages.map(({ words }) => words);
+  const notes = rest.slice(0, -1);
+
+  expect(new Set(pages.map(({ size }) => size.join("x")))).toEqual(new Set(["1080x810"]));
+  expect([slide, rest.at(-1), losses]).toEqual(["One", "Two", []]);
+  expect(notes.length).toBeGreaterThan(1);
+  expect(notes.join("").replaceAll(/\s/gu, "")).toBe(`Notes to slide 1${line.repeat(120)}`.replaceAll(/\s/gu, ""));
 });
 
 const COLOURS = `
 <section style="background:#cc0000"><p>Red <a href="https://example.com">there</a></p></section>
 <section style="background:#00cc00"><p>Green</p></section>
 <section style="background:#0000cc"><p>Blue</p></section>`;
+
+test("[DECK-96] [DECK-95] [VIEW-21] the PNG of every slide of a show come in a ZIP, in order and at the size of the deck", async ({ command, page }) => {
+  const { pageId } = await publishDeck(command, { html: COLOURS, ...SKIPPING });
+  const { bytes, mimeType, losses } = await madeOf(command, { pageId, format: "png" });
+  const { files } = await JSZip.loadAsync(bytes);
+  const pngs = await Promise.all(Object.values(files).map((file) => file.async("nodebuffer")));
+
+  expect([mimeType, Object.keys(files)]).toEqual(["application/zip", ["001.png", "002.png"]]);
+  expect(pngs.map((png) => [png.readUInt32BE(16), png.readUInt32BE(20)])).toEqual([[1920, 1080], [1920, 1080]]);
+  expect(await Promise.all(pngs.map((png) => middleOf(page, png)))).toEqual([[204, 0, 0], [0, 0, 204]]);
+  expect(losses).toEqual(["Left out, as in a show: slide 2 (s2).", "Links do not open in a picture: slide 1 (s1)."]);
+});
 
 test("[DECK-91] [DECK-97] a slide that is named has a file of its own, skipped or not, and one that is not there has none", async ({ command }) => {
   const { pageId } = await publishDeck(command, { html: COLOURS, ...SKIPPING });
@@ -140,4 +173,25 @@ test("[DECK-91] [DECK-92] a deck that a model made is whole in a PDF: each slide
 
   expect(pages).toHaveLength(html.split("<section").length - 1);
   expect(pages.every(({ size, words }) => size.join("x") === "1440x810" && words.length > 20 && !words.includes("\u{FFFD}"))).toBe(true);
+});
+
+test("[FILES-15] [FILES-19] [DECK-93] [DECK-96] someone who may only read a deck downloads it as a PDF, a PDF with its notes, and the PNG of each slide", async ({ command, browser }) => {
+  const deck = await publishDeck(command, { html: REPORT, ...SKIPPING });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(await deck.share());
+  const view = page.frameLocator("iframe");
+  await view.locator(".box section").waitFor();
+  await view.getByText("Download", { exact: true }).click();
+  const save = async (title: string): Promise<[string, Buffer]> => {
+    const [download] = await Promise.all([page.waitForEvent("download"), view.getByRole("button", { name: title, exact: true }).click()]);
+    return [download.suggestedFilename(), await readFile(await download.path())];
+  };
+  const [pdf, notes, png] = [await save("PDF"), await save("PDF with notes"), await save("PNG")];
+  await context.close();
+
+  expect([pdf[0], notes[0], png[0]]).toStrictEqual(["Slides.pdf", "Slides.pdf", "Slides.zip"]);
+  expect([pagesOf(pdf[1]).length, pagesOf(notes[1]).length]).toStrictEqual([2, 3]);
+  expect(pagesOf(notes[1])[1]?.words).toBe("Notes to slide 1Say hello first.");
+  expect(Object.keys((await JSZip.loadAsync(png[1])).files)).toStrictEqual(["001.png", "002.png"]);
 });

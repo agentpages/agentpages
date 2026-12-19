@@ -9,7 +9,7 @@ import type { ConvertMethods, DownloadMethods } from "./methods.js";
 
 type ConvertTools = ToolsOf<ConvertMethods>;
 
-const downloading = { format: IdSchema, part: v.exactOptional(IdSchema) };
+const downloading = { format: IdSchema, part: v.exactOptional(IdSchema), notes: v.exactOptional(v.literal(true)) };
 const losses = v.array(v.string());
 const downloaded = v.object({ blob: Base64Schema, mimeType: NameSchema, losses });
 const exporting = { opId: OpIdSchema, fileId: IdSchema, name: NameSchema, ...downloading };

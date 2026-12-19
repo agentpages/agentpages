@@ -1,4 +1,4 @@
-import type { Fault, Files } from "@agentpages/client";
+import { type Files, reasonOf, saveDownload } from "@agentpages/client";
 import { DOC_EXPORTS, DOC_FORMATS, DOC_IMPORT, PDF_FORMAT, type Timers } from "@agentpages/protocol";
 import { freshId } from "@agentpages/prose";
 import type { Shelf } from "../../shelf/shelf.js";
@@ -29,24 +29,10 @@ const formatOf = (format: (typeof DOC_FORMATS)[number]): Format => {
 
 const DOWNLOADS: readonly Format[] = [...DOC_FORMATS.map(formatOf), { format: PDF_FORMAT, title: "PDF", extension: PDF_FORMAT }];
 
-/** Why a file was not made, in the words of the server when it has some. */
-const reasonOf = (fault: Fault): string => (fault.kind === "failure" ? fault.failure.message : "That did not work. Try again.");
-
-const said = (done: string, losses: readonly string[]): string => [done, ...losses].join(" ");
-
-const save = ({ bytes, name, type }: { bytes: Uint8Array; name: string; type: string }): void => {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
-  make("a", { attributes: { href: url, download: name } }).click();
-  URL.revokeObjectURL(url);
-};
-
 const download = async ({ format, extension }: Format, { files, shelf, tab }: FileSetup): Promise<string> => {
   const name = `${shelf.names().tabs.find((one) => one.id === tab())?.name ?? "Document"}.${extension}`;
   const got = await files.download({ format, part: tab() });
-  if (!got.ok) return reasonOf(got.fault);
-  const { bytes, mimeType, losses } = got.value;
-  save({ bytes, name, type: mimeType });
-  return said(`Downloaded ${name}.`, losses);
+  return got.ok ? saveDownload(got.value, name) : reasonOf(got.fault);
 };
 
 const imported = async (file: File, { files, random, open }: FileSetup): Promise<string> => {
@@ -56,7 +42,7 @@ const imported = async (file: File, { files, random, open }: FileSetup): Promise
   void files.delete(id);
   if (!made.ok) return reasonOf(made.fault);
   open(tab);
-  return said(`Imported ${file.name}.`, made.value.notices);
+  return [`Imported ${file.name}.`, ...made.value.notices].join(" ");
 };
 
 const picker = (act: (file: File) => void): HTMLInputElement => {
