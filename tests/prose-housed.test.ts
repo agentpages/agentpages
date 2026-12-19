@@ -91,3 +91,12 @@ test("[PROSE-34] [PROSE-35] of two markers with one thread, when someone splits 
 
   expect(refusalOf(asking(document, { ops: [{ op: "delete", target: { blocks: [first, second] }, force: true }] }))).toMatchObject({ code: "anchors_affected" });
 });
+
+test("[PROSE-34] [PROSE-35] of two markers with one thread, when someone removes the block of the first, the second has it no more", () => {
+  const document = twiceHoused();
+  const person = personAt(document);
+  writeEdit(person.text, docOf(person.text).delete(0, 5));
+  person.save();
+
+  expect(threadsOf(document)).toStrictEqual({});
+});

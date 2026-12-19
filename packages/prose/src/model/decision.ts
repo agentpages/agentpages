@@ -31,15 +31,14 @@ export const decisionWritten = (text: Y.Text, [edits, { origin }]: [readonly Tra
   }, origin);
 
 /**
- * Whether a decision on suggestions, and what undoes it, take no more than so many bytes each. It is made on a copy by the
- * same writer, for it cannot be made in parts.
+ * Whether a decision on suggestions, and what undoes it, take no more than so many bytes each. It is made on a copy, for it
+ * cannot be made in parts, and weighed before Yjs collects what it deleted, as an editor's undo keeps it.
  */
 export const canDecide = (text: Y.Text, [edits, most]: [readonly Transform[], number]): boolean => {
   const copy = new Y.Doc();
-  copy.clientID = yjsOf(text).clientID;
   Y.applyUpdate(copy, Y.encodeStateAsUpdate(yjsOf(text)));
-  let bytes = 0;
-  copy.on("update", (...[update, , , transaction]: [Uint8Array, unknown, Y.Doc, Y.Transaction]) => { bytes = Math.max(update.length, weightOf(transaction)); });
+  let weight = 0;
+  copy.on("afterTransaction", (transaction: Y.Transaction) => { weight = weightOf(transaction); });
   decisionWritten(copy.getText(TEXT), [edits, {}]);
-  return bytes <= most;
+  return weight <= most;
 };
