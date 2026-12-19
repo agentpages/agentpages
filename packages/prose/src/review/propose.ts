@@ -40,7 +40,6 @@ const stepProposed = (proposing: Proposing, { step, was, now }: Stepping): void 
 const wholeIn = ({ content, openStart, openEnd }: Slice): Node[] =>
   content.content.flatMap((node, at): Node[] => {
     const [start, end] = [at === 0 ? openStart : 0, at === content.childCount - 1 ? openEnd : 0];
-    if (node.isInline) return [];
     const held = wholeIn(new Slice(node.content, Math.max(0, start - 1), Math.max(0, end - 1)));
     return start + end === 0 ? [node, ...held] : held;
   });

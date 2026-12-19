@@ -24,7 +24,7 @@ export interface Proposing {
 
 /** Where a place of the edited document is in the suggestion: after what is kept right before it, or before that. */
 export const placeIn = ({ kept }: Pick<Proposing, "kept">, [pos, side]: [number, -1 | 1]): number =>
-  kept.reduce((place, { at, size }) => (at < pos || (at === pos && side > 0) ? place + size : place), pos);
+  kept.reduce((place, { at, size }) => (at < pos || (at === pos && side === 1) ? place + size : place), pos);
 
 const isOwn = (node: Node, by: AuthoredSuggestion): boolean => coversIn(node).some((cover) => cover.kind === "ins" && isBy(by)(cover));
 
@@ -36,7 +36,7 @@ const isGone = (node: Node, by: AuthoredSuggestion): boolean => coversIn(node).s
 /** Says that a node goes, or as many of its letters as are in a range, or the end of a block that ends in it. */
 const struckNode = ({ edit, by }: Proposing, { node, pos, from, to }: LetterRange & { node: Node; pos: number }): void => {
   const [end, cover] = [pos + node.nodeSize, coverOf(by, { kind: "del" })];
-  if (isGone(node, by) || end <= from) return;
+  if (isGone(node, by)) return;
   if (node.isInline) edit.addMark(Math.max(from, pos), Math.min(to, end), markOf(node, "del").create(cover.fields));
   else if (end <= to && (pos >= from || node.isTextblock)) setCovers(edit, [pos, [...coversOf(node), cover]]);
 };
@@ -85,8 +85,8 @@ export const replaced = (proposing: Proposing, { from, to, slice }: Replacing): 
   proposing.kept = [...kept.filter(({ at }) => at <= from), { at: from, size: edit.doc.content.size - size - grown + within }, ...later];
 };
 
-/** Says something of a node of the edited document in place of what its author said of that kind before, or takes that back. */
-export const proposedOf = ({ edit, by }: Proposing, { pos, kind, more }: { pos: number; kind: "set" | "move"; more?: Cover["fields"] }): void => {
+/** Says something of a node of the edited document in place of what its author said of that kind before. */
+export const proposedOf = ({ edit, by }: Proposing, { pos, kind, more }: { pos: number; kind: "set" | "move"; more: Cover["fields"] }): void => {
   const others = coversOf(edit.doc.nodeAt(pos) ?? edit.doc).filter((cover) => !(cover.kind === kind && isBy(by)(cover)));
-  setCovers(edit, [pos, more === undefined ? others : [...others, coverOf(by, { kind, more })]]);
+  setCovers(edit, [pos, [...others, coverOf(by, { kind, more })]]);
 };

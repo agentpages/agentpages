@@ -37,13 +37,12 @@ export const keyOf = (node: Node): string => `${node.type.name} ${String(nameOf(
 const lastNamed = (siblings: readonly Node[]): string => siblings.map(nameOf).findLast((name) => typeof name === "string") ?? "";
 
 /** Every block of text in a document, by its id, with what holds it and what it stands after. */
-const blocksHeld = (doc: Node): Map<string, { now: Node; holder: string; after: string }> => {
-  const held = new Map<string, { now: Node; holder: string; after: string }>();
+const blocksHeld = (doc: Node): Map<unknown, { now: Node; holder: string; after: string }> => {
+  const held = new Map<unknown, { now: Node; holder: string; after: string }>();
   const gather = (parent: Node, holder: string): void => {
     for (const [at, node] of parent.children.entries()) {
-      const id: unknown = node.attrs.id;
-      if (node.isTextblock && typeof id === "string") held.set(id, { now: node, holder, after: lastNamed(parent.children.slice(0, at)) });
-      if (!node.isTextblock) gather(node, `${holder}/${keyOf(node)}`);
+      if (node.isTextblock) held.set(node.attrs.id, { now: node, holder, after: lastNamed(parent.children.slice(0, at)) });
+      gather(node, `${holder}/${keyOf(node)}`);
     }
   };
   gather(doc, "");
@@ -58,12 +57,15 @@ const blocksHeld = (doc: Node): Map<string, { now: Node; holder: string; after: 
 export const elsewhereIn = (was: Node, now: Node): Elsewhere => {
   const [before, after] = [blocksHeld(was), blocksHeld(now)];
   const holders = new Set(["", ...[...before.values()].map(({ holder }) => holder)]);
-  const goneFrom = (place: string): string => [...before].findLast(([id, { holder }]) => holder === place && !after.has(id))?.[0] ?? "";
-  const isMoved = (id: string): boolean => before.has(id) && before.get(id)?.holder !== after.get(id)?.holder;
-  const moves = new Map<string, { now: Node; after: string }>();
+  const goneFrom = (place: string): unknown => [...before].findLast(([id, { holder }]) => holder === place && !after.has(id))?.[0] ?? "";
+  const isMoved = (id: unknown): boolean => {
+    const [then, there] = [before.get(id), after.get(id)];
+    return then !== undefined && there !== undefined && then.holder !== there.holder;
+  };
+  const moves = new Map<unknown, { now: Node; after: string }>();
   for (const [id, held] of [...after].filter(([each, { holder }]) => isMoved(each) && holders.has(holder))) {
     const place = held.after === "" ? goneFrom(held.holder) : held.after;
-    if (place !== "" && (moves.has(place) || !isMoved(place))) moves.set(id, { now: held.now, after: place });
+    if (place !== "" && (moves.has(place) || !isMoved(place))) moves.set(id, { now: held.now, after: String(place) });
   }
   return moves;
 };
@@ -71,7 +73,6 @@ export const elsewhereIn = (was: Node, now: Node): Elsewhere => {
 /** Blocks and rows that come in a document, without the ids of those that stand in it, which keep them. */
 const unnamed = (nodes: readonly Node[], taken: ReadonlySet<unknown>): Node[] =>
   nodes.map((node) => {
-    if (node.isInline) return node;
     const attrs = taken.has(node.attrs.id) ? { ...node.attrs, id: null } : node.attrs;
     return node.type.create(attrs, node.isTextblock ? node.content : unnamed(node.children, taken));
   });
@@ -90,7 +91,7 @@ export const attrsProposed = (proposing: Proposing, pair: Pair): void => {
   }
   const before = coversOf(node).filter((cover) => cover.kind === "set" && isBy(by)(cover)).flatMap(becomingOf);
   const to = Object.fromEntries([...before, ...changes].filter(([name, value]) => node.attrs[name] !== value));
-  proposedOf(proposing, { pos, kind: "set", ...(Object.keys(to).length === 0 ? {} : { more: { to } }) });
+  proposedOf(proposing, { pos, kind: "set", more: { to } });
 };
 
 const wordsProposed = (proposing: Proposing, { was, now, pos }: Pair): void => {
@@ -111,8 +112,8 @@ const tellingOf = (node: Node): string => (node.type.name === "cell" ? String(no
  * until the Store repairs that: those cells are found by what they begin with too, and those blocks by their words.
  */
 const keysBetween = (was: Node, now: Node): ((node: Node) => string) => {
-  const [before, after] = [was, now].map(({ children }) => children.map(keyOf));
-  const isTwice = (key: string): boolean => [before, after].some((keys = []) => keys.indexOf(key) !== keys.lastIndexOf(key));
+  const [before, after] = [was.children.map(keyOf), now.children.map(keyOf)];
+  const isTwice = (key: string): boolean => [before, after].some((keys) => keys.indexOf(key) !== keys.lastIndexOf(key));
   return (node) => (isTwice(keyOf(node)) ? `${keyOf(node)} ${tellingOf(node)}` : keyOf(node));
 };
 

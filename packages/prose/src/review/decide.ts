@@ -41,14 +41,14 @@ const allSet = (edit: Transform, decision: Decision): void => {
   }
 };
 
-/** Where something goes: after the sibling of a name, or after the block of it in another cell, or first. Nowhere when that is gone. */
+/** Where something goes: after the sibling of a name, or after the block of it elsewhere, or first. Nowhere when that is gone. */
 const targetOf = (doc: Node, { pos, after }: { pos: number; after: unknown }): number | undefined => {
   const $pos = doc.resolve(pos);
   const at = $pos.parent.children.findIndex((sibling) => nameOf(sibling) === after);
   if (at !== -1 || after === "") return $pos.posAtIndex(at + 1);
   let found: number | undefined;
   doc.descendants((node, place) => {
-    if (node.isTextblock && node.attrs.id === after) found = place + node.nodeSize;
+    if (node.attrs.id === after) found = place + node.nodeSize;
     return !node.isTextblock;
   });
   return found;

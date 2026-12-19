@@ -1,10 +1,11 @@
-import { coversIn, decided, edit as editOf, proposed, schema, settled, suggestionsIn } from "@agentpages/prose";
+import { coversIn, proposed, schema, settled, suggestionsIn } from "@agentpages/prose";
 import type { DocOp } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
-import { counting, docFrom, markdownOf, NAMES, withIds } from "./support/prose.ts";
+import { counting, docFrom, withIds } from "./support/prose.ts";
 import { placesIn } from "./support/places.ts";
+import { CELL, decidedOn, editedBy, GRID, shown } from "./support/proposals.ts";
 import { type Random, seeded } from "./support/random.ts";
 
 const ANN = { s: "aaaaa", id: "v-ann", name: "Ann" };
@@ -71,14 +72,6 @@ const move: Act = (edit, random) => {
 
 const PLAN = "# Plan\n\nWe ship it\n\n- one\n- two\n\n| a | b |\n|---|---|\n| c | d |\n\n---\n\nThe end";
 
-const decidedOn = (doc: Node, accept: boolean): Node => {
-  const edit = new Transform(doc);
-  decided(edit, { suggestion: "all", accept });
-  return edit.doc;
-};
-
-const shown = (doc: Node): string => doc.children.map((node) => `${String(node.attrs.kind ?? node.type.name)}${String(node.attrs.level ?? "")}:${node.isTextblock ? node.textContent : markdownOf(schema.node("doc", null, [node]))}`).join("\n");
-
 const SEEDS = Array.from({ length: 400 }, (_, at) => at);
 
 const doneSome = (doc: Node, { acts, most, random }: { acts: readonly Act[]; most: number; random: Random }): Transform => {
@@ -103,25 +96,16 @@ test.each<[string, number, Act[]]>([
   }
 });
 
-const GRID = "| a | b | e |\n|---|---|---|\n| c | d | f |\n| g | h | i |";
-
-const editedBy = (doc: Node, asked: { ops: DocOp[]; suggest: boolean }): Node => {
-  const result = editOf(doc, { ...asked, by: { id: "v-ann" }, random: counting(), names: NAMES });
-  if ("refusal" in result) throw new Error(result.refusal.message);
-  return result.transform.doc;
-};
-
 /** What an op does to a document, done as it is, and suggested and then accepted or rejected. */
 const waysOf = (doc: Node, op: DocOp): Record<"done" | "accepted" | "rejected", string> => {
   const [done, suggested] = [editedBy(doc, { ops: [op], suggest: false }), editedBy(doc, { ops: [op], suggest: true })];
   return { done: shown(done), accepted: shown(decidedOn(suggested, true)), rejected: shown(decidedOn(suggested, false)) };
 };
 
-const CELL = { blocks: ["a0"], row: 2, col: 2 };
-
 test.each<[string, DocOp]>([
   ["merges cells of a row", { op: "set", target: CELL, colspan: 2 }],
   ["merges cells of a column", { op: "set", target: CELL, rowspan: 2 }],
+  ["merges three cells", { op: "set", target: { ...CELL, col: 1 }, colspan: 3 }],
   ["merges cells that begin with an empty one", { op: "set", target: { ...CELL, row: 1, col: 1 }, colspan: 2 }],
   ["writes in a cell", { op: "replace", target: CELL, content: { text: "x" }, force: true }],
   ["adds a row", { op: "insert", at: { blocks: ["a0"], row: 1 }, side: "after", content: { markdown: "| x | y | z |" } }],
@@ -131,10 +115,10 @@ test.each<[string, DocOp]>([
   ["writes the table anew", { op: "replace", target: { blocks: ["a0"] }, content: { markdown: "| a | e |\n|---|---|\n| c | x |\n| new | i |" }, force: true }],
 ])("[PROSE-36] [PROSE-38] a suggestion that %s is all done when accepted and not at all when rejected", (...[, op]) => {
   const doc = withIds(docFrom(GRID), seeded(9));
-  const { done, accepted, rejected } = waysOf(doc, op);
+  const [done, suggested] = [editedBy(doc, { ops: [op], suggest: false }), editedBy(doc, { ops: [op], suggest: true })];
 
-  expect(accepted).toBe(done);
-  expect(rejected).toBe(shown(doc));
+  expect(decidedOn(suggested, true).toJSON()).toStrictEqual(done.toJSON());
+  expect(decidedOn(suggested, false).toJSON()).toStrictEqual(doc.toJSON());
 });
 
 test("[PROSE-36] [PROSE-38] removing the first row of a merged cell proposes the cell in the next one, and is all done when accepted and not at all when rejected", () => {
