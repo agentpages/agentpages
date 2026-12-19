@@ -6,13 +6,15 @@ import { CORNERS, SIDES } from "../values/shorthands.js";
 const short = (value: string): string => (value === "0px" ? "0" : value);
 
 /** One to four values for four sides, as few as say the same. */
-const fourText = ([top = "", right = "", bottom = "", left = ""]: readonly string[]): string => {
-  if (left !== right) return `${top} ${right} ${bottom} ${left}`;
-  if (bottom !== top) return `${top} ${right} ${bottom}`;
-  return right === top ? top : `${top} ${right}`;
+const fourText = (values: readonly string[]): string => {
+  const [top, right, bottom, left] = values;
+  if (left !== right) return values.join(" ");
+  if (bottom !== top) return values.slice(0, 3).join(" ");
+  return [...new Set(values)].join(" ");
 };
 
-const flexText = ([grow = "", shrink = "", basis = ""]: readonly string[]): string => (shrink === "1" && basis === "0%" ? grow : `${grow} ${shrink} ${basis === "0" ? "0px" : basis}`);
+/** How an element grows, shrinks and starts: a number alone says that it starts at nothing, where 0 needs its unit. */
+const flexText = (values: readonly string[]): string => values.join(" ").replace(/ 1 0%/u, "").replace(/ 0$/u, " 0px");
 
 interface Shorthand {
   name: string;
@@ -25,30 +27,29 @@ const SHORTHANDS: readonly Shorthand[] = [
   { name: "inset", names: SIDES, text: fourText },
   { name: "margin", names: SIDES.map((side) => `margin-${side}` as const), text: fourText },
   { name: "padding", names: SIDES.map((side) => `padding-${side}` as const), text: fourText },
-  { name: "gap", names: ["row-gap", "column-gap"], text: ([row = "", column = ""]) => (row === column ? row : `${row} ${column}`) },
+  { name: "gap", names: ["row-gap", "column-gap"], text: (values) => [...new Set(values)].join(" ") },
   { name: "flex", names: ["flex-grow", "flex-shrink", "flex-basis"], text: flexText },
-  { name: "border", names: SIDES.map((side) => `border-${side}` as const), text: ([first, ...rest]) => (rest.every((value) => value === first) ? first : undefined) },
+  { name: "border", names: SIDES.map((side) => `border-${side}` as const), text: (values) => (new Set(values).size === 1 ? values[0] : undefined) },
   { name: "border-radius", names: CORNERS.map((corner) => `border-${corner}-radius` as const), text: fourText },
 ];
 
 type Written = [name: string, value: string];
 
-const joined = (style: Style, { name, names, text }: Shorthand): { first: StyleName; written: Written } | undefined => {
+const joined = (style: Style, { name, names, text }: Shorthand): Written | undefined => {
   const values = names.flatMap((one) => (style[one] === undefined ? [] : [short(style[one])]));
   const value = values.length === names.length ? text(values) : undefined;
-  const [first] = names;
-  return value === undefined || first === undefined ? undefined : { first, written: [name, value] };
+  return value === undefined ? undefined : [name, value];
 };
 
 /** The properties of a look, in the order of the list of all, those that go together as one. */
 const writtenOf = (style: Style): Written[] => {
   const found = SHORTHANDS.flatMap((shorthand) => {
-    const one = joined(style, shorthand);
-    return one === undefined ? [] : [{ ...one, names: shorthand.names }];
+    const written = joined(style, shorthand);
+    return written === undefined ? [] : [{ written, names: shorthand.names }];
   });
   return STYLE_NAMES.flatMap((name): Written[] => {
     const shorthand = found.find(({ names }) => names.includes(name));
-    if (shorthand !== undefined) return shorthand.first === name ? [shorthand.written] : [];
+    if (shorthand !== undefined) return shorthand.names[0] === name ? [shorthand.written] : [];
     const value = style[name];
     return value === undefined ? [] : [[name, short(value)]];
   });
@@ -89,12 +90,15 @@ const rootRule = ({ colors, fonts }: Theme, root: string): string[] => {
   return tokens.length === 0 ? [] : [`${root}{${tokens.join("; ")}}`];
 };
 
+const sharedRules = ({ kinds, styles }: Pick<Theme, "kinds" | "styles">): string[] => [
+  ...Object.keys(kinds)
+    .filter(isKind)
+    .map((kind) => `${TAG_OF_KIND[kind]}{${cssOf(kinds[kind] ?? {})}}`),
+  ...styles.map(({ name, style }) => `.${name}{${cssOf(style)}}`),
+];
+
+/** The looks of the kinds and the styles of a theme, as the rules of a stylesheet. */
+export const sharedCss = (theme: Pick<Theme, "kinds" | "styles">): string => sharedRules(theme).join("\n");
+
 /** The look that a deck shares, as the rules of a stylesheet. Its colours and fonts are set on `root`, such as `:root`. */
-export const themeCss = (theme: Theme, root: string): string =>
-  [
-    ...rootRule(theme, root),
-    ...Object.keys(theme.kinds)
-      .filter(isKind)
-      .map((kind) => `${TAG_OF_KIND[kind]}{${cssOf(theme.kinds[kind] ?? {})}}`),
-    ...theme.styles.map(({ name, style }) => `.${name}{${cssOf(style)}}`),
-  ].join("\n");
+export const themeCss = (theme: Theme, root: string): string => [...rootRule(theme, root), ...sharedRules(theme)].join("\n");

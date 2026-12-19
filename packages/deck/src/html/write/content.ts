@@ -2,9 +2,9 @@ import type { Style } from "../../properties/styles.js";
 import type { ListItem, TableCell, SlideWords } from "../content.js";
 import { type ItemBranch, itemTree } from "../item-tree.js";
 import { element, styleText } from "./tags.js";
-import { wordsHtml } from "./words.js";
+import { isPreLook, wordsHtml } from "./words.js";
 
-const isPreIn = (look: Style | undefined, isPre: boolean): boolean => look?.["white-space"]?.startsWith("pre") ?? isPre;
+const isPreIn = (look: Style | undefined, isPre: boolean): boolean => (look?.["white-space"] === undefined ? isPre : isPreLook(look));
 
 const itemHtml = ({ item, lists }: ItemBranch, isPre: boolean): string => {
   const words = wordsHtml(item.words, { isPre: isPreIn(item.look, isPre) });
@@ -32,4 +32,4 @@ const spanText = (span: number | undefined): string | undefined => (span === und
 export const rowsHtml = (rows: readonly (readonly TableCell[])[], { classText, isPre, pad }: { classText: ClassText; isPre: boolean; pad: string }): string =>
   rows.map((row) => `\n${pad}  ${element("tr", { inner: row.map((cell) => cellHtml(cell, { classText, isPre })).join("") })}`).join("") + (rows.length === 0 ? "" : `\n${pad}`);
 
-export const notesHtml = (notes: readonly (readonly SlideWords[])[]): string => element("aside", { inner: notes.map((words) => element("p", { inner: wordsHtml(words, { isPre: false }) })).join("") });
+export const notesHtml = (notes: readonly (readonly SlideWords[])[]): string => element("aside", { inner: notes.map((words) => element("p", { inner: wordsHtml(words) })).join("") });

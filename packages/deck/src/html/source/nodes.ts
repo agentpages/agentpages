@@ -22,8 +22,6 @@ export interface TagNode {
   parent: TagNode | undefined;
   /** Where it stands among the elements of its parent, from 1. */
   position: number;
-  /** Whether nobody wrote it: a browser makes an empty paragraph of a `</p>` that closes nothing. */
-  isImplied?: true;
   place: Place;
 }
 
@@ -33,6 +31,9 @@ export const isTag = (node: SourceNode): node is TagNode => "tag" in node;
 
 /** The elements in an element. */
 export const tagsIn = ({ children }: TagNode): TagNode[] => children.filter(isTag);
+
+/** The names in the text of a `class`. */
+export const classesIn = (text?: string): string[] => [...new Set(text?.match(/\S+/gu))];
 
 export const attributeOf = (node: TagNode, name: string): string | undefined => node.attributes.get(name)?.value;
 

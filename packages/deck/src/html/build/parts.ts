@@ -14,7 +14,7 @@ interface Parts {
   entries?: LookEntries;
   attributes?: ElementAttributes;
   children?: ElementDraft[];
-  content?: DraftContent;
+  content?: DraftContent | undefined;
 }
 
 /** An element as it was written, as one of a slide. */
@@ -34,16 +34,18 @@ export const draftOf = ({ node, look }: HtmlBox, { kind, entries = look.entries,
   };
 };
 
-/** Words that no element of their own holds. */
-export const looseText = (around: Environment, content: DraftContent): ElementDraft => ({
+/** An element that nobody wrote, around what stands in no element of its own. */
+export const bareDraft = (around: Environment): Omit<ElementDraft, "kind"> => ({
   node: undefined,
   entries: new Map(),
   themed: undefined,
   tagLook: {},
   around,
-  kind: "text",
   attributes: {},
   children: [],
-  content,
+  content: undefined,
   isRaised: false,
 });
+
+/** Words that no element of their own holds. */
+export const looseText = (around: Environment, content: DraftContent): ElementDraft => ({ ...bareDraft(around), kind: "text", content });

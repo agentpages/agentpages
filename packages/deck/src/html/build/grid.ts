@@ -1,40 +1,42 @@
-import { wordOf } from "../css/nodes.js";
-import type { LookEntry, HtmlLook, Stray } from "../look/look.js";
-import type { HtmlBox, HtmlInside } from "./boxes.js";
+import { textOfAll } from "../css/nodes.js";
+import type { LookEntries, HtmlLook } from "../look/look.js";
+import type { HtmlBox } from "./boxes.js";
+import { entriesOf } from "./draft.js";
+import { withoutStrays } from "./making.js";
 
-const SOLID = /[^ \t\n\r\f]/u;
+const PLACE = /^(?:center|(?:flex-)?(?:start|end))$/u;
 
-const isSolid = (inside: HtmlInside): boolean => "look" in inside || SOLID.test(inside.text);
-
-const entryOf = (stray: Stray | undefined): LookEntry | undefined => {
-  const value = wordOf(stray?.parts[0]);
-  return stray === undefined || value === undefined ? undefined : { value, isOwn: false, declaration: stray.declaration };
+const strayPlace = ({ strays }: HtmlLook, name: string): string | undefined => {
+  const value = textOfAll(strays.get(name)?.parts ?? []).toLowerCase();
+  return PLACE.test(value) ? value : undefined;
 };
 
-/** A grid around one thing only centres it, which a flex group does too, and that a slide has. */
-const asFlex = (look: HtmlLook): HtmlLook => {
-  const entries = new Map(look.entries);
-  const strays = new Map(look.strays);
-  const across = entryOf(strays.get("justify-items")) ?? entries.get("justify-content");
-  const down = entries.get("align-items") ?? entryOf(strays.get("align-content"));
-  for (const name of ["justify-items", "align-content"]) strays.delete(name);
-  entries.set("display", { value: "flex", isOwn: false });
-  if (across !== undefined) entries.set("justify-content", across);
-  if (down !== undefined) entries.set("align-items", down);
-  return { ...look, entries, strays };
+/** Where the one column is. Only around one thing is it as wide as a flex group has it. */
+const columnIn = ({ entries }: HtmlLook, isOne: boolean): string | undefined => {
+  const column = entries.get("justify-content")?.value ?? "normal";
+  return column === "normal" || (isOne && PLACE.test(column)) ? column : undefined;
 };
 
-/** `justify-items` does nothing in a flex group. */
-const withoutIdle = (box: HtmlBox): HtmlBox => {
-  const strays = new Map(box.look.strays);
-  strays.delete("justify-items");
-  return { ...box, look: { ...box.look, strays } };
+/** The look of a flex group that places the same things in the same way, if there is one. */
+const asFlex = (look: HtmlLook, isOne: boolean): LookEntries | undefined => {
+  const column = columnIn(look, isOne);
+  if (column === undefined) return undefined;
+  const down = strayPlace(look, "align-content");
+  const across = column === "normal" ? strayPlace(look, "justify-items") : column;
+  if (down !== undefined) return entriesOf({ display: "flex", "flex-direction": "column", "justify-content": down, "align-items": across ?? "normal" });
+  return isOne && across !== undefined ? entriesOf({ display: "flex", "justify-content": across }) : undefined;
 };
 
-export const centred = (box: HtmlBox): HtmlBox => {
-  const { look, display, children } = box;
-  if (look.strays.has("justify-items") && display.endsWith("flex")) return withoutIdle(box);
-  const isCentring = look.strays.has("justify-items") || look.strays.has("align-content");
-  const isPlain = display.endsWith("grid") && !look.entries.has("grid-template-columns");
-  return isCentring && isPlain && children.filter(isSolid).length <= 1 ? { ...box, look: asFlex(look), display: "flex" } : box;
+const withoutPlaces = (look: HtmlLook): HtmlLook => withoutStrays(look, ["justify-items", "align-content"]);
+
+/**
+ * A grid that has no columns and only places what is in it is a flex group, which a slide has.
+ * In a flex group of one line the places of a grid do nothing.
+ */
+export const centred = (box: HtmlBox, isOne: boolean): HtmlBox => {
+  const { look, display } = box;
+  if (display.endsWith("flex")) return { ...box, look: withoutPlaces(look) };
+  const placed = display.endsWith("grid") && !look.entries.has("grid-template-columns") ? asFlex(look, isOne) : undefined;
+  if (placed === undefined) return box;
+  return { ...box, look: { ...withoutPlaces(look), entries: new Map([...look.entries, ...placed]) }, display: "flex" };
 };

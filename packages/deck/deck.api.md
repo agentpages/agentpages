@@ -250,11 +250,11 @@ export const idsEver: (input: {
 
 export { idsWithin }
 
-// @public (undocumented)
-export const INHERITED: readonly InheritedName[];
-
 // @public
-export type InheritedName = "color" | "font-family" | "font-size" | "font-weight" | "font-style" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "text-shadow" | "white-space" | "writing-mode";
+export const INHERITED: readonly ["color", "font-family", "font-size", "font-weight", "font-style", "font-variant-numeric", "line-height", "letter-spacing", "text-align", "text-transform", "text-shadow", "white-space", "writing-mode"];
+
+// @public (undocumented)
+export type InheritedName = (typeof INHERITED)[number];
 
 // @public
 export const isData: (stored: StoredWords) => stored is ElementData;

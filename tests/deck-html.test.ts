@@ -1,14 +1,10 @@
 import { expect, test } from "vitest";
 import { accepted, counter, NO_THEME, refused } from "./support/deck-html.js";
-import { deckOf, decks } from "./support/trial-decks.js";
-
-const REFUSED = new Set(["p2f", "p3f", "p6f"]);
-
-const passing = decks.filter(([name]) => !REFUSED.has(name));
+import { deckOf, keptDecks } from "./support/trial-decks.js";
 
 const slide = (style: string, inner: string): string => `<style>${style}</style><section>${inner}</section>`;
 
-test.for(passing)("[DECK-3] the deck %s is read whole", ([, html]) => {
+test.for(keptDecks)("[DECK-3] the deck %s is read whole", ([, html]) => {
   expect(refused(html)).toEqual([]);
 });
 
@@ -122,4 +118,38 @@ const GROUNDS: [string, { html: string; deck?: typeof GROUNDED; says: string[] }
 
 test.each(GROUNDS)("[DECK-5] a notice says whom a rule for section is for: %s", (_title, { html, deck, says }) => {
   expect(accepted(html, deck).notices).toEqual(says);
+});
+
+test("[DECK-5] the looks of two kinds that a deck with slides does not have become styles, and no kinds", () => {
+  const { slides, added } = accepted(slide("h1{color:red}", "<h1>a</h1><h1>b</h1>"), { hasSlides: true });
+  expect(added).toEqual({ ...NO_THEME, styles: [{ id: "n1", name: "h1", style: { color: "#ff0000" } }] });
+  expect(slides[0]?.slide.elements.map(({ classes }) => classes)).toEqual([["n1"], ["n1"]]);
+});
+
+test("[DECK-5] a kind that the theme has stays as it is, in a deck without slides too", () => {
+  const { added } = accepted(slide("h1{color:red}", "<h1>a</h1><h1>b</h1>"), { theme: { ...NO_THEME, kinds: { h1: { color: "#0000ff" } } } });
+  expect(added).toEqual({ ...NO_THEME, styles: [{ id: "n1", name: "h1", style: { color: "#ff0000" } }] });
+});
+
+test("[DECK-5] one element with a class that the deck has and another look keeps it itself, and a notice says so", () => {
+  const { slides, added, notices } = accepted(slide(".card{color:green}", '<p class="card">a</p>'), deckWith("#ff0000"));
+  expect({ added, notices }).toEqual({ added: NO_THEME, notices: ["The deck has another .card, which stays as it is. Here one element has that class, and it keeps its look itself."] });
+  expect(slides[0]?.slide.elements.map(({ classes, style }) => ({ classes, style }))).toEqual([{ classes: [], style: { color: "#008000" } }]);
+});
+
+test("[DECK-5] a class that the deck does not have says nothing of its others", () => {
+  expect(accepted(slide(".a{color:green}", '<p class="a">a</p>'), deckWith("#ff0000")).notices).toEqual([]);
+  expect(accepted(slide(".a{color:green}", '<p class="a">a</p><p class="a">b</p>'), deckWith("#ff0000")).notices).toEqual([]);
+});
+
+test("[DECK-4] styles are added in the order of the first rule for each", () => {
+  const { added } = accepted(slide(".b{color:red}.a{width:4px}", '<p class="a b">a</p><p class="a b">b</p>'));
+  expect(added.styles.map(({ name }) => name)).toEqual(["b", "a"]);
+});
+
+test("[DECK-5] a rule for a tag that no element has says nothing of a style of the deck with that name", () => {
+  const look = { color: "#ff0000" };
+  const theme = { ...NO_THEME, kinds: { h1: look }, styles: [{ id: "s1", name: "h1", style: look }] };
+  const { added, notices } = accepted(slide("h1{color:green}", "<p>a</p>"), { theme, hasSlides: true });
+  expect({ added, notices }).toEqual({ added: NO_THEME, notices: [] });
 });
