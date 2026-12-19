@@ -187,15 +187,17 @@ test("[PROSE-36] what someone says again of letters, as their author proposed th
   expect(spansOf(docFrom(proseModel.state(document))).has("restated")).toBe(true);
 });
 
-test("[PROSE-36] [PROSE-27] what someone says in the name of another, of letters that no block ends, is no part of it", () => {
-  const document = suggestedIn();
-  const update = doneBy(document, (text, yjs) => {
+/** What an editor sends that writes letters after the last block, and says Ann proposed them. */
+const trailing = (document: Kept): Uint8Array =>
+  doneBy(document, (text, yjs) => {
     const [entry] = [...spansOf(yjs).values()];
     text.insert(text.length, "zz");
     spansOf(yjs).set("borrowed", { ...(isObject(entry) && entry), runs: `${String(yjs.clientID)}.${String(Y.getState(yjs.store, yjs.clientID) - 2)}.2` });
   });
 
-  mergedAs(document, { update, by: BEN });
+test("[PROSE-36] [PROSE-27] what someone says in the name of another, of letters that no block ends, is no part of it", () => {
+  const document = suggestedIn();
+  mergedAs(document, { update: trailing(document), by: BEN });
 
   expect(linesOf(document)).toStrictEqual(['one t<ins s="sugg1" by="Ann">ab</ins>wo', "zz"]);
 });
