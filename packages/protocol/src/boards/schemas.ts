@@ -20,6 +20,7 @@ import {
   BOARD_TEXT_PATTERN,
   BOARD_TEXT_SIZES,
   MOST_BOARD_OPS,
+  MOST_BOARD_TEXT,
   MOST_COORDINATE,
   MOST_SIDE,
 } from "./values.js";
@@ -52,7 +53,7 @@ const PROPERTIES = {
   color: v.exactOptional(described(v.picklist(BOARD_COLORS), "Of the words, the line or the outline.")),
   "stroke-width": v.exactOptional(v.picklist(BOARD_STROKE_WIDTHS)),
   "stroke-style": v.exactOptional(v.picklist(BOARD_STROKE_STYLES)),
-  text: v.exactOptional(described(told(v.pipe(v.string(), v.regex(BOARD_TEXT_PATTERN)), "at most 4000 characters"), "Plain words, at most 4000 characters. `\\n` breaks a line.")),
+  text: v.exactOptional(described(told(v.pipe(v.string(), v.regex(BOARD_TEXT_PATTERN)), `at most ${String(MOST_BOARD_TEXT)} characters`), `Plain words, at most ${String(MOST_BOARD_TEXT)} characters. \`\\n\` breaks a line.`)),
   "text-size": v.exactOptional(v.picklist(BOARD_TEXT_SIZES)),
   "text-align": v.exactOptional(v.picklist(BOARD_TEXT_ALIGNS)),
   from: v.exactOptional(described(EndSchema, "Where a line begins. It follows an element that it names.")),
