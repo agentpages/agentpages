@@ -19,7 +19,7 @@ test.each([
   const editor = await suggesting(`Before\n\n${markdown}`);
   suggestedBy(editor, ["Ben", (edit) => edit.delete(edit.doc.child(0).nodeSize, edit.doc.content.size)]);
   await settled();
-  const [shown] = proposedIn(editor);
+  const shown = editor.element.querySelector<HTMLElement>(".ProseMirror > :last-child")?.dataset.proposed;
   click(editor, "Reject all");
   await settled();
 

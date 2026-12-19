@@ -52,6 +52,22 @@ test("[SHELL-8] [PROSE-41] a thread shows the words it is on, and says when its 
   expect([...document.querySelectorAll("aside li blockquote")].map(({ textContent }) => textContent)).toStrictEqual(["Monday", "A block without words"]);
 });
 
+test("[SHELL-8] [COMMENTS-18] a detached thread shows the words it was on as removed, and a quote of an agent shows plainly", async () => {
+  await mounted({ list: listed(thread({ anchor: { collection: "body", id: "main" }, quote: "Friday" }), thread({ id: SECOND, quote: "Monday" })) });
+
+  expect([...document.querySelectorAll<HTMLElement>("aside li blockquote")].map(({ textContent, title, classList }) => [textContent, title, classList.contains("gone")])).toStrictEqual([
+    ["Friday", "Its words were removed", true],
+    ["Monday", "", false],
+  ]);
+});
+
+test("[VIEW-10] a viewer who clicks the words of a thread chooses it", async () => {
+  await mounted({ list: listed(thread({ quote: "Alpha" }), thread({ id: SECOND, quote: "Beta" })) });
+  [...document.querySelectorAll<HTMLElement>("aside li blockquote")].at(-1)?.click();
+
+  expect([...document.querySelectorAll("aside > ol > li")].map((item) => item.classList.contains("selected"))).toStrictEqual([false, true]);
+});
+
 test("[SHELL-8] a thread that gets an entry keeps its element and the entries it had", async () => {
   const server = await mounted({ list: listed(thread({ entries: [entry({})] })) });
   const [first, form] = [find("li li"), find(REPLY)];
@@ -101,6 +117,13 @@ test("[HOST-6] a viewer resolves a thread", async () => {
   button("Resolve", REPLY).click();
   await settle();
   expect(changesOf(server)).toMatchObject([{ operation: "comments_resolve", input: { threadId: FIRST } }]);
+});
+
+test("[COMMENTS-22] a viewer reopens a resolved thread", async () => {
+  const server = await mounted({ list: listed(RESOLVED) });
+  button("Reopen").click();
+  await settle();
+  expect(server.asked.map(({ body }) => body).filter(({ operation }) => operation === "comments_reopen")).toMatchObject([{ input: { threadId: SECOND } }]);
 });
 
 test("[SHELL-10] a viewer who resolved a thread by its button is at the thread, and any other stays where they are", async () => {
