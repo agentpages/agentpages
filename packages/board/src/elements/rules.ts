@@ -13,6 +13,7 @@ import {
   type BoardKind,
   DESCRIPTION_PATTERN,
   ID_PATTERN,
+  MOST_BOARD_TEXT,
   MOST_COORDINATE,
   MOST_SIDE,
 } from "@agentpages/protocol";
@@ -47,7 +48,7 @@ const RULES: Rules<StoredProperties> = {
   color: oneOf(...BOARD_COLORS),
   "stroke-width": oneOf(...BOARD_STROKE_WIDTHS),
   "stroke-style": oneOf(...BOARD_STROKE_STYLES),
-  text: matching(BOARD_TEXT_PATTERN, "at most 4000 characters"),
+  text: matching(BOARD_TEXT_PATTERN, `at most ${String(MOST_BOARD_TEXT)} characters`),
   "text-size": oneOf(...BOARD_TEXT_SIZES),
   "text-align": oneOf(...BOARD_TEXT_ALIGNS),
   from: END,

@@ -159,6 +159,15 @@ test("[DOC-76] block handle press opens menu on click, hides on drag, ignores ri
   expect(winRemoved).toHaveBeenCalledWith("pointerdown", expect.any(Function));
 });
 
+test("[DOC-76] an editor that closes stops listening for presses outside its menus", () => {
+  const added = vi.spyOn(window, "addEventListener");
+  const removed = vi.spyOn(window, "removeEventListener");
+  editing(["|a"]).close();
+  const listeners = ({ mock }: typeof added): unknown[] => mock.calls.filter(([type]) => type === "pointerdown").map(([, listener]) => listener);
+
+  expect(listeners(removed)).toStrictEqual(expect.arrayContaining(listeners(added)));
+});
+
 test("[DOC-2] [DOC-14] floating keyboard navigation wraps visible buttons, handles Home/End, and respects inputs", () => {
   const editor = editing(["|ab|"]);
   const toolbar = must(editor.element, "[role=toolbar][aria-label=Style]");

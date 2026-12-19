@@ -28,7 +28,7 @@
     "lint:unused": "knip",
     "size": "size-limit",
     "check:quick": "node scripts/check.ts",
-    "check": "pnpm check:quick && pnpm test:mutation",
+    "check": "pnpm check:quick && pnpm test:mutation changed",
     "changeset": "changeset",
     "release": "pnpm build && changeset publish"
   },

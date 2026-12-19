@@ -10,7 +10,7 @@ const countIn = (entries: Entries, root: string): number => [...thingsIn(inRoot(
 export const refuseExcess = ({ things }: DocumentLayout, [was, now]: [Entries, Entries]): void => {
   for (const [root, { most }] of things) {
     const count = countIn(now, root);
-    if (count > most && count > countIn(was, root)) throw new EditRefused("limit", `${root} would hold ${String(count)} and may hold ${String(most)}: ${String(count - most)} too many.`);
+    if (count > most && count > countIn(was, root)) throw new EditRefused("limit", `${root} would hold ${String(count)} and may hold ${String(most)}: delete ${String(count - most)}, or add as many fewer.`);
   }
 };
 

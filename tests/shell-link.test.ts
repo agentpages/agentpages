@@ -168,10 +168,11 @@ test.each<[string, [number, Answer][], boolean[]]>([
 });
 
 test("[HOST-19] a request that the page gives up ends, and says nothing of whether the Store is reached", async () => {
-  const { link, reached } = subject(silent);
+  const { link, reached, sent } = subject(silent);
   const leaving = new AbortController();
   const answer = link.host({ operation: "pages_heads", input: {}, requestId: "the-request" }, leaving.signal);
   leaving.abort();
+  expect(sent[0]?.[1]?.signal?.aborted).toBe(true);
   expect(await answer).toStrictEqual(UNAVAILABLE);
   expect(reached).toStrictEqual([]);
 });

@@ -166,5 +166,5 @@ test("[BOARD-15] a board holds as many elements as its host lets it", () => {
   const board = boardWith(element("a", "sticky"));
   const { edit } = createBoardDocument({ maxElements: 1 });
 
-  expect(refusalOf(edit(opened(board), { ops: [{ op: "insert", root: "elements", things: [{ id: "b", kind: "sticky" }], at: { side: "end" } }], random: seeded(1) }))).toStrictEqual({ error: "LimitExceeded", code: "limit", message: "elements would hold 2 and may hold 1: 1 too many." });
+  expect(refusalOf(edit(opened(board), { ops: [{ op: "insert", root: "elements", things: [{ id: "b", kind: "sticky" }], at: { side: "end" } }], random: seeded(1) }))).toStrictEqual({ error: "LimitExceeded", code: "limit", message: "elements would hold 2 and may hold 1: delete 1, or add as many fewer." });
 });

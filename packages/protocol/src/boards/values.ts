@@ -36,8 +36,11 @@ export const MOST_BOARD_OPS = 100;
 /** The longest side of an element, in board units. The shortest is 1. */
 export const MOST_SIDE = 20_000;
 
-/** What an element says: at most 4,000 characters. */
-export const BOARD_TEXT_PATTERN: RegExp = /^[\s\S]{0,4000}$/u;
+/** The most characters an element says. */
+export const MOST_BOARD_TEXT = 4000;
+
+/** What an element says: at most `MOST_BOARD_TEXT` characters. */
+export const BOARD_TEXT_PATTERN: RegExp = new RegExp(`^[\\s\\S]{0,${String(MOST_BOARD_TEXT)}}$`, "u");
 
 /** The steps of a pen stroke: 1 to 2,000 pairs `dx,dy` of whole numbers with a space between. */
 export const BOARD_POINTS_PATTERN: RegExp = /^(?:0|-?[1-9]\d{0,6}),(?:0|-?[1-9]\d{0,6})(?: (?:0|-?[1-9]\d{0,6}),(?:0|-?[1-9]\d{0,6})){0,1999}$/u;

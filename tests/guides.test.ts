@@ -1,17 +1,13 @@
 import { expect, test } from "vitest";
-import { agentOf, called, type Server, started } from "./support/app.ts";
+import { called, type Server, started } from "./support/app.ts";
 import { docTypeOf } from "./support/doc-type.ts";
 import { type Call, docEdit, docRead, documentWorld, NEW_DOCUMENT, textIn, writing } from "./support/documents.ts";
+import { instructionsIn, offered } from "./support/guides.ts";
 import { isObject } from "./support/json.ts";
 import { spec } from "./support/spec.ts";
 import { call, HTML, inTurn, op, PAGE } from "./support/store.ts";
 
 const DOC = docTypeOf(HTML);
-
-const instructionsIn = async (server: Server): Promise<string> => String((await agentOf(server)).getInstructions());
-
-/** The topics that a text offers: `topic` before something. */
-const offered = (text: string): string[] => [...text.matchAll(/`(\w+)` before/gu)].map(([, topic = ""]) => topic);
 
 /** A server with a document of the type these guides are of. */
 const withDocument = async (guides: Record<string, string>, markdown: string): Promise<Server> => {
@@ -30,7 +26,7 @@ test("[STORE-8] the instructions say how to choose ids, repeat a call and read o
 });
 
 test("[TYPES-16] the instructions offer the topics of documents, each with what it is for, and no other", async () => {
-  expect(offered(await instructionsIn(await started())).toSorted()).toStrictEqual(Object.keys(DOC.guides).toSorted());
+  expect(offered(await instructionsIn(await started()), "doc").toSorted()).toStrictEqual(Object.keys(DOC.guides).toSorted());
 });
 
 /** Section 5.7 of the spec: the codes of its table. */

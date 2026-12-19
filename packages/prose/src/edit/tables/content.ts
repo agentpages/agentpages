@@ -13,7 +13,7 @@ const tableIn = (markdown: string): Node | undefined => {
   return only !== undefined && more.length === 0 && isTable(only) ? only : undefined;
 };
 
-/** Lines without a rule as the body of a pipe table, which keeps all the cells of a row. A line without bars is one cell. */
+/** Lines without a rule as the body of a pipe table. A line without bars is one cell. */
 const ruled = (markdown: string): string => {
   const lines = markdown.trim().split("\n").map((line) => line.trim()).map((line) => (line.startsWith("|") ? line : `| ${line} |`));
   return ["|  |", "|---|", ...lines].join("\n");
