@@ -15,12 +15,9 @@ export interface Unproven {
   ids: readonly Y.ID[];
 }
 
-/** The entries of the suggestions of others that some letters are in. */
-export const suggestedIn = (yjs: Y.Doc, [ids, by]: [readonly Y.ID[], LiveAuthor]): Span[] => {
-  const spans = [...spansOf(yjs).values()].map(spanIn).filter(({ fields, over }) => over === null && fields.by !== undefined && fields.by !== by.id);
-  const named = new Set(spans.filter(({ runs }) => ids.some(isWithin(runs))).map(({ fields }): unknown => fields.s));
-  return spans.filter(({ fields }) => named.has(fields.s));
-};
+/** The entries of the open suggestions of others. */
+const suggestedIn = (yjs: Y.Doc, by: LiveAuthor): Span[] =>
+  [...spansOf(yjs).values()].map(spanIn).filter(({ fields, over }) => over === null && fields.by !== undefined && fields.by !== by.id);
 
 /** Says what a suggestion of someone else says as one of a person. It is the same one however many updates bring its letters. */
 const ownOf = (yjs: Y.Doc, { id, name }: LiveAuthor): ((span: Span) => Cover) => {
@@ -38,7 +35,5 @@ interface Back {
 /** What others suggest of letters that came back, as suggestions of who wrote them. */
 export const takenOver = (yjs: Y.Doc, { letters, markers, by }: Back): Unproven[] => {
   const [ids, own] = [letters.concat(markers), ownOf(yjs, by)];
-  return suggestedIn(yjs, [letters, by])
-    .map((span) => ({ span, own: own(span), ids: ids.filter(isWithin(span.runs)) }))
-    .filter(({ ids: named }) => named.length > 0);
+  return suggestedIn(yjs, by).map((span) => ({ span, own: own(span), ids: ids.filter(isWithin(span.runs)) }));
 };

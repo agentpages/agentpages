@@ -3,7 +3,7 @@ import * as Y from "yjs";
 import { type Again, entriesIn, idsOf, keyOf, letterOf, saidBy, yjsOf } from "../model/again.js";
 import { byKey } from "../model/ranges.js";
 import { rootsOf } from "../model/roots.js";
-import { suggestedIn, takenOver, type Unproven } from "./reproposed.js";
+import { takenOver, type Unproven } from "./reproposed.js";
 import type { MergeEffect } from "./touched.js";
 import { HALF } from "./writers.js";
 
@@ -80,7 +80,7 @@ export const unprovenIn = (text: Y.Text, { document, by, touched }: Copying): Un
   const [lost, rootOf] = [copies.filter(({ was }) => held(was) === null), rootsOf(yjs)];
   const unread = lost.filter(({ letter }) => letter !== MARKER);
   const rootsIn = (some: readonly Copied[]): Y.ID[] => some.map(({ was }) => rootOf(was));
-  if (unread.length === 0 || suggestedIn(yjs, [rootsIn(unread), by]).length === 0) return [];
+  if (unread.length === 0) return [];
   const written = writtenIn(yjs, [document, unread.map(({ was }) => was)]);
   const told = unread.map((copy) => ({ copy, read: written(copy.was) }));
   if (told.some(({ copy: { letter }, read }) => ![null, letter].includes(read))) return null;

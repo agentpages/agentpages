@@ -16,6 +16,5 @@ export const isThreadLaterThan = ({ children }: Node): ((cover: Cover) => boolea
   return (cover) => cover.kind === "comment" && !had.some((each) => isSameCover(each, cover));
 };
 
-/** Which blocks, rows and cells have threads, in their order. */
-export const threadHomesIn = (blocks: readonly Node[]): string =>
-  JSON.stringify(piecesOf(blocks).flatMap(({ key, node }) => coversOf(node).filter(({ kind }) => kind === "comment").map((thread) => [key, thread])));
+/** How many threads blocks, rows and cells have. */
+export const threadsOn = (blocks: readonly Node[]): number => piecesOf(blocks).flatMap(({ node }) => coversOf(node)).filter(({ kind }) => kind === "comment").length;
