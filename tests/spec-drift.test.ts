@@ -33,6 +33,7 @@ import {
   PAGE_RESOURCE_URI_TEMPLATE,
   pageResourceUri,
   PDF_FORMAT,
+  PNG_FORMAT,
   PING,
   PROSE,
   PROTOCOL_VERSION,
@@ -71,10 +72,10 @@ const methodsOfSpec: [string, unknown][] = methodRows.map((row) => [
 /** Sections 5.7 to 5.9: the models of live documents that the tools of documents, boards and decks need. */
 const MODELS: Record<string, string[]> = { "5.7 Documents": [PROSE], "5.8 Boards": [BOARD], "5.9 Decks": [DECK, SLIDE] };
 
-/** Section 5.5: `pages_render` needs `render`. Section 4.4: the files of documents need `files` and the model `prose` (FILES-14). */
+/** Section 5.5: `pages_render` needs `render`. Section 4.4: files of pages need `files` and `state`, and imports the model `prose` too (FILES-14). */
 const NEEDS: Record<string, object> = {
   pages_render: { requires: ["render"] },
-  pages_export: { requires: ["state", "files"], models: [PROSE] },
+  pages_export: { requires: ["state", "files"] },
   doc_import: { requires: ["state", "files"], models: [PROSE] },
 };
 
@@ -157,7 +158,7 @@ test("[PKG-1] the constants are the ones the spec states", () => {
 
   expect(spec).toContain(`use the prefix \`${METHOD_PREFIX}\``);
   expect(spec).toContain(`\`${DOC_ATTRIBUTE}="<collection>/<id>"\``);
-  expect(spec).toContain(`\`${PDF_FORMAT}\` is kept for a PDF`);
+  expect(spec).toContain(`\`${PDF_FORMAT}\` and \`${PNG_FORMAT}\` are kept for files of any page`);
   expect(spec).toContain(`MIME type \`${PAGE_RESOURCE_MIME_TYPE}\``);
   expect(pageResourceUri({ pageId: "{pageId}", version: 7 })).toBe(resource?.replace("{version}", "7"));
   expect(PAGE_RESOURCE_URI_TEMPLATE).toBe(resource);
@@ -205,5 +206,6 @@ test("[PKG-1] the spec still words the rules the patterns encode", () => {
   expect(spec).toContain("standard alphabet with padding (RFC 4648, section 4), in canonical form: unused bits are zero.");
   expect(isBase64("AA==")).toBe(true);
   expect(isBase64("AB==")).toBe(false);
-  expect(textIn(/as in section 2\.1, other than `(\w+)`/u)).toBe(PDF_FORMAT);
+  expect(textIn(/as in section 2\.1, other than `(\w+)` and `\w+`/u)).toBe(PDF_FORMAT);
+  expect(textIn(/as in section 2\.1, other than `\w+` and `(\w+)`/u)).toBe(PNG_FORMAT);
 });

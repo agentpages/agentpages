@@ -2,7 +2,8 @@ import { parseSync, type TSSignature, type TSTupleElement, type TSType, type TST
 import { FIELD_RULES } from "./field-rules.ts";
 import { RULES, type RuleName } from "./rules.ts";
 import { ANYTHING, array, type Bounds, type Field, format, later, literal, object, record, type Shape, simple, tuple, union } from "./values.ts";
-import { numberIn, typeBlocks } from "./spec.ts";
+import { LIST_BOUNDS } from "./list-bounds.ts";
+import { typeBlocks } from "./spec.ts";
 
 /** Sections 5.7 to 5.9: the id of a block, a slide or an element is what the Store finds it by, and any text can be looked for. */
 const UNRULED = new Set(["DocView.id", "DeckView.id", "DeckFill.id", "section.id", "BoardView.id"]);
@@ -24,19 +25,7 @@ const OF_THEIR_OWN = new Set(["boxes"]);
 const KEY_RULES: Record<string, RuleName> = { collections: "id", guides: "id", exports: "exportFormat" };
 
 /** The items of these lists are ids. */
-const ITEM_RULES: Record<string, RuleName> = { parts: "id" };
-
-const MAX_PARTS = numberIn(/such as slides, at most (\d+)\. The view/u);
-
-/** Sections 4.5, 5.4 and 5.5: a thread has at least one entry, a render at most so many diagnostics. */
-const LIST_BOUNDS: Record<string, Bounds> = {
-  entries: { min: 1, max: Infinity },
-  diagnostics: { min: 0, max: numberIn(/At most (\d+) diagnostics are returned/u) },
-  findings: { min: 0, max: numberIn(/A `PartReport` has at most (\d+) of them/u) },
-  "LayoutFinding.elements": { min: 1, max: 2 },
-  parts: { min: 0, max: MAX_PARTS },
-  reports: { min: 0, max: MAX_PARTS },
-};
+const ITEM_RULES: Record<string, RuleName> = { parts: "id", sheets: "id", losses: "loss" };
 
 /** Fields the tables use in shorthand, which no `ts` block declares, or only as something else. */
 const UNDECLARED_FIELDS: Record<string, string> = {
@@ -54,6 +43,7 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   part: "string",
   tab: "string",
   states: "boolean",
+  notes: "true",
 };
 
 const KEYWORDS: Record<string, string> = {

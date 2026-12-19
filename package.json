@@ -35,11 +35,11 @@
   "size-limit": [
     {
       "path": "packages/client/dist/index.js",
-      "limit": "9.9 kB"
+      "limit": "10.5 kB"
     },
     {
       "path": "packages/host/dist/index.js",
-      "limit": "11.5 kB"
+      "limit": "12 kB"
     },
     {
       "path": "packages/shell/dist/index.js",
@@ -132,6 +132,7 @@
     "agentpages": "workspace:*",
     "ajv": "^8.20.0",
     "fast-check": "^4.11.0",
+    "jszip": "^3.10.2",
     "jscpd": "^5.4.3",
     "jsdom": "^31.0.1",
     "jszip": "^3.10.2",

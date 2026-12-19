@@ -1,28 +1,30 @@
-import { type Inspection, METHOD_SCHEMAS, type MethodName, type Peer, validate } from "@agentpages/protocol";
+import { METHOD_SCHEMAS, type Methods, type Peer, validate } from "@agentpages/protocol";
 import type { Mounted } from "../types.js";
 
-interface Asking extends Pick<Mounted, "inspect"> {
+type Asked = "agentpages/view/inspect" | "agentpages/view/print";
+
+interface Asking extends Pick<Mounted, "inspect" | "print"> {
   /** Tells that the view is initialized, so it can be asked. */
   begin: () => void;
 }
 
-const INSPECT: Extract<MethodName, "agentpages/view/inspect"> = "agentpages/view/inspect";
-
 const nothing = (): void => {};
 
-/** Asks a view to inspect parts of its page, once it is initialized. */
+/** Asks a view about its page, once it is initialized. */
 export const askingView = (peer: Peer, timeoutMs: number): Asking => {
   let begin = nothing;
   const initialized = new Promise<void>((resolve) => {
     begin = resolve;
   });
+  const ask = async <M extends Asked>(method: M, params: Methods[M]["params"]): Promise<Methods[M]["result"] | undefined> => {
+    await initialized;
+    const { result } = { result: undefined, ...(await peer.request({ method, params, timeoutMs })) };
+    const read = validate(METHOD_SCHEMAS[method].result, result);
+    return read.ok ? read.value : undefined;
+  };
   return {
     begin,
-    inspect: async (parts): Promise<Inspection | undefined> => {
-      await initialized;
-      const { result } = { result: undefined, ...(await peer.request({ method: INSPECT, params: { parts }, timeoutMs })) };
-      const read = validate(METHOD_SCHEMAS[INSPECT].result, result);
-      return read.ok ? read.value : undefined;
-    },
+    inspect: (parts) => ask("agentpages/view/inspect", { parts }),
+    print: (asked) => ask("agentpages/view/print", asked),
   };
 };

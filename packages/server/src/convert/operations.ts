@@ -21,21 +21,27 @@ export type DownloadMethodHandlers = {
   readonly [M in keyof DownloadMethods]: Shown<DownloadMethods[M]["params"], DownloadMethods[M]["result"]>;
 };
 
-/** The limits that files of documents keep to, what prints pages, and the queue that files wait in. */
+/** The limits that files of pages keep to, what prints pages, and the queue that files wait in. */
 interface Limits extends Omit<Exporting, "limits"> {
-  state: StateLimits;
   files: FilesLimits;
 }
 
-/** Files of documents for an agent, who names the page by `pageId`. */
-export const convertTools = ({ state, files: limits, ...making }: Limits): ConvertToolHandlers => ({
+/** Files of pages for an agent, who names the page by `pageId`. */
+export const exportTools = ({ files: limits, ...making }: Limits): Pick<ConvertToolHandlers, "pages_export"> => ({
   pages_export: pagesExport({ limits, ...making })({ schemas: TOOL_SCHEMAS.pages_export, page: existingPage }),
+});
+
+/** Tabs of documents made of files, for an agent. */
+export const importTools = (state: StateLimits): Pick<ConvertToolHandlers, "doc_import"> => ({
   doc_import: docImport(state)({ schemas: TOOL_SCHEMAS.doc_import, page: existingPage }),
 });
 
 /** The same for a view, whose page is the one its link names, and a copy of the page for whoever reads it. */
-export const convertMethods = ({ state, files: limits, ...making }: Limits): ConvertMethodHandlers & DownloadMethodHandlers => ({
+export const exportMethods = ({ files: limits, ...making }: Limits): Pick<ConvertMethodHandlers, "agentpages/pages/export"> & DownloadMethodHandlers => ({
   "agentpages/pages/download": (url) => pagesDownload({ limits, ...making })({ schemas: METHOD_SCHEMAS["agentpages/pages/download"], page: shownPage(url) }),
   "agentpages/pages/export": (url) => pagesExport({ limits, ...making })({ schemas: METHOD_SCHEMAS["agentpages/pages/export"], page: shownPage(url) }),
+});
+
+export const importMethods = (state: StateLimits): Pick<ConvertMethodHandlers, "agentpages/doc/import"> => ({
   "agentpages/doc/import": (url) => docImport(state)({ schemas: METHOD_SCHEMAS["agentpages/doc/import"], page: shownPage(url) }),
 });

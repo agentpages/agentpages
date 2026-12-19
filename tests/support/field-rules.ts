@@ -71,6 +71,8 @@ export const FIELD_RULES: Record<string, RuleName> = {
   "BoardFinding.size": "boardSide",
   "BoardView.text": "quote",
   "where.text": "quote",
+  "sheet.width": "sheetSide",
+  "sheet.height": "sheetSide",
   "viewport.width": "side",
   "viewport.height": "side",
   "crop.x": "share",
