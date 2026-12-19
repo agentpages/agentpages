@@ -48,7 +48,7 @@ const changedLines = (base: string, source: string): Lines[] =>
         return hunk === null ? [] : [linesOf(hunk)];
       });
 
-const IMPORT = /^(?:import|export)[^"]*"(\.\.?\/[^"]+)"/gmu;
+const IMPORT = /(?:\bfrom|^import)\s+"(\.\.?\/[^"]+)"/gmu;
 
 const importsOf = (file: string): string[] =>
   [...readFileSync(file, "utf8").matchAll(IMPORT)].map(([, target = ""]) => path.join(path.dirname(file), target));
