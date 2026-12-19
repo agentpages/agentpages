@@ -143,3 +143,61 @@ test.each<["ins" | "del", "ins" | "del"]>([
 
   expect(edit.doc.child(0).attrs.spans).toStrictEqual([COMMENT, endedBy(second)]);
 });
+
+const lettersOf = (doc: Node): string[] => doc.child(0).children.map((letters) => `${letters.textContent}: ${coversIn(letters).map(({ kind, fields }) => `${kind} ${String(fields.s)}`).join(", ")}`);
+
+test("[PROSE-36] [PROSE-38] what an author removes of what they proposed changes at once, and what others proposed stays, struck as theirs too", () => {
+  const byBen = suggestedAs(docFrom("one two three"), [BEN, (edit) => edit.insert(14, schema.text(" four")).delete(5, 9)]);
+  const byAnn = suggestedAs(byBen, [ANN, (edit) => edit.insert(19, schema.text("!")).delete(15, 17).delete(5, 9).delete(2, 3)]);
+  const again = suggestedAs(byAnn, [{ ...ANN, s: "ccccc" }, (edit) => edit.delete(19, 20).delete(1, 4)]);
+
+  expect(lettersOf(byAnn)).toStrictEqual(["o: ", "n: del aaaaa", "e : ", "two : del bbbbb, del aaaaa", "three: ", " : ins bbbbb", "fo: ins bbbbb, del aaaaa", "ur: ins bbbbb", "!: ins aaaaa"]);
+  expect(lettersOf(again)).toStrictEqual(["o: del ccccc", "n: del aaaaa", "e: del ccccc", " : ", "two : del bbbbb, del aaaaa", "three: ", " : ins bbbbb", "fo: ins bbbbb, del aaaaa", "ur: ins bbbbb"]);
+});
+
+test.each<[string, Edit]>([
+  ["takes away words around some it took away before, then writes after them", (edit) => edit.delete(2, 3).delete(1, 3).insert(3, schema.text("X"))],
+  ["writes more before words it took away, then writes right after them", (edit) => edit.delete(4, 5).replaceWith(1, 2, schema.text("ZZ")).insert(5, schema.text("Y"))],
+  ["writes right before words it took away", (edit) => edit.delete(4, 5).insert(4, schema.text("Y"))],
+  ["takes away words that end where it took away others", (edit) => edit.delete(4, 5).delete(2, 4).insert(2, schema.text("W"))],
+  ["takes away words that begin where it took away others", (edit) => edit.delete(2, 3).delete(2, 4).insert(2, schema.text("V"))],
+  ["writes more before words it took away, then writes before them", (edit) => edit.delete(4, 5).replaceWith(1, 2, schema.text("ZZ")).insert(4, schema.text("Y"))],
+  ["writes where it took away words, then after that", (edit) => edit.delete(2, 3).insert(2, schema.text("X")).insert(4, schema.text("Y"))],
+  ["takes away words that end where it took away others, then writes after them", (edit) => edit.delete(4, 5).delete(2, 4).insert(3, schema.text("W"))],
+  ["takes away words that begin where it took away others, then writes after them", (edit) => edit.delete(2, 3).delete(2, 4).insert(3, schema.text("V"))],
+])("[PROSE-36] [PROSE-38] a suggestion of one who %s is all of it when accepted and none of it when rejected", (...[, act]) => {
+  const doc = docFrom("abcdef");
+  const asked = act(new Transform(doc));
+  const suggestion = proposed(asked, ANN).edit.doc;
+
+  expect([decidedOn(suggestion, true).textContent, decidedOn(suggestion, false).textContent]).toStrictEqual([asked.doc.textContent, doc.textContent]);
+});
+
+test("[PROSE-36] what someone writes where they took away words comes after those, and what takes the place of words comes before those that go after them", () => {
+  const [inserted, replacing] = [(edit: Transform) => edit.delete(2, 3).insert(2, schema.text("X")), (edit: Transform) => edit.delete(4, 5).replaceWith(2, 4, schema.text("Y"))].map((act) => lettersOf(proposed(act(new Transform(docFrom("abcdef"))), ANN).edit.doc));
+
+  expect([inserted, replacing]).toStrictEqual([
+    ["a: ", "b: del aaaaa", "X: ins aaaaa", "cdef: "],
+    ["a: ", "bc: del aaaaa", "Y: ins aaaaa", "d: del aaaaa", "ef: "],
+  ]);
+});
+
+
+test("[PROSE-36] a block that its author proposes to remove, or that others wrote in, is no block they propose whole: what they set it to is proposed", () => {
+  const removed = suggestedAs(docFrom("Title\n\nnext"), [ANN, (edit) => edit.delete(0, 7)]);
+  const written = suggestedAs(docFrom("Title"), [ANN, (edit) => edit.insert(0, schema.nodes.textblock.create({ id: "new01" }, schema.text("New")))]);
+  const typedIn = suggestedAs(written, [BEN, (edit) => edit.insert(4, schema.text("X"))]);
+  const set = [removed, typedIn].map((doc) => suggestedAs(doc, [ANN, (edit) => edit.setNodeAttribute(0, "kind", "heading")]));
+
+  expect(set.map((doc) => [String(doc.child(0).attrs.kind), proposedOfFirst(doc)])).toStrictEqual([
+    ["paragraph", ["del v-ann null", 'set v-ann {"kind":"heading"}']],
+    ["paragraph", ["ins v-ann null", 'set v-ann {"kind":"heading"}']],
+  ]);
+});
+
+test("[PROSE-36] a block that its author proposed to set and then removes is proposed to go", () => {
+  const set = suggestedAs(docFrom("Title\n\nnext"), [ANN, (edit) => edit.setNodeAttribute(0, "kind", "heading")]);
+  const removed = suggestedAs(set, [ANN, (edit) => edit.delete(0, 7)]);
+
+  expect([proposedOfFirst(removed), lettersOf(removed)]).toStrictEqual([['set v-ann {"kind":"heading"}', "del v-ann null"], ["Title: del aaaaa"]]);
+});

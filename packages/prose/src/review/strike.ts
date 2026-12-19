@@ -38,7 +38,7 @@ const struckNode = ({ edit, by }: Proposing, { node, pos, from, to }: LetterRang
   const [end, cover] = [pos + node.nodeSize, coverOf(by, { kind: "del" })];
   if (isGone(node, by)) return;
   if (node.isInline) edit.addMark(Math.max(from, pos), Math.min(to, end), markOf(node, "del").create(cover.fields));
-  else if (end <= to && (pos >= from || node.isTextblock)) setCovers(edit, [pos, [...coversOf(node), cover]]);
+  else if (end <= to) setCovers(edit, [pos, [...coversOf(node), cover]]);
 };
 
 /** Says that letters and ends of blocks in a range go. What the author proposed goes at once. Returns where the range ends then. */
@@ -46,7 +46,7 @@ const struck = (proposing: Proposing, { from, to }: LetterRange): number => {
   const { edit, by, isMoving } = proposing;
   const before = edit.steps.length;
   resolved(edit, { from, to, isSettled: (cover) => cover.kind === "ins" && isBy(by)(cover), goes: () => true, isMoving });
-  const end = edit.mapping.slice(before).map(to, -1);
+  const end = edit.mapping.slice(before).map(to);
   edit.doc.nodesBetween(from, end, (node, pos) => {
     if (isMoving(node)) return false;
     struckNode(proposing, { node, pos, from, to: end });
@@ -57,10 +57,10 @@ const struck = (proposing: Proposing, { from, to }: LetterRange): number => {
 
 /** A block that is split at its start stays the second of the two, so that the empty one before it is all that comes. */
 const splitKept = (edit: Transform, { at, slice }: { at: number; slice: Slice }): void => {
-  if (slice.openStart !== 1 || slice.openEnd !== 1) return;
-  const $at = edit.doc.resolve(at);
-  const [first, next] = [$at.parent, edit.doc.nodeAt($at.after())];
-  if (first.content.size > 0 || !first.isTextblock || next?.isTextblock !== true || next.content.size === 0) return;
+  if (slice.openStart !== 1) return;
+  const [$at, $next] = [edit.doc.resolve(at), edit.doc.resolve(edit.doc.resolve(at).after())];
+  const [first, next] = [$at.parent, $next.parent.child($next.index())];
+  if (first.content.size > 0 || next.content.size === 0) return;
   edit.setNodeAttribute($at.before(), "id", next.attrs.id).setNodeAttribute($at.after(), "id", first.attrs.id);
 };
 
@@ -74,11 +74,10 @@ export const replaced = (proposing: Proposing, { from, to, slice }: Replacing): 
   const { edit, by, kept } = proposing;
   const size = edit.doc.content.size;
   const end = struck(proposing, { from: placeIn(proposing, [from, 1]), to: placeIn(proposing, [to, from === to ? 1 : -1]) });
-  if (slice.size > 0) {
-    edit.replace(end, end, slice);
-    stepSettled(edit, { at: edit.steps.length - 1, mine: [coverOf(by, { kind: "ins" })] });
-    splitKept(edit, { at: end, slice });
-  }
+  const step = edit.steps.length;
+  edit.replace(end, end, slice);
+  stepSettled(edit, { at: step, mine: [coverOf(by, { kind: "ins" })] });
+  splitKept(edit, { at: end, slice });
   const grown = slice.size - (to - from);
   const within = kept.filter(({ at }) => at > from && at < to).reduce((sum, { size: held }) => sum + held, 0);
   const later = kept.filter(({ at }) => at > from && at >= to).map(({ at, size: held }) => ({ at: at + grown, size: held }));
