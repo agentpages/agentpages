@@ -1,4 +1,4 @@
-import type { Diagnostic, Inspection, LayoutFinding, RenderInput, RenderLimits, RenderBlock } from "@agentpages/protocol";
+import type { Diagnostic, Inspection, LayoutFinding, Printout, RenderInput, RenderLimits, RenderBlock } from "@agentpages/protocol";
 
 /** What to take a picture of, or to print, and how. */
 export interface RenderJob extends Required<Omit<RenderInput, "block" | "part">> {
@@ -12,8 +12,8 @@ export interface RenderJob extends Required<Omit<RenderInput, "block" | "part">>
   version: number;
   /** The part of the page to open, which the fragment of its address names. */
   part?: string;
-  /** A PDF of the whole page in place of the picture. */
-  print?: true;
+  /** A PDF in place of the picture: of the page as it is, or of the sheets that its view lays out (section 4.5). */
+  print?: "page" | "view";
 }
 
 /** What went wrong in a page, whatever it looks like. */
@@ -31,6 +31,8 @@ export interface Picture {
   diagnosticsTruncated: boolean;
   /** What the view says of the parts of the job. Absent when the job has none, or the view knows of none. */
   inspection?: Inspection;
+  /** What the file has. Absent when the job asks for none, or the view lays out no sheets. */
+  printout?: Printout;
 }
 
 /** A picture, or why there is none: the page shows no block of that id, or it kept the browser from taking it in time. */

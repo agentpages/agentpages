@@ -1,4 +1,5 @@
 import type { Renderer, RenderJob } from "@agentpages/server";
+import type { Task } from "./messages.js";
 import { end, type RenderProcess } from "./process/process.js";
 import { run } from "./process/run.js";
 
@@ -21,6 +22,9 @@ interface Running {
   over: Promise<unknown>;
 }
 
+/** What a process prints: the page as it is, or as its view lays out the part of the job, or all of it. */
+const printOf = ({ print, part }: RenderJob): NonNullable<Task["print"]> => (print === "view" ? { ...(part !== undefined && { part }) } : true);
+
 /** A renderer that gives each render a process and a browser of its own. */
 export const createRenderer = ({ limits, address, start }: RendererOptions): ClosableRenderer => {
   const state: { closed?: true; running?: Running } = {};
@@ -30,7 +34,7 @@ export const createRenderer = ({ limits, address, start }: RendererOptions): Clo
       if (state.closed) throw new Error("The renderer is closed.");
       const { viewport, theme, y, block, inspect, print } = job;
       const child = start();
-      const outcome = run(child, { address: address(job), settleTimeoutMs: limits.settleTimeoutMs, viewport, theme, y, ...(block && { block }), ...(inspect && { inspect }), ...(print && { print: true }) });
+      const outcome = run(child, { address: address(job), settleTimeoutMs: limits.settleTimeoutMs, viewport, theme, y, ...(block && { block }), ...(inspect && { inspect }), ...(print && { print: printOf(job) }) });
       const over = outcome.catch(() => {});
       state.running = { child, over };
       await over;

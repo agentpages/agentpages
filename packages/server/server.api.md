@@ -21,6 +21,7 @@ import { LiveModel } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
 import { Present } from '@agentpages/protocol';
+import { Printout } from '@agentpages/protocol';
 import { RenderBlock } from '@agentpages/protocol';
 import { RenderInput } from '@agentpages/protocol';
 import { RenderLimits } from '@agentpages/protocol';
@@ -153,6 +154,7 @@ export interface Picture {
         width: number;
         height: number;
     };
+    printout?: Printout;
     // (undocumented)
     settled: boolean;
     size: {
@@ -254,7 +256,7 @@ export interface RenderJob extends Required<Omit<RenderInput, "block" | "part">>
     block?: RenderBlock;
     inspect?: string[];
     part?: string;
-    print?: true;
+    print?: "page" | "view";
     url: string;
     version: number;
 }

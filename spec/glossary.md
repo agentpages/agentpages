@@ -40,6 +40,7 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Access** | | Who may open a page besides its owner: nobody (`private`), or anyone with its link, to read or also to write. |
 | **Link** | | A page's `url`, which carries a secret. It stops working when the page becomes private. Not a link of a view, which leads to some other address, nor a `StoreLink`, which is how a host calls its Store. |
 | **Render** | `RenderInput`, `RenderResult`, `Diagnostic` | A picture of a page that the Store takes for an agent, with the problems it found. |
+| **Printed page** | `Printout`, `ViewPrintParams` | A page laid out for a file, each part on a sheet: a page of a PDF. |
 | **Part of a page** | `Inspection`, `PartReport` | A piece of a page that can be shown alone, such as a slide, and what its view says of it. |
 | **Layout finding** | `LayoutFinding`, `LaidOut`, `PartBox`, `PastEdges` | Something that looks wrong on a part, with the elements it is about and where they are. |
 

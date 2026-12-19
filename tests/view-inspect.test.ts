@@ -1,4 +1,4 @@
-import { ERRORS, type Inspection, type JsonRpcMessage, METHOD_NOT_FOUND } from "@agentpages/protocol";
+import { ERRORS, type Inspection, type JsonRpcMessage, METHOD_NOT_FOUND, type Printout } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import type { Scripted } from "./support/bridge.ts";
 import { connected } from "./support/client.ts";
@@ -64,4 +64,38 @@ test("[VIEW-10] a host has nothing from a view that does not answer within reque
   timers.advance(TIMEOUT_MS);
 
   expect(await inspecting).toBeUndefined();
+});
+
+const PRINT = "agentpages/view/print";
+
+const PRINTOUT: Printout = { seq: 3, parts: ["s1"], sheets: ["s1"], sheet: { width: 1920, height: 1080 }, losses: [] };
+
+test("[VIEW-20] a view answers print with how it laid its page out", async () => {
+  const asked: unknown[] = [];
+  const { host } = await connected(undefined, {
+    print: (params) => {
+      asked.push(params);
+      return Promise.resolve(PRINTOUT);
+    },
+  });
+
+  expect(await host.ask(PRINT, { part: "s1" })).toMatchObject({ result: PRINTOUT });
+  expect(asked).toStrictEqual([{ part: "s1" }]);
+});
+
+test("[VIEW-20] a view refuses a part that is no id, and one that lays out nothing knows no such method", async () => {
+  const [able, unable] = [await connected(undefined, { print: () => Promise.resolve(PRINTOUT) }), await connected()];
+
+  expect(await able.host.ask(PRINT, { part: "s 1" })).toMatchObject({ error: { code: ERRORS.InvalidParams.code, message: "part must be an id, or left out." } });
+  expect(await unable.host.ask(PRINT, {})).toMatchObject({ error: { code: METHOD_NOT_FOUND } });
+});
+
+test("[VIEW-20] a host asks a view to lay its page out once it is initialized", async () => {
+  const { mounted, view } = subject();
+  const printing = mounted.print({ part: "s1" });
+  const asked = await firstAsked(view);
+  await view.send({ jsonrpc: "2.0", id: idOf(asked), result: PRINTOUT });
+
+  expect(asked).toStrictEqual({ jsonrpc: "2.0", id: idOf(asked), method: PRINT, params: { part: "s1" } });
+  expect(await printing).toStrictEqual(PRINTOUT);
 });

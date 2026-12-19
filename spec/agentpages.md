@@ -284,12 +284,31 @@ These go from the host to the view. A page that shows documents one at a time, s
 |---|---|---|---|
 | `[VIEW-1]` | `agentpages/view/reveal` | `{ collection, id }` | `{}` |
 | `[VIEW-10]` | `agentpages/view/inspect` | `{ parts }` | `Inspection` |
+| `[VIEW-20]` | `agentpages/view/print` | `ViewPrintParams` | `Printout` |
 
 - The element that shows a document carries the attribute `data-agentpages-doc="<collection>/<id>"`. `[VIEW-2]`
 - A view answers `reveal` only once that element is present and visible. If it cannot show the document, it answers `NotFound`. `[VIEW-3]`
 - A host's request to a view has a JSON-RPC `id` that is an id of section 2.1. A view's error carries it as `requestId`. `[VIEW-8]`
 - A host that gets no answer to `reveal` within `requestTimeoutMs` treats it as failed. `[VIEW-9]`
 - `inspect` names parts of the page by id, such as slides, at most 100. The view shows each of them alone, as large as it fits, says what looks wrong on it, and keeps the last one on screen. `reports` has a `PartReport` (section 5.5) for each part that is there, in the order asked for, and `parts` the ids of the first 100 parts there are. Each part is drawn as one commit to the `page` scope left it, and `seq` is the `seq` of that commit, or 0 when there is none. `[VIEW-11]`
+- `print` lays the page out for a file: one part a sheet, each sheet of the same size, one under the other from the top left corner, and nothing else. Without `part` these are the parts that a person is shown, in order. A part that is named is laid out whatever it is, and alone. The view answers once all of it is drawn, as one commit left it. `[VIEW-21]`
+
+```ts
+/** What to lay a page out for. */
+interface ViewPrintParams {
+  part?: string;
+}
+
+interface Printout {
+  seq: number;                                  // as in an Inspection
+  parts: string[];                              // the ids of the first 100 parts there are
+  sheets: string[];                             // the ids of the parts that are laid out, in order
+  sheet: { width: number; height: number };     // the size of every sheet, in px
+  losses: string[];                             // what the file does not show, each in words for a person
+}
+```
+
+There are at most 1,000 `sheets`, each with sides of 1 to 4,096 px, and at most 20 `losses` of at most 1,000 characters.
 
 ### 4.6 Errors
 
@@ -1403,6 +1422,14 @@ A person who may write the page changes the deck in the same view:
 - `contrast`: the colours of some words and of what is behind their middle have a contrast ratio of WCAG under `least`: 4.5, or 3 from 44 px. On a gradient, the colour that they stand out from best counts. Over a picture, or under a filter or a blend, nothing can be said and nothing is. `[DECK-85]`
 - `small_text`: words are under 24 px as they are drawn, in a drawing that is scaled too. Superscripts and subscripts are not counted. `[DECK-86]`
 - `empty`: a text has no words, and no fill, border or picture that would make it decoration. `[DECK-87]`
+
+**A file of a deck.** Whoever may read a deck may have a PDF of it, with `export` or `download` and the `format` `pdf` (section 4.4). The Store prints the sheets that the view lays out for `print` (section 4.5), where RENDER-25 prints the page as it is, and a `part` is a slide.
+
+- A sheet is a slide at the size of the deck, after its last step and with nothing that moves. The slides that are `skipped` have none, unless one is named. `[DECK-91]`
+- A PDF has one page for each sheet, of the same size. Its words are text that can be selected and found, in fonts that the file holds. A link works, and one to `#` and the id of a slide goes to its page. `[DECK-92]`
+- A video is its poster, or its first picture when it has none. `[DECK-94]`
+- `losses` names the slides that were left out, and those that have notes, a video, another page, steps or a transition. `[DECK-95]`
+- A deck with no slide to show has no file: `InvalidParams`. A slide that is not there returns `NotFound`, which names those there are. `[DECK-97]`
 
 ## 7. Reliability
 
