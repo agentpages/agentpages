@@ -3,6 +3,12 @@ import type { MarkType, Node } from "prosemirror-model";
 import { type Cover, isRecord, type SpanMark, type SpanName } from "../model/schema.js";
 import { coversOf, type Spanned, spansOn } from "../model/spans.js";
 
+/** The node that begins at a place of a document. */
+export const nodeFrom = (doc: Node, pos: number): Node => {
+  const $pos = doc.resolve(pos);
+  return $pos.parent.child($pos.index());
+};
+
 /** Who suggests. */
 export type Author = LiveAuthor;
 
@@ -50,9 +56,6 @@ const allSpans = (doc: Node): Cover[] => {
   });
   return all;
 };
-
-/** Whether nothing in a document is commented on or suggested. */
-export const isUnreviewed = (doc: Node): boolean => allSpans(doc).every((cover) => cover.kind === "link");
 
 const authoredIn = ({ fields: { s, by, name } }: Cover): AuthoredSuggestion => ({ s: String(s), id: String(by), ...(typeof name === "string" ? { name } : {}) });
 

@@ -3,7 +3,7 @@ import type { Transform } from "prosemirror-transform";
 import { nameOf } from "../model/flat.js";
 import type { Cover } from "../model/schema.js";
 import { coversOf } from "../model/spans.js";
-import { becomingOf, isSuggesting } from "./marks.js";
+import { becomingOf, isSuggesting, nodeFrom } from "./marks.js";
 import { resolved } from "./resolve.js";
 import { setCovers } from "./settle.js";
 
@@ -35,35 +35,31 @@ const proposalsIn = (doc: Node, [decision, kind]: [Decision, "set" | "move"]): P
 };
 
 const allSet = (edit: Transform, decision: Decision): void => {
-  for (const { pos, node, cover } of proposalsIn(edit.doc, [decision, "set"])) {
-    const to = becomingOf(cover).filter(([name]) => Object.hasOwn(node.attrs, name));
-    for (const [name, value] of to) edit.setNodeAttribute(pos, name, value);
+  for (const { pos, cover } of proposalsIn(edit.doc, [decision, "set"])) {
+    for (const [name, value] of becomingOf(cover)) edit.setNodeAttribute(pos, name, value);
   }
 };
 
-/** Where something goes: after the sibling of a name, or after the block of it in another cell, or first. Nowhere when that is gone. */
+/** Where something goes: after the block of a name, or first among its siblings. Nowhere when that is gone. */
 const targetOf = (doc: Node, { pos, after }: { pos: number; after: unknown }): number | undefined => {
-  const $pos = doc.resolve(pos);
-  const at = $pos.parent.children.findIndex((sibling) => nameOf(sibling) === after);
-  if (at !== -1 || after === "") return $pos.posAtIndex(at + 1);
+  if (after === "") return doc.resolve(pos).posAtIndex(0);
   let found: number | undefined;
   doc.descendants((node, place) => {
-    if (node.isTextblock && node.attrs.id === after) found = place + node.nodeSize;
+    if (node.attrs.id === after) found = place + node.nodeSize;
     return !node.isTextblock;
   });
   return found;
 };
 
-/** Puts something after what a span names. Where that is gone, it stays where it is. A cell that it leaves without a block gets an empty one. */
+/** Puts something after what a span names. Where that is gone, it stays where it is. A cell that it leaves gets an empty block. */
 const moved = (edit: Transform, { pos, node, cover }: Proposal): void => {
   setCovers(edit, [pos, coversOf(node).filter((other) => other !== cover)]);
-  const now = edit.doc.nodeAt(pos) ?? node;
-  const [end, target] = [pos + now.nodeSize, targetOf(edit.doc, { pos, after: cover.fields.after })];
-  if (target === undefined || (target >= pos && target <= end)) return;
+  const now = nodeFrom(edit.doc, pos);
+  const target = targetOf(edit.doc, { pos, after: cover.fields.after });
+  if (target === undefined) return;
   edit.insert(target, now);
   const from = edit.mapping.slice(edit.steps.length - 1).map(pos);
-  const isAlone = edit.doc.resolve(from).parent.childCount === 1;
-  edit.replaceWith(from, from + now.nodeSize, isAlone ? now.type.schema.node("textblock") : []);
+  edit.delete(from, from + now.nodeSize);
 };
 
 /** Moves what a suggestion moves, what another goes after before that. */

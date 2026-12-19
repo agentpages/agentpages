@@ -2,7 +2,7 @@ import { type Node, Slice } from "prosemirror-model";
 import { AddMarkStep, AttrStep, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, type Step, Transform } from "prosemirror-transform";
 import { nameOf } from "../model/flat.js";
 import { attrsProposed, elsewhereIn, keyOf, pairProposed } from "./compare.js";
-import type { AuthoredSuggestion } from "./marks.js";
+import { type AuthoredSuggestion, nodeFrom } from "./marks.js";
 import { placeIn, type Proposing, replaced } from "./strike.js";
 
 /** One step of an edit, and the document before and after it. */
@@ -21,9 +21,8 @@ const styled = (proposing: Proposing, step: AddMarkStep | RemoveMarkStep): void 
 
 /** Proposes what a node becomes. What it is named by is no change of it. */
 const nodeProposed = (proposing: Proposing, { was, now, pos }: Pick<Stepping, "was" | "now"> & { pos: number }): void => {
-  const [before, after] = [was.nodeAt(pos), now.nodeAt(pos)];
-  if (before === null || after === null) return;
-  for (const name of ["id", "column"]) if (after.attrs[name] !== before.attrs[name]) proposing.edit.setNodeAttribute(placeIn(proposing, [pos, 1]), name, after.attrs[name]);
+  const [before, after] = [nodeFrom(was, pos), nodeFrom(now, pos)];
+  for (const name of ["id", "column"]) proposing.edit.setNodeAttribute(placeIn(proposing, [pos, 1]), name, after.attrs[name]);
   attrsProposed(proposing, { was: before, now: after, pos });
 };
 
@@ -40,7 +39,6 @@ const stepProposed = (proposing: Proposing, { step, was, now }: Stepping): void 
 const wholeIn = ({ content, openStart, openEnd }: Slice): Node[] =>
   content.content.flatMap((node, at): Node[] => {
     const [start, end] = [at === 0 ? openStart : 0, at === content.childCount - 1 ? openEnd : 0];
-    if (node.isInline) return [];
     const held = wholeIn(new Slice(node.content, Math.max(0, start - 1), Math.max(0, end - 1)));
     return start + end === 0 ? [node, ...held] : held;
   });
