@@ -1,6 +1,6 @@
 import type { Budget } from "../faults/budget.js";
 import { attributeOf, type TagNode, tagsIn } from "../source/nodes.js";
-import type { Compound, Selector, Test } from "./selector.js";
+import type { Compound, Joint, Selector, Test } from "./selector.js";
 
 const peersOf = (node: TagNode): TagNode[] => (node.parent === undefined ? [node] : tagsIn(node.parent));
 
@@ -23,9 +23,9 @@ const MATCHERS: Readonly<Record<string, (held: string, value: string) => boolean
   "|=": (held, value) => held === value || held.startsWith(`${value}-`),
 };
 
-const hasAttribute = ({ name, matcher, value }: Extract<Test, { is: "attribute" }>, node: TagNode): boolean => {
+const hasAttribute = ({ name, wanted }: Extract<Test, { is: "attribute" }>, node: TagNode): boolean => {
   const held = attributeOf(node, name);
-  return held !== undefined && (matcher === null || MATCHERS[matcher]?.(held, value) === true);
+  return held !== undefined && (wanted === undefined || MATCHERS[wanted.matcher]?.(held, wanted.value) === true);
 };
 
 const isNamed = ({ is, name }: Extract<Test, { is: "tag" | "id" | "class" }>, node: TagNode): boolean => {
@@ -42,7 +42,7 @@ export class Matcher {
   }
 
   matches(selector: Selector, node: TagNode): boolean {
-    return this.#fitsFrom({ compounds: selector.compounds, at: selector.compounds.length - 1 }, node);
+    return this.#fits(selector.subject, node);
   }
 
   #passes(test: Test, node: TagNode): boolean {
@@ -52,26 +52,23 @@ export class Matcher {
     return test.is === "attribute" ? hasAttribute(test, node) : this.#passesPlace(test, node);
   }
 
-  #passesPlace(test: Extract<Test, { is: "root" | "empty" | "place" | "not" | "one" }>, node: TagNode): boolean {
+  #passesPlace(test: Extract<Test, { is: "root" | "place" | "not" | "is" }>, node: TagNode): boolean {
     if (test.is === "root") return node.tag === "html";
-    if (test.is === "empty") return node.children.length === 0;
     if (test.is === "place") {
       this.#budget.spend("selectors", test.isFromEnd || test.isOfType ? (node.parent?.children.length ?? 0) : 0);
       return isPlaced(test, node);
     }
-    return test.selectors.some((selector) => this.matches(selector, node)) === (test.is === "one");
+    return test.selectors.some((selector) => this.matches(selector, node)) === (test.is === "is");
   }
 
-  #fitsFrom({ compounds, at }: { compounds: readonly Compound[]; at: number }, node: TagNode): boolean {
+  #fits({ tests, before }: Compound, node: TagNode): boolean {
     this.#budget.spend("selectors", 1);
-    const compound = compounds[at];
-    if (compound === undefined) return true;
-    if (!compound.tests.every((test) => this.#passes(test, node))) return false;
-    return at === 0 || this.#before(compound, node).some((other) => this.#fitsFrom({ compounds, at: at - 1 }, other));
+    if (!tests.every((test) => this.#passes(test, node))) return false;
+    return before === undefined || this.#before(before.joint, node).some((other) => this.#fits(before.compound, other));
   }
 
   /** The elements that may stand before this one in a selector. */
-  #before({ joint }: Compound, node: TagNode): TagNode[] {
+  #before(joint: Joint, node: TagNode): TagNode[] {
     if (joint === ">") return node.parent === undefined ? [] : [node.parent];
     if (joint === " ") return ancestorsOf(node);
     const peers = peersOf(node);

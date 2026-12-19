@@ -1,9 +1,8 @@
 import type { StyleName } from "../../properties/styles.js";
-import { INITIAL, isInherited } from "../look/base.js";
 import type { HtmlBox } from "./boxes.js";
 import { WORD_LOOK } from "./marks.js";
 import { reportAttributes } from "./attributes.js";
-import { type HtmlMaking, reportLook } from "./making.js";
+import { type HtmlMaking, refuseLook, reportLook, uncut } from "./making.js";
 
 /** What a cell may look like, beside its words. */
 const CELL_LOOK: readonly StyleName[] = [
@@ -12,16 +11,15 @@ const CELL_LOOK: readonly StyleName[] = [
 ];
 
 /** Whether a cell keeps a property. */
-export const isOfCell = (name: StyleName): boolean => isInherited(name) || WORD_LOOK.includes(name) || CELL_LOOK.includes(name);
+export const isOfCell = (name: StyleName): boolean => WORD_LOOK.includes(name) || CELL_LOOK.includes(name);
+
+/** Whether an element is a cell of a table. */
+export const isCell = ({ node: { tag } }: HtmlBox): boolean => tag === "th" || tag === "td";
 
 /** Refuses what a cell, or a row of them, cannot have. */
-export const reportCell = (making: HtmlMaking, { node, look }: HtmlBox): void => {
-  reportAttributes(making, { node, known: /^t[hd]$/u.test(node.tag) ? ["colspan", "rowspan", "width", "height", "scope"] : [] });
-  reportLook(making, { look, without: ["overflow"] });
-  for (const [name, { value, declaration }] of look.entries) {
-    if (declaration === undefined || isOfCell(name) || value === INITIAL[name] || name === "display") continue;
-    const { place, element, name: property } = declaration;
-    const reason = `${property} on <${node.tag}> is not kept. A cell takes ${CELL_LOOK.join(", ")}, and what words take`;
-    making.faults.add({ code: "style_value", place, element, property, reason });
-  }
+export const reportCell = (making: HtmlMaking, box: HtmlBox): void => {
+  const { node, look } = box;
+  reportAttributes(making, { node, known: isCell(box) ? ["colspan", "rowspan", "width", "height", "scope"] : [] });
+  reportLook(making, uncut(look));
+  refuseLook(making, { box, code: "style_value", isKept: isOfCell, reasonOf: ({ name }) => `${name} on <${node.tag}> is not kept. A cell takes ${CELL_LOOK.join(", ")}, and what words take` });
 };

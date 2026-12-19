@@ -9,9 +9,15 @@ const OF_ALL = ["id", "class", "style"];
 /** Says something to a reader or a script, and nothing about the slide. */
 const QUIET = /^(?:data-.+|aria-.+|role|title|tabindex|loading|decoding|xmlns)$/u;
 
+/** What an element of words has beside the rest: a link leads somewhere. */
+export const ofWords = ({ tag }: TagNode): readonly string[] => (tag === "a" ? ["href", "target", "rel"] : []);
+
 const INSTEAD: Readonly<Record<string, string>> = {
+  href: "A link goes around words, and not around a box: put the <a> in the element that holds the words",
   align: "Use text-align in style",
   bgcolor: "Use background in style",
+  width: "Use width in style",
+  height: "Use height in style",
   autoplay: 'Write start="auto"',
   controls: "Leave it out: a video has its own controls",
   muted: "Leave it out: a video is silent unless it has sound",
@@ -97,10 +103,10 @@ const NEEDED: Partial<Record<ElementKind, Readonly<Record<string, string>>>> = {
 };
 
 /** Refuses a file that the page does not have. */
-export const missingFile = (making: HtmlMaking, { node, property, id, place }: { node: TagNode; property: string; id: string; place?: Place | undefined }): void => {
+export const missingFile = (making: HtmlMaking, { node, property, id, at }: { node: TagNode; property: string; id: string; at?: { place: Place } | undefined }): void => {
   const ids = [...making.files].map((one) => `file:${one}`);
   const known = ids.length === 0 ? "The page has no files: put the picture there first" : `There are: ${ids.slice(0, 30).join(", ")}`;
-  refuse(making, { node, code: "file_none", property, ...(place && { place }), reason: `${property} is "${cut(id)}", which is no file of the page. ${known}` });
+  refuse(making, { node, code: "file_none", property, at, reason: `${property} is "${cut(id)}", which is no file of the page. ${known}` });
 };
 
 interface Written {
@@ -114,21 +120,23 @@ export const isOfKind = (kind: ElementKind, written: Record<string, unknown>): w
 
 const isMissingFile = (files: ReadonlySet<string>, { file: id, poster = id }: ElementAttributes): boolean => poster !== undefined && !files.has(poster);
 
+const refuseValue = (making: HtmlMaking, { node, name, text, allowed }: { node: TagNode; name: string; text: string; allowed: string }): void => {
+  refuse(making, { node, code: "attribute_value", property: name, reason: `${name} is "${cut(text)}", and takes ${allowed}` });
+};
+
 const read = (making: HtmlMaking, { node, kind, name, text, reading }: Written & { name: string; text: string; reading: Reading }): ElementAttributes => {
   const value = reading.read(text);
   if (value === undefined) return {};
   const written = { [reading.property]: value };
-  if (!isOfKind(kind, written)) {
-    const allowed = reading.allowed ?? elementFault(kind, [reading.property, value])?.allowed ?? "";
-    refuse(making, { node, code: "attribute_value", property: name, reason: `${name} is "${cut(text)}", and takes ${allowed}` });
-    return {};
-  }
+  const fault = elementFault(kind, [reading.property, value]);
+  if (fault !== undefined) refuseValue(making, { node, name, text, allowed: reading.allowed ?? fault.allowed });
+  if (!isOfKind(kind, written)) return {};
   if (isMissingFile(making.files, written)) missingFile(making, { node, property: name, id: text });
   return written;
 };
 
 /** The properties that the attributes of an element stand for. */
-export const attributesOf = (making: HtmlMaking, { node, kind, known = [] }: Written & { known?: readonly string[] }): ElementAttributes => {
+export const attributesOf = (making: HtmlMaking, { node, kind, known }: Written & { known: readonly string[] }): ElementAttributes => {
   const readings = { ...OF_ELEMENTS, ...OF_KIND[kind] };
   reportAttributes(making, { node, known: [...Object.keys(readings), ...known] });
   for (const [name, reason] of Object.entries(NEEDED[kind] ?? {})) {
@@ -161,7 +169,7 @@ export const slideAttributesOf = (making: HtmlMaking, node: TagNode): SlideAttri
   if (isOfSlide(found)) return found;
   for (const [name, text] of Object.entries(found)) {
     const fault = slideFault(name, text);
-    if (fault !== undefined) refuse(making, { node, code: "attribute_value", property: name, reason: `${name} is "${cut(text)}", and takes ${fault.allowed}` });
+    if (fault !== undefined) refuseValue(making, { node, name, text, allowed: fault.allowed });
   }
   return {};
 };

@@ -1,12 +1,10 @@
 import { type HtmlSlide, type HtmlResult, type Theme, writeSlide, writeTheme } from "@agentpages/deck";
 import { expect, test } from "vitest";
 import { randomDeck } from "./support/random-slides.js";
-import { accepted, NO_THEME, refused } from "./support/deck-html.js";
-import { decks } from "./support/trial-decks.js";
+import { accepted, NO_THEME } from "./support/deck-html.js";
+import { keptDecks } from "./support/trial-decks.js";
 
 const merged = ({ added }: HtmlResult): Theme => ({ ...NO_THEME, ...added });
-
-const taken = decks.filter(([, html]) => refused(html).length === 0);
 
 /** What was read of some HTML, and what is read of that when it was written. */
 const readTwice = (html: string): { first: HtmlResult; again: HtmlResult; withStyles: HtmlResult } => {
@@ -16,7 +14,7 @@ const readTwice = (html: string): { first: HtmlResult; again: HtmlResult; withSt
   return { first, again: accepted(written, { theme, hasSlides: true }), withStyles: accepted(`${writeTheme(theme)}\n${written}`, { theme, hasSlides: true }) };
 };
 
-test.for(taken)("[DECK-6] the deck %s reads the same after it was written", ([, html]) => {
+test.for(keptDecks)("[DECK-6] the deck %s reads the same after it was written", ([, html]) => {
   const { first, again, withStyles } = readTwice(html);
   expect(again).toEqual({ ...first, added: NO_THEME, notices: [] });
   expect(withStyles).toEqual(again);

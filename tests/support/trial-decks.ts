@@ -7,3 +7,8 @@ export const decks: readonly (readonly [name: string, html: string])[] = readdir
 
 /** The HTML of one of them. */
 export const deckOf = (name: string): string => readFileSync(new URL(`${name}.html`, folder), "utf8");
+
+const REFUSED = new Set(["p2f", "p3f", "p6f"]);
+
+/** Those of which a slide can keep everything. */
+export const keptDecks = decks.filter(([name]) => !REFUSED.has(name));

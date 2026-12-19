@@ -53,10 +53,10 @@ test("[DECK-6] what is pinned at the back goes under what flows, unless somethin
   ]);
 });
 
-test("[DECK-6] what holds something pinned says it is placed, unless it is a shape or holds it as a pinned or filtered box does", () => {
+test("[DECK-6] groups and shapes that hold something pinned are placed unless they already contain it with a filter", () => {
   const pinned = element({ position: "absolute" });
 
-  expect([element({}, pinned), shape({}, pinned), element({ filter: "blur(1px)" }, pinned)].map((one) => placesOf(NO_THEME, [one]))).toStrictEqual([[{ position: "relative" }], [{}], [{}]]);
+  expect([element({}, pinned), shape({}, pinned), element({ filter: "blur(1px)" }, pinned)].map((one) => placesOf(NO_THEME, [one]))).toStrictEqual([[{ position: "relative" }], [{ position: "relative" }], [{}]]);
 });
 
 test("[DECK-6] a slide has the look of its kind in the theme", () => {

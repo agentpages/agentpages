@@ -7,7 +7,7 @@ import type { Environment, HtmlLook } from "./look.js";
 import type { Variables } from "./variables.js";
 
 /** The number of a size, whether it is in px or in em. */
-export const pxOf = (value: string): number => Number(value.replace(/(?:px|em)$/u, ""));
+export const pxOf = (value: string): number => Number(value.replace(/[a-z]+/u, ""));
 
 /** What a value is for the elements in the one that has it: em are of its own font's size. */
 const passedOn = (name: InheritedName, { value, size }: { value: string; size: number }): string => (name === "letter-spacing" && value.endsWith("em") ? `${numberText(pxOf(value) * size)}px` : value);

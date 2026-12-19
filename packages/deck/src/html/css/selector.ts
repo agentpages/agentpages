@@ -1,4 +1,6 @@
-import type { AttributeSelector, CssNodePlain, PseudoClassSelectorPlain, SelectorPlain } from "css-tree";
+import type { AttributeSelector, Combinator, CssNodePlain, NthPlain, PseudoClassSelectorPlain, SelectorPlain } from "css-tree";
+import { Unfit } from "../faults/unfit.js";
+import { nodesOf } from "./nodes.js";
 
 /** How many ids, classes and tags a selector has: of two rules the one with more stands. */
 export type Weight = readonly [ids: number, classes: number, tags: number];
@@ -8,138 +10,169 @@ export type Test =
   | { is: "tag" | "id" | "class"; name: string }
   | { is: "any" }
   | { is: "root" }
-  | { is: "empty" }
-  | { is: "attribute"; name: string; matcher: string | null; value: string }
+  | { is: "attribute"; name: string; wanted: { matcher: string; value: string } | undefined }
   | { is: "place"; step: number; offset: number; isFromEnd: boolean; isOfType: boolean }
-  | { is: "not" | "one"; selectors: Selector[] };
+  | { is: "not" | "is"; selectors: Selector[] };
 
 /** What joins an element to the one before it in a selector. */
-type Joint = " " | ">" | "+" | "~";
+export type Joint = " " | ">" | "+" | "~";
 
+/** One element that a selector goes through. */
 export interface Compound {
-  tests: Test[];
-  joint: Joint;
+  tests: [Test, ...Test[]];
+  before: { joint: Joint; compound: Compound } | undefined;
 }
 
+type Pseudo = "before" | "after";
+
 export interface Selector {
-  /** The element that the rule is for comes last. */
+  /** All that it goes through. The element that the rule is for comes last. */
   compounds: Compound[];
-  pseudo: "before" | "after" | undefined;
+  /** The last of them. */
+  subject: Compound;
+  pseudo: Pseudo | undefined;
   weight: Weight;
 }
 
-export const SELECTORS = "tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after";
+const SELECTORS =
+  "tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after";
 
-const NONE: Weight = [0, 0, 0];
+const unread = (): Unfit => new Unfit(`This selector is not read. There are: ${SELECTORS}`, "selector_unknown");
+
+export const NONE: Weight = [0, 0, 0];
+const ID: Weight = [1, 0, 0];
+const CLASS: Weight = [0, 1, 0];
+const TAG: Weight = [0, 0, 1];
 
 const sum = (one: Weight, other: Weight): Weight => [one[0] + other[0], one[1] + other[1], one[2] + other[2]];
 
 /** Which of two weights wins: above 0 for the first. */
 export const compareWeights = (one: Weight, other: Weight): number => one[0] - other[0] || one[1] - other[1] || one[2] - other[2];
 
-const heaviest = (selectors: readonly Selector[]): Weight => selectors.map(({ weight }) => weight).reduce((most, weight) => (compareWeights(weight, most) > 0 ? weight : most), NONE);
-
-const FIRST = { is: "place", step: 0, offset: 1 } as const;
-
-const PLACES: Readonly<Record<string, Test[]>> = {
-  "first-child": [{ ...FIRST, isFromEnd: false, isOfType: false }],
-  "last-child": [{ ...FIRST, isFromEnd: true, isOfType: false }],
-  "only-child": [{ ...FIRST, isFromEnd: false, isOfType: false }, { ...FIRST, isFromEnd: true, isOfType: false }],
-  "first-of-type": [{ ...FIRST, isFromEnd: false, isOfType: true }],
-  "last-of-type": [{ ...FIRST, isFromEnd: true, isOfType: true }],
-  "only-of-type": [{ ...FIRST, isFromEnd: false, isOfType: true }, { ...FIRST, isFromEnd: true, isOfType: true }],
-  root: [{ is: "root" }],
-  empty: [{ is: "empty" }],
+const heaviest = (selectors: readonly Selector[]): Weight => {
+  const [most = NONE] = selectors.map(({ weight }) => weight).toSorted((one, other) => compareWeights(other, one));
+  return most;
 };
 
-const countOf = (child: CssNodePlain | undefined): [step: number, offset: number] | undefined => {
-  if (child?.type !== "Nth" || child.selector !== null) return undefined;
-  if (child.nth.type === "Identifier") return [2, child.nth.name.toLowerCase() === "odd" ? 1 : 0];
-  return [Number(child.nth.a ?? 0), Number(child.nth.b ?? 0)];
+/** What a part of a selector asks of an element, and how much it weighs. */
+interface Part {
+  tests: Test[];
+  weight: Weight;
+  pseudo?: Pseudo;
+}
+
+type Place = Extract<Test, { is: "place" }>;
+
+/** Among which elements a place is counted, and from where, by the name of its pseudo-class. */
+const peersOf = (name: string): Pick<Place, "isFromEnd" | "isOfType"> => ({ isFromEnd: name.includes("last-"), isOfType: name.endsWith("of-type") });
+
+const only = (name: string): Place => ({ is: "place", step: 0, offset: 1, ...peersOf(name) });
+
+const FIRST_CHILD: Place = { is: "place", step: 0, offset: 1, isFromEnd: false, isOfType: false };
+
+const NAMED: ReadonlyMap<string, Test[]> = new Map<string, Test[]>([
+  ["root", [{ is: "root" }]],
+  ["only-child", [FIRST_CHILD, only("last-child")]],
+  ...["first-child", "last-child", "first-of-type", "last-of-type"].map((name): [string, Test[]] => [name, [only(name)]]),
+]);
+
+const countedTest = (name: string, { nth, selector }: NthPlain): Place => {
+  if (selector !== null) throw unread();
+  if (nth.type === "Identifier") return { is: "place", step: 2, offset: nth.name.toLowerCase() === "odd" ? 1 : 0, ...peersOf(name) };
+  return { is: "place", step: Number(nth.a), offset: Number(nth.b), ...peersOf(name) };
 };
 
-const nthTest = (name: string, children: readonly CssNodePlain[]): Test[] | undefined => {
-  const count = /^nth-(?:last-)?(?:child|of-type)$/u.test(name) ? countOf(children[0]) : undefined;
-  return count && [{ is: "place", step: count[0], offset: count[1], isFromEnd: name.includes("last"), isOfType: name.endsWith("type") }];
+const listPart = (name: string, list: CssNodePlain | undefined): Part => {
+  if ((name !== "not" && name !== "is") || list?.type !== "SelectorList") throw unread();
+  const selectors = nodesOf(list.children, "Selector").map(selectorOf);
+  if (selectors.some(({ pseudo }) => pseudo !== undefined)) throw unread();
+  return { tests: [{ is: name, selectors }], weight: heaviest(selectors) };
 };
 
-const listTest = (name: string, children: readonly CssNodePlain[]): Test[] | undefined => {
-  const [list] = children;
-  if (!["not", "is", "where"].includes(name) || list?.type !== "SelectorList") return undefined;
-  const selectors = list.children.map((child) => (child.type === "Selector" ? selectorOf(child) : undefined));
-  const known = selectors.filter((selector) => selector !== undefined).filter(({ pseudo }) => pseudo === undefined);
-  return known.length === selectors.length ? [{ is: name === "not" ? "not" : "one", selectors: known }] : undefined;
+const isPseudo = (name: string): name is Pseudo => name === "before" || name === "after";
+
+/** What a rule puts before or after an element, whatever the element is. All rules that set it have it, so it weighs nothing. */
+const pseudoPart = (pseudo: string): Part => {
+  if (!isPseudo(pseudo)) throw unread();
+  return { tests: [{ is: "any" }], weight: NONE, pseudo };
 };
 
-const pseudoTests = ({ name, children }: PseudoClassSelectorPlain): Test[] | undefined => {
+const placePart = ({ name, children }: PseudoClassSelectorPlain): Part => {
   const lower = name.toLowerCase();
-  if (children === null) return Object.hasOwn(PLACES, lower) ? PLACES[lower] : undefined;
-  return nthTest(lower, children) ?? listTest(lower, children);
+  if (children === null) {
+    const tests = NAMED.get(lower);
+    return tests === undefined ? pseudoPart(lower) : { tests, weight: CLASS };
+  }
+  const [inside] = children;
+  return inside?.type === "Nth" ? { tests: [countedTest(lower, inside)], weight: CLASS } : listPart(lower, inside);
 };
 
-const wordIn = ({ value }: AttributeSelector): string => (value?.type === "String" ? value.value : (value?.name ?? ""));
+const attributePart = ({ name: { name }, matcher, value, flags }: AttributeSelector): Part => {
+  if (flags !== null) throw unread();
+  const wanted = value === null ? undefined : { matcher: String(matcher), value: value.type === "String" ? value.value : value.name };
+  return { tests: [{ is: "attribute", name, wanted }], weight: CLASS };
+};
 
-const testsOf = (node: CssNodePlain): Test[] | undefined => {
-  if (node.type === "TypeSelector") return [node.name === "*" ? { is: "any" } : { is: "tag", name: node.name.toLowerCase() }];
-  if (node.type === "IdSelector") return [{ is: "id", name: node.name }];
-  if (node.type === "ClassSelector") return [{ is: "class", name: node.name }];
-  if (node.type === "AttributeSelector") return [{ is: "attribute", name: node.name.name, matcher: node.matcher, value: wordIn(node) }];
-  return node.type === "PseudoClassSelector" ? pseudoTests(node) : undefined;
+const partOf = (node: CssNodePlain): Part => {
+  if (node.type === "TypeSelector") return node.name === "*" ? { tests: [{ is: "any" }], weight: NONE } : { tests: [{ is: "tag", name: node.name.toLowerCase() }], weight: TAG };
+  if (node.type === "IdSelector") return { tests: [{ is: "id", name: node.name }], weight: ID };
+  if (node.type === "ClassSelector") return { tests: [{ is: "class", name: node.name }], weight: CLASS };
+  if (node.type === "AttributeSelector") return attributePart(node);
+  if (node.type === "PseudoClassSelector") return placePart(node);
+  if (node.type === "PseudoElementSelector") return pseudoPart(node.name.toLowerCase());
+  throw unread();
 };
 
 const isJoint = (name: string): name is Joint => [" ", ">", "+", "~"].includes(name);
 
-const pseudoOf = (node: CssNodePlain | undefined): "before" | "after" | undefined => {
-  const name = node?.type === "PseudoElementSelector" || node?.type === "PseudoClassSelector" ? node.name.toLowerCase() : undefined;
-  return name === "before" || name === "after" ? name : undefined;
+const jointOf = ({ name }: Combinator): Joint => {
+  if (!isJoint(name)) throw unread();
+  return name;
 };
 
-/** How many elements a selector may go through. */
-export const MOST_COMPOUNDS = 12;
+/** An element of a selector, which must ask for something. */
+const compoundOf = ([test, ...more]: readonly Test[], before: Compound["before"]): Compound => {
+  if (test === undefined) throw unread();
+  return { tests: [test, ...more], before };
+};
 
-/** The elements that a selector goes through, or nothing when it has a part that is not read or is longer than anybody writes one. */
-const compoundsOf = (nodes: readonly CssNodePlain[]): Compound[] | undefined => {
-  const compounds: Compound[] = [{ tests: [], joint: " " }];
-  for (const node of nodes) {
-    const tests = node.type === "Combinator" ? [] : testsOf(node);
-    if (tests === undefined) return undefined;
-    if (node.type !== "Combinator") compounds.at(-1)?.tests.push(...tests);
-    else if (isJoint(node.name)) compounds.push({ tests: [], joint: node.name });
-    else return undefined;
+/** How many elements a selector may go through: more than anybody writes. */
+const MOST_COMPOUNDS = 12;
+
+/** A selector as it is matched. Throws `Unfit` when a part of it is not read. */
+export function selectorOf({ children }: SelectorPlain): Selector {
+  const compounds: Compound[] = [];
+  let [tests, weight]: [Test[], Weight] = [[], NONE];
+  let before: Compound["before"];
+  let pseudo: Pseudo | undefined;
+  for (const node of children) {
+    if (pseudo !== undefined) throw unread();
+    if (node.type === "Combinator") {
+      const compound = compoundOf(tests, before);
+      compounds.push(compound);
+      before = { joint: jointOf(node), compound };
+      tests = [];
+    } else {
+      const part = partOf(node);
+      tests = [...tests, ...part.tests];
+      weight = sum(weight, part.weight);
+      ({ pseudo } = part);
+    }
   }
-  return compounds.length > MOST_COMPOUNDS ? undefined : compounds;
-};
-
-const weightOfTest = (test: Test, name: string): Weight => {
-  if (test.is === "id") return [1, 0, 0];
-  if (test.is === "tag") return [0, 0, 1];
-  if (test.is === "any") return NONE;
-  if (test.is === "not" || test.is === "one") return name === "where" ? NONE : heaviest(test.selectors);
-  return [0, 1, 0];
-};
-
-const weightOf = (node: CssNodePlain): Weight => {
-  if (node.type === "Combinator") return NONE;
-  const [test] = testsOf(node) ?? [];
-  return test === undefined ? NONE : weightOfTest(test, node.type === "PseudoClassSelector" ? node.name.toLowerCase() : "");
-};
-
-/** A selector as it is matched, or nothing when a part of it is not read. */
-export function selectorOf(written: SelectorPlain): Selector | undefined {
-  const pseudo = pseudoOf(written.children.at(-1));
-  const nodes = pseudo === undefined ? written.children : written.children.slice(0, -1);
-  const compounds = compoundsOf(nodes);
-  if (compounds === undefined) return undefined;
-  const weight = nodes.map(weightOf).reduce(sum, pseudo === undefined ? NONE : [0, 0, 1]);
-  return { compounds, pseudo, weight };
+  const subject = compoundOf(tests, before);
+  compounds.push(subject);
+  if (compounds.length > MOST_COMPOUNDS) throw new Unfit(`This selector goes through ${String(compounds.length)} elements, and ${String(MOST_COMPOUNDS)} are the most. Put a class on the element`, "selector_unknown");
+  return { compounds, subject, pseudo, weight };
 }
 
 /** The tests of the element that a rule is for. */
-export const subjectOf = ({ compounds }: Pick<Selector, "compounds">): Test[] => compounds.at(-1)?.tests ?? [];
+export const subjectOf = ({ subject }: Pick<Selector, "subject">): Test[] => subject.tests;
 
-/** The one class or tag that a selector is, if it is nothing more. */
-export const plainOf = ({ compounds, pseudo }: Selector): { is: "class" | "tag"; name: string } | undefined => {
-  const [test, ...more] = subjectOf({ compounds });
-  if (compounds.length !== 1 || more.length > 0 || pseudo !== undefined || test === undefined) return undefined;
-  return test.is === "class" || test.is === "tag" ? { is: test.is, name: test.name } : undefined;
+/** Whether a selector is one test and nothing more. One with `::before` has two. */
+export const isPlain = ({ compounds, subject }: Selector): boolean => compounds.length === 1 && subject.tests.length === 1;
+
+/** The one thing with a name that a selector is, if it is nothing more. */
+export const plainOf = (selector: Selector): { is: Test["is"]; name: string } | undefined => {
+  const [test] = selector.subject.tests;
+  return isPlain(selector) && "name" in test ? test : undefined;
 };

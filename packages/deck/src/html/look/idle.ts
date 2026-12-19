@@ -5,7 +5,7 @@ const NONE = /^none$/iu;
 const AUTO = /^auto$/iu;
 const NOTHING = /^0(?:px|%)?$/iu;
 const NORMAL = /^(?:normal|initial|unset|revert|inherit)$/iu;
-const PLACED = /^(?:normal|stretch|start|flex-start|legacy)$/iu;
+const PLACED = /^(?:normal|stretch|legacy)$/iu;
 
 /** With which values a property that no slide has changes nothing. */
 const IDLE: Readonly<Record<string, RegExp>> = {

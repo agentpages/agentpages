@@ -1,8 +1,7 @@
-import type { ElementAttributes } from "../../properties/attributes.js";
 import { missingFile } from "./attributes.js";
 import { behindOf, pictureEntries } from "./backing.js";
 import { type HtmlBox, isBlank } from "./boxes.js";
-import type { ElementDraft } from "./draft.js";
+import { declarationOf, type ElementDraft } from "./draft.js";
 import type { HtmlMaking } from "./making.js";
 import { draftOf } from "./parts.js";
 
@@ -22,14 +21,15 @@ export class Pictures {
   }
 
   /** An element that is nothing but the picture behind it. */
-  of(box: HtmlBox, attributes: ElementAttributes): ElementDraft | undefined {
+  of(box: HtmlBox): ElementDraft | undefined {
     const picture = box.children.every(isBlank) ? pictureEntries(box.look) : undefined;
-    return picture && draftOf(box, { kind: "picture", entries: picture.entries, attributes: { ...attributes, file: this.#fileOf(box, picture.source) } });
+    return picture && draftOf(box, { kind: "picture", entries: picture.entries, attributes: { file: this.#fileOf(box, picture.source) } });
   }
 
   #fileOf({ node, look }: HtmlBox, source: string): string {
-    const id = source.replace(/^file:/u, "");
-    if (!source.startsWith("file:") || !this.#making.files.has(id)) missingFile(this.#making, { node, property: "background", id: source, place: look.entries.get("background")?.declaration?.place });
+    const id = source.slice("file:".length);
+    const isThere = source.startsWith("file:") && this.#making.files.has(id);
+    if (!isThere) missingFile(this.#making, { node, property: "background", id: source, at: declarationOf(look, "background") });
     return id;
   }
 }

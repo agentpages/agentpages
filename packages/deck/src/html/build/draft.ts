@@ -3,7 +3,8 @@ import type { ElementAttributes } from "../../properties/attributes.js";
 import type { Style, StyleName } from "../../properties/styles.js";
 import type { ThemedKind } from "../../theme/theme.js";
 import type { ElementContent, TableCell, SlideWords } from "../content.js";
-import { INHERITED, STYLE_NAMES } from "../look/base.js";
+import type { Declaration } from "../css/sheet.js";
+import { INHERITED, INITIAL, isInherited, STYLE_NAMES } from "../look/base.js";
 import type { LookEntries, Environment } from "../look/look.js";
 import type { TagNode } from "../source/nodes.js";
 
@@ -34,12 +35,19 @@ export interface ElementDraft extends Dressed {
 }
 
 export interface DraftSlide extends Dressed {
+  node: TagNode;
   attributes: SlideAttributes;
   children: ElementDraft[];
   notes: SlideWords[][];
 }
 
 export const valueOf = ({ entries }: Pick<Dressed, "entries">, name: StyleName): string | undefined => entries.get(name)?.value;
+
+/** What a property is where nothing sets it. */
+export const naturalOf = (name: StyleName, { inherited }: Environment): string => (isInherited(name) ? inherited[name] : INITIAL[name]);
+
+/** What gives a look a property, if CSS does. */
+export const declarationOf = ({ entries }: Pick<Dressed, "entries">, name: StyleName): Declaration | undefined => entries.get(name)?.declaration;
 
 export const isPinned = (dressed: Pick<Dressed, "entries">): boolean => valueOf(dressed, "position") === "absolute";
 
