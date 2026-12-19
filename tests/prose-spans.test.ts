@@ -41,6 +41,7 @@ test.each<[string, (client: string) => unknown]>([
   ["an empty run", (client) => ({ kind: "link", href: HERE, runs: `${client}.0.0` })],
   ["runs in a list", (client) => ({ kind: "link", href: HERE, runs: [`${client}.0.1`, `${client}.2.1`] })],
   ["letters there never were", (client) => ({ kind: "link", href: HERE, runs: `${client}.0.9999` })],
+  ["a suggestion of no id", (client) => ({ kind: "ins", s: "no", by: "agent", runs: `${client}.0.1` })],
   ["a `set` to a list", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: [], runs: `${client}.3.1` })],
   ["a `set` to what no block has", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { size: 1 }, runs: `${client}.3.1` })],
   ["a `set` to what a block has and what none has", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { kind: "heading", size: 1 }, runs: `${client}.3.1` })],
