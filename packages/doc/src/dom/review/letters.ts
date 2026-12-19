@@ -11,17 +11,14 @@ const MAX_QUOTE = 1024;
 /** The place of the cell of the caret, or of the one that is selected, if it is one. */
 const chosenCell = (state: EditorState): number | undefined => {
   const around = aroundIn(state);
-  if (around === undefined || around.cell.at === undefined) return undefined;
+  if (around === undefined) return undefined;
   const { area, cell, pos } = around;
   const isOne = area.rowspan === cell.rowspan && area.colspan === cell.colspan;
-  return isOne ? pos + 1 + around.cell.at : undefined;
+  return isOne ? pos + 1 + Number(cell.at) : undefined;
 };
 
 /** The block that is selected, or the first of those that are. */
-export const blockChosen = (state: EditorState): Commented | undefined => {
-  const [block] = selectedBlocks(state);
-  return block && { pos: block.pos };
-};
+export const blockChosen = (state: EditorState): Commented | undefined => selectedBlocks(state)[0];
 
 /** What a person comments on: the words they selected in one block, the block they selected, or the cell that they are in. */
 const chosenOn = (state: EditorState): Commented | undefined => {

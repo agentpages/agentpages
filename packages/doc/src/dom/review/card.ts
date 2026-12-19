@@ -19,7 +19,7 @@ const proposedBy = ({ kind, to }: Suggestion): string => {
 
 const authorOf = ({ by, name }: Suggestion, me: string | undefined): string => {
   if (by === me) return "You";
-  return by === "agent" ? "Agent" : (name ?? "Someone");
+  return by === "agent" ? "Agent" : name;
 };
 
 const isTouch = (): boolean => matchMedia("(pointer: coarse)").matches;

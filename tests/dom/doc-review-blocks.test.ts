@@ -7,11 +7,9 @@ import { editingMarkdown } from "../support/doc-tables.ts";
 import { hostThreads } from "../support/host-threads.ts";
 import { fence } from "../support/markdown.ts";
 import { suggesting } from "../support/suggesting.ts";
+import { settled } from "../support/worked-in.ts";
 
 const CHART = fence("chart", '{"mark": "bar", "x": "Month", "y": ["Sales"], "title": "Sales by month"}\n\nMonth,Sales\nMay,3');
-
-/** Lets what is asked of the host, and what is drawn later, come. */
-const settled = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
 
 /** What the marks of the chart of an editor say. */
 const marksIn = ({ element }: Editor): string[] => [...element.querySelectorAll(".chart .mark > title")].map(({ textContent }) => textContent);

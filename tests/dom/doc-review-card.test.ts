@@ -1,0 +1,49 @@
+import { schema } from "@agentpages/prose";
+import { NodeSelection } from "prosemirror-state";
+import { expect, test } from "vitest";
+import { commentIn } from "../support/body.ts";
+import { caretAfter } from "../support/doc-caret.ts";
+import { others } from "../support/doc-editor.ts";
+import { editingMarkdown } from "../support/doc-tables.ts";
+import { suggestedBy } from "../support/suggesting.ts";
+
+/** What the card at the caret says, or null while it is hidden. */
+const cardSays = (): string | null => {
+  const card = document.querySelector<HTMLElement>("[role=dialog][aria-label=Suggestion]");
+  return card?.hidden === false ? (card.querySelector("span")?.textContent ?? null) : null;
+};
+
+test.each([
+  ["Ben", "Ben suggested"],
+  [undefined, "Someone suggested"],
+])("[DOC-69] the card at words that someone else suggested names them as they named themselves (%s)", (name, said) => {
+  const editor = editingMarkdown("We ship");
+  suggestedBy(editor, [name, (edit) => edit.insert(8, schema.text(" soon"))]);
+  caretAfter(editor, "so");
+
+  expect(cardSays()).toBe(said);
+});
+
+test("[DOC-69] [DOC-68] the card in a block that someone suggested to be another kind says so, wherever the caret is in it", () => {
+  const editor = editingMarkdown("Plan");
+  suggestedBy(editor, ["Ben", (edit) => edit.setNodeAttribute(0, "kind", "heading")]);
+  caretAfter(editor, "Pl");
+
+  expect(cardSays()).toBe("Ben suggested another kind of block");
+});
+
+test("[DOC-69] the card of a selected block is of what someone suggested of it", () => {
+  const editor = editingMarkdown('![A dot](file:dot "The dot")\n\nAfter');
+  suggestedBy(editor, ["Ben", (edit) => edit.delete(0, edit.doc.child(0).nodeSize)]);
+  editor.view.dispatch(editor.view.state.tr.setSelection(NodeSelection.create(editor.view.state.doc, 0)));
+
+  expect(cardSays()).toBe("Ben suggested");
+});
+
+test("[DOC-69] words with a thread on them show no card", () => {
+  const editor = editingMarkdown("We ship");
+  others(editor, (body) => { commentIn(body, ["t1", 1, 7]); });
+  caretAfter(editor, "sh");
+
+  expect(cardSays()).toBeNull();
+});

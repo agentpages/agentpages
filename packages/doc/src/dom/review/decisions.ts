@@ -4,12 +4,12 @@ import { type EditorState, NodeSelection, type Transaction } from "prosemirror-s
 import { cellsFollowed } from "../tables/selected.js";
 import { REVIEW } from "./state.js";
 
-/** A suggestion as a card shows it: its id, what it proposes here, who made it and what they named themselves. */
+/** A suggestion as a card shows it: its id, what it proposes here, who made it and what they named themselves, or "Someone". */
 export interface Suggestion {
   s: string;
   kind: string;
   by: string;
-  name: string | undefined;
+  name: string;
   /** What a block would have, when it would be something else. */
   to: Record<string, unknown>;
 }
@@ -19,7 +19,7 @@ const suggestionsOn = (node: Node | null): Suggestion[] =>
     .filter(isSuggesting)
     .map((cover) => {
       const { kind, fields: { s, by, name } } = cover;
-      return { s: String(s), kind, by: String(by), name: typeof name === "string" ? name : undefined, to: Object.fromEntries(becomingOf(cover)) };
+      return { s: String(s), kind, by: String(by), name: typeof name === "string" ? name : "Someone", to: Object.fromEntries(becomingOf(cover)) };
     });
 
 /** The suggestion at the caret: of the letters beside it, or of the closest thing it is in. Or the one of a selected block. */

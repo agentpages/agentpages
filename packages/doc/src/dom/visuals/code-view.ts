@@ -27,7 +27,7 @@ const placeIn = (node: Node, at: number): number => {
   let [left, place] = [at, 0];
   for (const letters of node.children) {
     const standing = sourceOf(node.copy(Fragment.from(letters))).length;
-    if (standing > 0 && left <= standing) return place + left;
+    if (left <= standing) return place + left;
     left -= standing;
     place += letters.nodeSize;
   }

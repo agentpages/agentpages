@@ -141,19 +141,11 @@ const shownChange = (state: EditorState, [text, events, isLocal, held]: [Y.Text,
 /** Whether a transaction is of the person, and not one that shows what changed without it. */
 export const isOwn = (transaction: Transaction): boolean => transaction.docChanged && transaction.getMeta(BINDING) === undefined;
 
-/** Whether a change brought or took a marker or an atom. Then a thread on a block can show on another one. */
-const isOfMarkers = ({ changes: { added, deleted } }: Y.YEvent<Y.AbstractType<unknown>>): boolean => [...added, ...deleted].some(({ content }) => !(content instanceof Y.ContentString));
-
 const watching = (view: { readonly state: EditorState; dispatch: (tr: Transaction) => void }, text: Y.Text): { destroy: () => void } => {
   let held: CaretAnchor | null = null;
   const [spans, again] = [spansOf(yjsOf(text)), againOf(yjsOf(text))];
   const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction): void => {
     if (transaction.origin === BINDING) return;
-    if (spans.size > 0 && events.some(isOfMarkers)) {
-      held = null;
-      view.dispatch(shownAll(view.state, text));
-      return;
-    }
     const shown = shownChange(view.state, [text, events, transaction.local, held]);
     held = shown.held;
     view.dispatch(shown.tr);
