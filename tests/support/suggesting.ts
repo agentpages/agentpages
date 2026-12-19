@@ -4,6 +4,7 @@ import { writeEdit } from "./body.ts";
 import { click } from "./doc-caret.ts";
 import { type Editor, others } from "./doc-editor.ts";
 import { editingMarkdown } from "./doc-tables.ts";
+import { counting } from "./prose.ts";
 import { docOf } from "./suggested.ts";
 
 const ANN = { get: () => Promise.resolve({ ok: true as const, value: { id: "v1", name: "Ann" } }) };
@@ -19,5 +20,5 @@ export const suggesting = async (markdown: string): Promise<Editor> => {
 
 /** Has Ben, by the id of his viewer, suggest an edit: named as he named himself, or not. */
 export const suggestedBy = (editor: Editor, [name, change]: [string | undefined, (edit: Transform) => Transform]): void => {
-  others(editor, (body) => { writeEdit(body, proposed(change(docOf(body)), { s: "sugg1", id: "v-ben", ...(name === undefined ? {} : { name }) }).edit); });
+  others(editor, (body) => { writeEdit(body, proposed(change(docOf(body)), { by: { s: "sugg1", id: "v-ben", ...(name === undefined ? {} : { name }) }, random: counting() }).edit); });
 };

@@ -6,6 +6,7 @@ import { caretAfter, click, posOf } from "../support/doc-caret.ts";
 import { answered, editing, type Editor, others, press, type } from "../support/doc-editor.ts";
 import { editingMarkdown } from "../support/doc-tables.ts";
 import { hostThreads } from "../support/host-threads.ts";
+import { counting } from "../support/prose.ts";
 import { docOf } from "../support/suggested.ts";
 
 /** The buttons of the page that are not hidden, by their labels. */
@@ -95,7 +96,7 @@ test.each([
   [{ id: "v-ben" }, "Someone"],
 ])("[DOC-67] a suggestion by %j says it is by %s", (by, title) => {
   const editor = editing(["We ship"]);
-  others(editor, (body) => { writeEdit(body, proposed(docOf(body).insert(8, schema.text(" soon")), { s: "sssss", ...by }).edit); });
+  others(editor, (body) => { writeEdit(body, proposed(docOf(body).insert(8, schema.text(" soon")), { by: { s: "sssss", ...by }, random: counting() }).edit); });
   expect([...editor.element.querySelectorAll<HTMLElement>("ins")].map((ins) => [ins.title, ins.dataset.s])).toStrictEqual([[title, "sssss"]]);
 });
 

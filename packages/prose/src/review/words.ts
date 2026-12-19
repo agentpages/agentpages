@@ -9,7 +9,7 @@ import { threadsOf } from "./marks.js";
 
 /** Some letters of a node as a person reads them, with each chip under the name it points to now. */
 export const lettersRead = (node: Node, { from, to, names }: { from: number; to: number; names: Omit<DocNames, "me"> }): string =>
-  node.textBetween(from, to, " ", (leaf) => (isChip(leaf) ? labelOf(leaf, { ...names, me: "" }) : ""));
+  node.textBetween(from, to, " ", (leaf) => (isChip(leaf) ? labelOf(leaf, names) : ""));
 
 const titleOf = (chart: Node): string | undefined => {
   const read = chartOf(chart.textContent);

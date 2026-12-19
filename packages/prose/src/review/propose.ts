@@ -1,6 +1,7 @@
-import { type Node, Slice } from "prosemirror-model";
+import { Fragment, type Node, Slice } from "prosemirror-model";
 import { AddMarkStep, AttrStep, RemoveMarkStep, ReplaceAroundStep, ReplaceStep, type Step, Transform } from "prosemirror-transform";
 import { nameOf } from "../model/flat.js";
+import { identified, namingIn, type Random } from "../model/ids.js";
 import { attrsProposed, elsewhereIn, keyOf, pairProposed } from "./compare.js";
 import { type AuthoredSuggestion, nodeFrom } from "./marks.js";
 import { placeIn, type Proposing, replaced } from "./strike.js";
@@ -69,16 +70,18 @@ export interface Suggested {
 /**
  * Makes an edit a suggestion of its author: what it takes away stays and is said to go, and what it writes is said to
  * come. A block that moves or becomes another kind stays as it is, with what is proposed for it. What its author
- * proposed before changes at once.
+ * proposed before changes at once. A block that the edit writes is named, so that a move can say what it comes after.
  */
-export const proposed = (asked: Transform, by: AuthoredSuggestion): Suggested => {
+export const proposed = (asked: Transform, { by, random }: { by: AuthoredSuggestion; random: Random }): Suggested => {
   const { before, steps, docs, doc } = asked;
   const { known, taken } = namesIn(before);
-  const elsewhere = elsewhereIn(before, doc);
+  const naming = namingIn(doc, random);
+  const named = doc.copy(Fragment.from(doc.children.map((child) => identified(child, naming))));
+  const elsewhere = elsewhereIn(before, named);
   const proposing: Proposing = { edit: new Transform(before), by, kept: [], isMoving: (node) => elsewhere.has(node.attrs.id) };
   const { edit } = proposing;
   if (putsBack(asked, known)) {
-    pairProposed({ proposing, elsewhere, taken }, { was: before, now: doc, pos: -1 });
+    pairProposed({ proposing, elsewhere, taken }, { was: before, now: named, pos: -1 });
     return { edit };
   }
   for (const [at, step] of steps.entries()) stepProposed(proposing, { step, was: docs[at] ?? before, now: docs[at + 1] ?? doc });

@@ -4,6 +4,7 @@ import type { LiveAuthor } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { isObject } from "./support/json.ts";
+import { counting } from "./support/prose.ts";
 import { blocksOf, docFrom, doneBy, type Kept, mergedAs, linesOf, refusalOf, writtenAs } from "./support/prose-live.ts";
 import { ANN, BEN, docOf, type Edit, suggesting } from "./support/suggested.ts";
 
@@ -125,7 +126,7 @@ test.each([ANN, { id: "v-cat" }])("[PROSE-36] what someone says that another per
 /** What an editor sends that goes on with Ann's suggestion, and may begin another, each in the name of an author. */
 const goingOn = (document: Kept, authors: readonly LiveAuthor[]): Uint8Array =>
   doneBy(document, (text) => {
-    authors.forEach((author, at) => { writeEdit(text, proposed(docOf(text).insert(1 + at, schema.text("xy")), { s: `sugg${String(at + 1)}`, ...author }).edit); });
+    authors.forEach((author, at) => { writeEdit(text, proposed(docOf(text).insert(1 + at, schema.text("xy")), { by: { s: `sugg${String(at + 1)}`, ...author }, random: counting() }).edit); });
   });
 
 test.each<[string, LiveAuthor, LiveAuthor[]]>([

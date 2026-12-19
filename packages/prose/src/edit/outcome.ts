@@ -17,7 +17,7 @@ interface Outcome {
 
 const suggested = (plain: Transform, { by, random }: Edits): Outcome => {
   const s = freshId(new Set(suggestionsIn(plain.before).keys()), random);
-  const { edit } = proposed(plain, { s, ...by });
+  const { edit } = proposed(plain, { by: { s, ...by }, random });
   complete(edit, random);
   return { transform: edit, says: "letters", told: [`This is suggestion ${s}: people accept or reject it.`] };
 };

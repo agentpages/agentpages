@@ -33,8 +33,8 @@ export interface Comparing {
 
 export const keyOf = (node: Node): string => `${node.type.name} ${String(nameOf(node))}`;
 
-/** The name of the last of some siblings that has one, or none. */
-const lastNamed = (siblings: readonly Node[]): string => siblings.map(nameOf).findLast((name) => typeof name === "string") ?? "";
+/** The name of the last of some siblings, or none. */
+const lastNamed = (siblings: readonly Node[]): string => siblings.map((node) => String(nameOf(node))).at(-1) ?? "";
 
 /** Every block of text in a document, by its id, with what holds it and what it stands after. */
 const blocksHeld = (doc: Node): Map<unknown, { now: Node; holder: string; after: string }> => {
@@ -45,7 +45,7 @@ const blocksHeld = (doc: Node): Map<unknown, { now: Node; holder: string; after:
       else gather(node, `${holder}/${keyOf(node)}`);
     }
   };
-  gather(doc, "");
+  gather(doc, keyOf(doc));
   return held;
 };
 
