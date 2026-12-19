@@ -52,21 +52,30 @@ test("[PROSE-38] a proposed row stays without what is proposed of it when reject
   expect(rowsOf(rejected(doc))).toStrictEqual(["r0 a 0", "r1  0"]);
 });
 
-test("[PROSE-38] the words of a block whose proposed end is rejected begin the next block, with what is said of the first and what is proposed of the next", () => {
-  const doc = docOf([blockOf(["a0", "ab", [ANN_INS, BEN_INS, comment("t1")]]), blockOf(["a1", "cd", [comment("t2"), { ...BEN_INS, kind: "del" }]])]);
+test("[PROSE-38] [PROSE-62] the words of a block whose proposed end is rejected begin the next block, with the threads of both and what is proposed of the next", () => {
+  const doc = docOf([blockOf(["a0", "ab", [ANN_INS, BEN_INS, comment("t1")]]), blockOf(["a1", "cd", [comment("t2"), { ...BEN_INS, kind: "del" }, { kind: "set", fields: { ...BEN_INS.fields, to: { kind: "heading" } } }]])]);
 
-  expect(linesOf(rejected(doc))).toStrictEqual(["a0 abcd comment t1,del bbbbb"]);
+  expect(linesOf(rejected(doc))).toStrictEqual(["a0 abcd comment t1,comment t2,del bbbbb"]);
 });
 
-test("[PROSE-36] [PROSE-38] what an author takes out of a block they proposed, up into the next block, is taken out at once, and the rest stays theirs", () => {
+test("[PROSE-36] [PROSE-38] [PROSE-62] what an author takes out of a block they proposed, up into the next block, is taken out at once, the rest stays theirs, and a rejection brings back the next block with its id", () => {
   const doc = docOf([blockOf(["a0", "Alpha"]), blockOf(["a1", "Beta"])]);
-  const first = proposed(new Transform(doc).insert(7, schema.node("textblock", null, schema.text("New words"))), { by: { ...ANN, id: "v-ann" }, random: counting() }).edit.doc;
+  const first = proposed(new Transform(doc).insert(7, schema.node("textblock", { id: "n1" }, schema.text("New words"))), { by: { ...ANN, id: "v-ann" }, random: counting() }).edit.doc;
   const again = proposed(new Transform(first).delete(12, 21), { by: { ...ANN, id: "v-ann" }, random: counting() }).edit.doc;
   const deciding = [true, false].map((accept) => {
     const decision = new Transform(again);
     decided(decision, { suggestion: "all", accept });
-    return decision.doc.children.map((node) => node.textContent);
+    return decision.doc.children.map((node) => `${String(node.attrs.id)} ${node.textContent}`);
   });
 
-  expect(deciding).toStrictEqual([["Alpha", "New ta"], ["Alpha", "Beta"]]);
+  expect(deciding).toStrictEqual([["a0 Alpha", "n1 New ta"], ["a0 Alpha", "a1 Beta"]]);
+});
+
+test("[PROSE-62] an accepted join of two blocks leaves the first with its id, and the threads on the second on it", () => {
+  const doc = docOf([blockOf(["a0", "ab", [comment("t1")]]), blockOf(["a1", "cd", [comment("t2")]])]);
+  const joined = proposed(new Transform(doc).delete(3, 5), { by: { ...ANN, id: "v-ann" }, random: counting() }).edit.doc;
+  const deciding = new Transform(joined);
+  decided(deciding, { suggestion: "all", accept: true });
+
+  expect(linesOf(deciding.doc)).toStrictEqual(["a0 abcd comment t1,comment t2"]);
 });
