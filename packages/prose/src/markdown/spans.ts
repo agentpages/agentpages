@@ -34,7 +34,7 @@ export const atomText = (atom: Node): string => (atom.type === schema.nodes.foot
 const leavesOf = (node: Node): PhrasingContent[] => {
   if (isAtom(node)) return [{ type: "html", value: atomText(node) }];
   if (isCode(node)) return [{ type: "inlineCode", value: node.textContent.replaceAll("\n", " ") }];
-  return node.textContent.split(/(\n)/u).filter((piece) => piece !== "").map((piece) => (piece === "\n" ? { type: "break" } : { type: "text", value: piece }));
+  return node.textContent.split(/(\n)/u).map((piece) => (piece === "\n" ? { type: "break" } : { type: "text", value: piece }));
 };
 
 const wrapped = (mark: Mark, children: PhrasingContent[]): PhrasingContent[] => {

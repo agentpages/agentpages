@@ -19,20 +19,30 @@ export const LOOSE = "";
 interface Op {
   insert: unknown;
   attributes?: Record<string, unknown> | undefined;
-  spans?: Spanned;
+  spans: Spanned;
 }
 
+type Delta = Omit<Op, "spans">;
+
 /** What Yjs gives of a text, which it leaves without a type. */
-const deltaOf = (text: { toDelta(): Op[] }): Op[] => text.toDelta();
+const deltaOf = (text: { toDelta(): Delta[] }): Delta[] => text.toDelta();
 
 /** A marker, or none for letters that no marker of a block of text ends, and the letters before it. */
-export interface Run {
-  marker: Y.Map<unknown> | null;
+export type Run = Loose | Marked;
+
+/** Letters that no marker ends. */
+interface Loose {
+  marker: null;
   ops: Op[];
-  /** The spans of the marker. */
-  spans?: Spanned;
   /** Where the run begins in the text. */
   start: number;
+}
+
+/** A marker and the letters before it. */
+interface Marked extends Omit<Loose, "marker"> {
+  marker: Y.Map<unknown>;
+  /** The spans of the marker. */
+  spans: Spanned;
 }
 
 /** Whether a mark is an attribute of letters in a Yjs text. */
@@ -60,7 +70,7 @@ const markIn =
 export const marksIn = (attributes: Record<string, unknown> = {}, into: DocSchema = schema): Mark[] =>
   Object.entries(attributes).map(markIn(into));
 
-const sizeOfOp = ({ insert }: Op): number => (typeof insert === "string" ? insert.length : 1);
+const sizeOfOp = ({ insert }: Delta): number => (typeof insert === "string" ? insert.length : 1);
 
 /** What a marker is of. */
 const typeNameOf = (marker: Y.Map<unknown>): MarkerName => {
@@ -78,14 +88,14 @@ export const isTextMarker = (type: unknown): boolean => type instanceof Y.Map &&
 export const lengthOf = (ops: readonly Op[]): number => ops.reduce((sum, op) => sum + sizeOfOp(op), 0);
 
 /** The runs that a marker ends: its block with the letters before it, or letters of their own before a block that holds none. */
-const endedBy = ([marker, spans = []]: [Y.Map<unknown>, Spanned | undefined], [ops, start]: [Op[], number]): Run[] => {
+const endedBy = ([marker, spans]: [Y.Map<unknown>, Spanned], [ops, start]: [Op[], number]): Run[] => {
   if (typeOf(marker).isTextblock) return [{ marker, ops, spans, start }];
   const own = { marker, ops: [], spans, start: start + lengthOf(ops) };
   return ops.length === 0 ? [own] : [{ marker: null, ops, start }, own];
 };
 
 /** The part of letters or an atom that begins at a place, up to another, with some spans. */
-const partOf = ({ insert, attributes }: Op, { from, to, spans }: { from: number; to: number; spans: Spanned }): Op => ({
+const partOf = ({ insert, attributes }: Delta, { from, to, spans }: { from: number; to: number; spans: Spanned }): Op => ({
   insert: typeof insert === "string" ? insert.slice(from, to) : insert,
   attributes,
   spans,
@@ -95,7 +105,6 @@ const partOf = ({ insert, attributes }: Op, { from, to, spans }: { from: number;
 const opsIn = (text: Y.Text): Op[] => {
   const ops = deltaOf(text);
   const stretches = stretchesIn(text);
-  if (stretches.length === 0) return ops;
   let [at, next, spans]: [number, number, Spanned] = [0, 0, []];
   return ops.flatMap((op) => {
     const [parts, end]: [Op[], number] = [[], at + sizeOfOp(op)];
@@ -162,7 +171,7 @@ export const checkAtom = (embed: unknown): void => {
 /** Letters or an atom, with their marks. */
 const wordsIn =
   (into: DocSchema) =>
-  ({ insert, attributes, spans = [] }: Op): Node => {
+  ({ insert, attributes, spans }: Op): Node => {
     const marks = spans.reduce<readonly Mark[]>((all, { kind, fields }) => (isSpanMark(kind) ? into.mark(kind, fields).addToSet(all) : all), marksIn(attributes, into));
     return typeof insert === "string" ? into.text(insert, marks) : atomIn(insert, { into, marks });
   };
@@ -171,7 +180,7 @@ const wordsIn =
 export const typeIn = ({ marker }: Run): MarkerName => (marker === null ? "textblock" : typeNameOf(marker));
 
 /** The attributes of what a marker is of. Its spans are said beside the text, and never in it. */
-const markedBy = ([marker, spans = []]: [Y.Map<unknown>, Spanned | undefined], type: NodeType): Attrs => {
+const markedBy = ([marker, spans]: [Y.Map<unknown>, Spanned], type: NodeType): Attrs => {
   if (marker.has(SPANS)) throw unreadable(`attribute ${SPANS} in a text`);
   const attrs = attrsOf([...marker.entries()].filter(([name]) => name !== TYPE), type);
   const covers = spans.filter(({ kind }) => kind !== "link");

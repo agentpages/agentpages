@@ -21,7 +21,7 @@ const homeKey = (marker: Y.Map<unknown>, key: string): string => (marker.get("ty
 
 /** The blocks, tables, rows and cells of a text, what each is the same by, and its spans. */
 export const homesIn = (text: Y.Text): Home[] => {
-  const marked = runsIn(text).flatMap(({ marker, spans = [] }) => (marker === null ? [] : [{ marker, spans }]));
+  const marked = runsIn(text).flatMap((run) => (run.marker === null ? [] : [run]));
   const [keys, ids] = [keysIn(marked.map(({ marker }) => marker)), markersIn(text)];
   return marked.flatMap(({ marker, spans }, at): Home[] => {
     const id = ids[at];
