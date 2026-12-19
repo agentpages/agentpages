@@ -175,3 +175,48 @@ test("[PROSE-34] [PROSE-38] a decision that takes away words with a thread says 
 
   expect(overKindsIn(document)).toStrictEqual(["del"]);
 });
+
+test.each([true, false])("[PROSE-38] two people who make one decision at once are told nothing (accepted: %s)", (accept) => {
+  const document = suggested(OTHER_WORDS);
+  const alone = suggested(OTHER_WORDS);
+  mergedInto(alone, deciding(alone, accept));
+  const notices = [deciding(document, accept), deciding(document, accept)].map((update) => mergedInto(document, update)?.notices);
+
+  expect(notices).toStrictEqual([[], []]);
+  expect(readText(document)).toBe(readText(alone));
+});
+
+/** What an editor sends when its person rejects every suggestion, and removes the last block in the same change. */
+const rejectingAndRemoving = (document: Kept): Uint8Array =>
+  doneBy(document, (text) => {
+    const edit = docOf(text);
+    decided(edit, { suggestion: "all", accept: false });
+    const { size } = edit.doc.content;
+    decisionWritten(text, [[edit.delete(size - edit.doc.child(edit.doc.childCount - 1).nodeSize, size)], {}]);
+  });
+
+test("[PROSE-38] what the second of two opposite decisions takes away comes back, and nothing else that its change removed", () => {
+  const document = suggested(([first = ""]) => ({ op: "insert", at: { blocks: [first] }, side: "after", content: { markdown: "New line" } }));
+  const updates = [deciding(document, true), rejectingAndRemoving(document)];
+  const notices = updates.map((update) => mergedInto(document, update)?.notices);
+
+  expect(notices[1]).toHaveLength(1);
+  expect(readText(document)).toContain("New line");
+  expect(readText(document)).not.toContain("| a | b |");
+});
+
+/** What an editor sends that says, of letters that a decision kept, that they go, and leaves them. */
+const goneOfKept = (document: Kept): Uint8Array =>
+  doneBy(document, (_, yjs) => {
+    const entry = [...spansOf(yjs).values()].find((value) => isObject(value) && value.over === true);
+    spansOf(yjs).set("gone", { ...(isObject(entry) && entry), over: "gone" });
+  });
+
+test("[PROSE-38] a decision that says words go which another one kept first is told, and they stay", () => {
+  const document = suggested(OTHER_WORDS);
+  mergedInto(document, deciding(document, true));
+  const before = readText(document);
+
+  expect(mergedInto(document, goneOfKept(document))?.notices).toStrictEqual(["Someone else had decided the other way on a suggestion first, and that decision stands."]);
+  expect(readText(document)).toBe(before);
+});
