@@ -1,4 +1,4 @@
-import { coversIn, proposed, schema } from "@agentpages/prose";
+import { coversIn, proposed, schema, settled } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
@@ -126,4 +126,20 @@ test("[PROSE-36] a block that its author proposes whole becomes what they set it
     ["heading", ["ins v-ann null"]],
     ["paragraph", ["ins v-ann null", 'set v-ben {"kind":"heading"}']],
   ]);
+});
+
+const COMMENT = { kind: "comment", fields: { thread: "t1" } };
+
+const endedBy = (kind: "ins" | "del"): { kind: string; fields: Record<string, unknown> } => ({ kind, fields: { s: kind === "ins" ? "aaaaa" : "bbbbb", by: "v-ann", name: null } });
+
+test.each<["ins" | "del", "ins" | "del"]>([
+  ["del", "ins"],
+  ["ins", "del"],
+])("[PROSE-36] a block whose end proposes %s, joined to one whose end proposes %s, ends as the second did and keeps its thread", (first, second) => {
+  const blocks = docFrom("aa\n\nbb").children;
+  const spans = [[COMMENT, endedBy(first)], [endedBy(second), COMMENT]];
+  const edit = new Transform(schema.node("doc", null, blocks.map((node, at) => node.type.create({ ...node.attrs, spans: spans[at] }, node.content)))).delete(3, 5);
+  settled(edit);
+
+  expect(edit.doc.child(0).attrs.spans).toStrictEqual([COMMENT, endedBy(second)]);
 });

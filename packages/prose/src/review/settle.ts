@@ -2,7 +2,7 @@ import type { Node } from "prosemirror-model";
 import { ReplaceStep, type Transform } from "prosemirror-transform";
 import type { LetterRange } from "../edit/change.js";
 import { coversOf, isSameCover, type Spanned } from "../model/spans.js";
-import { isComingOrGoing, isUnreviewed, markOf } from "./marks.js";
+import { isComingOrGoing, markOf } from "./marks.js";
 
 /** A node in a document, where it is, and what holds it. */
 interface Placed {
@@ -126,6 +126,5 @@ export const stepSettled = (edit: Transform, { at, mine }: { at: number; mine: S
  * of words has neither.
  */
 export const settled = (edit: Transform): void => {
-  if (isUnreviewed(edit.before)) return;
   for (const at of edit.steps.keys()) stepSettled(edit, { at, mine: [] });
 };

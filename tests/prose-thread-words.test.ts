@@ -1,8 +1,10 @@
-import { commented, schema, wholeRead } from "@agentpages/prose";
+import { commented, schema, settled, wholeRead } from "@agentpages/prose";
+import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
 import { commentedOn, threadsOf } from "./support/live-threads.ts";
-import { NAMES } from "./support/prose.ts";
-import { editedIn, idsOf, writtenAs } from "./support/prose-live.ts";
+import { counting, docFrom, done, NAMES, withIds } from "./support/prose.ts";
+import type { Node } from "prosemirror-model";
+import { editedIn, idsOf, linesOf, writtenAs } from "./support/prose-live.ts";
 
 test("[PROSE-41] [PROSE-35] the words of a thread on a cell are all its blocks and the names of its chips, and words split in two blocks are both", () => {
   const document = writtenAs("one two\n\n| a | b |\n|---|---|\n| c | d |");
@@ -49,4 +51,55 @@ test("[COMMENTS-17] [PROSE-6] a thread on letters that are only space is refused
 
   expect(() => commented(doc, { thread: "t1", on: { from: 2, to: 5 }, names: NAMES })).toThrow(expect.objectContaining({ refusal: { error: "InvalidParams", code: "wrong_target", message: "A comment is on words: these letters are only space." } }));
   expect(commented(doc, { thread: "t1", on: { from: 1, to: 3 }, names: NAMES }).quote).toBe("a ");
+});
+
+test("[PROSE-35] what is written in the place of a thread's last words and the words after them is not on it", () => {
+  const document = writtenAs("one two three");
+  commentedOn(document, ["t1", { find: "one two" }]);
+  editedIn(document, { op: "replace", target: { find: "two three" }, content: { text: "2" } });
+
+  expect(threadsOf(document)).toStrictEqual({ t1: "one " });
+});
+
+test("[PROSE-35] a block written anew keeps the threads on the words that stay, and on what is new among them", () => {
+  const document = writtenAs("one two three");
+  const [only = ""] = idsOf(document);
+  commentedOn(document, ["t1", { find: "three" }]);
+  commentedOn(document, ["t2", { find: "one two" }]);
+  editedIn(document, { op: "replace", target: { blocks: [only] }, content: { markdown: "# 1 two three" }, force: true });
+
+  expect(threadsOf(document)).toStrictEqual({ t2: "1 two", t1: "three" });
+});
+
+test("[PROSE-35] [PROSE-41] a copy of a commented block and its words is on no thread, in a document that has none too", () => {
+  const thread = { thread: "t1" };
+  const copied = schema.nodes.textblock.create({ id: "copy1", spans: [{ kind: "comment", fields: thread }] }, schema.text("cd", [schema.mark("comment", thread)]));
+  const edit = new Transform(docFrom("ab")).insert(4, copied);
+  settled(edit);
+
+  expect(edit.doc.toJSON()).toStrictEqual(schema.node("doc", null, [docFrom("ab").child(0), schema.nodes.textblock.create({ id: "copy1" }, schema.text("cd"))]).toJSON());
+});
+
+test("[PROSE-35] [PROSE-18] what an agent writes in the place of all the words of a thread takes their style and not the thread", () => {
+  const document = writtenAs("one **two** three");
+  commentedOn(document, ["t1", { find: "two" }]);
+  editedIn(document, { op: "replace", target: { find: "two" }, content: { text: "2" }, detach: ["t1"] });
+
+  expect([threadsOf(document), linesOf(document)]).toStrictEqual([{}, ["one **2** three"]]);
+});
+
+const cellBlockAt = (doc: Node, words: string): number => {
+  let at = 0;
+  doc.descendants((node, pos) => {
+    if (node.isTextblock && node.textContent === words) at = pos;
+  });
+  return at;
+};
+
+test("[PROSE-41] [PROSE-24] a block of a cell that is written anew keeps the threads on it", () => {
+  const doc = withIds(docFrom("| a | b |\n|---|---|\n| c | one two |"), counting());
+  const threaded = commented(doc, { thread: "t1", on: { pos: cellBlockAt(doc, "one two") }, names: NAMES }).transform.doc;
+  const rewritten = done(threaded, { op: "replace", target: { blocks: ["a0"], row: 2, col: 2 }, content: { text: "one two three" }, force: true }).doc;
+
+  expect(rewritten.nodeAt(cellBlockAt(rewritten, "one two three"))?.attrs.spans).toStrictEqual([{ kind: "comment", fields: { thread: "t1" } }]);
 });

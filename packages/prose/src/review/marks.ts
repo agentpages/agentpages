@@ -51,9 +51,6 @@ const allSpans = (doc: Node): Cover[] => {
   return all;
 };
 
-/** Whether nothing in a document is commented on or suggested. */
-export const isUnreviewed = (doc: Node): boolean => allSpans(doc).every((cover) => cover.kind === "link");
-
 const authoredIn = ({ fields: { s, by, name } }: Cover): AuthoredSuggestion => ({ s: String(s), id: String(by), ...(typeof name === "string" ? { name } : {}) });
 
 /** The suggestions in a document by their ids, and who made each. */

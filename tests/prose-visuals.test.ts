@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import { chartOf, drawingOf, labelsOf, printMarkdown, proseModel, runsIn } from "@agentpages/prose";
+import { chartOf, drawingOf, edit, labelsOf, printMarkdown, proseModel, runsIn } from "@agentpages/prose";
+import type { DocOp } from "@agentpages/protocol";
 import { atEnd as writing, fence } from "./support/markdown.ts";
 import { doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, merging, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
-import { done, idsIn, markdownOf, refused, textOf, written } from "./support/prose.ts";
+import { AGENT, counting, done, idsIn, markdownOf, NAMES, refused, textOf, written } from "./support/prose.ts";
 import * as Y from "yjs";
 
 const errorsOf = (svg: string): string[] => {
@@ -148,4 +149,24 @@ test("[PROSE-50] [PROSE-55] a person takes back the removal of a picture and a p
 
   expect(removed).not.toContain("file:");
   expect(withoutIds(document)).toBe(before);
+});
+
+const visualEdit = (doc: Parameters<typeof done>[0], [op, suggest]: [DocOp, boolean]): unknown => {
+  const result = edit(doc, { ops: [op], random: counting(), names: NAMES, by: AGENT, suggest });
+  return "refusal" in result ? result.refusal : markdownOf(result.transform.doc);
+};
+
+const suggestedIn = (doc: Parameters<typeof done>[0], op: DocOp): Parameters<typeof done>[0] => {
+  const result = edit(doc, { ops: [op], random: counting(), names: NAMES, by: AGENT, suggest: true });
+  if ("refusal" in result) throw new Error(result.refusal.message);
+  return result.transform.doc;
+};
+
+test("[PROSE-36] [PROSE-51] a visual is checked as a suggestion would make it, and as it stands while a suggestion of it is open", () => {
+  const line: DocOp = { op: "replace", target: { find: '"bar"' }, content: { text: '"line"' } };
+  const suggested = suggestedIn(written(CHART), line);
+  const rows: DocOp = { op: "replace", target: { find: "Q2,12,9" }, content: { text: "Q2,12,10" } };
+
+  expect([false, true].map((suggest) => visualEdit(suggested, [rows, suggest]))).toStrictEqual([expect.stringContaining("Q2,12,10"), expect.stringContaining("Q2,12,")]);
+  expect(visualEdit(written(CHART), [{ op: "replace", target: { find: '"bar"' }, content: { text: '"pie"' } }, true])).toMatchObject({ code: "visual_invalid" });
 });

@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import type { Node } from "prosemirror-model";
-import { decided, edit } from "@agentpages/prose";
+import { commented, decided, edit, schema } from "@agentpages/prose";
 import { Transform } from "prosemirror-transform";
 import type { DocOp } from "@agentpages/protocol";
-import { AGENT, counting, docFrom, markdownOf, NAMES, textOf } from "./support/prose.ts";
+import { AGENT, counting, docFrom, markdownOf, NAMES, textOf, withIds } from "./support/prose.ts";
 
 const ANN = { id: "v-ann", name: "Ann" };
 
@@ -40,4 +40,78 @@ test("[PROSE-38] accepting what a suggestion removes, or rejecting what it adds,
   });
 
   expect([accepted, rejected]).toStrictEqual(["We ship on Monday.", "We ship on Friday.\nOld line"]);
+});
+
+const refusalOf = (doc: Node, ops: DocOp[]): unknown => {
+  const result = edit(doc, { ops, random: counting(), names: NAMES, by: ANN, suggest: true });
+  return "refusal" in result ? result.refusal : "done";
+};
+
+test("[PROSE-11] [PROSE-36] an op that cannot be a suggestion is refused with the first such op, and says what can be", () => {
+  const doc = docFrom("We ship on Friday.");
+  const look: DocOp = { op: "set", target: { root: true }, font: "serif" };
+  const bold: DocOp = { op: "format", target: { find: "ship" }, bold: true };
+
+  expect([refusalOf(doc, [FRIDAY, look, bold]), refusalOf(doc, [bold])]).toStrictEqual([
+    { error: "InvalidParams", code: "not_proposable", opIndex: 1, message: "This set cannot be a suggestion. Suggest an insert, a replace, a delete, a move or a set of blocks, or send it without suggest." },
+    { error: "InvalidParams", code: "not_proposable", opIndex: 0, message: "This format cannot be a suggestion. Suggest an insert, a replace, a delete, a move or a set of blocks, or send it without suggest." },
+  ]);
+  expect(refusalOf(doc, [{ op: "set", target: { find: "ship" }, kind: "heading" }])).toBe("done");
+});
+
+const decidedBy = (doc: Node, op: DocOp): unknown => {
+  const result = edit(doc, { ops: [op], random: counting(), names: NAMES, by: AGENT });
+  return "refusal" in result ? result.refusal : markdownOf(result.transform.doc);
+};
+
+const none = (suggestion: string): unknown => ({ error: "Conflict", code: "suggestion_none", opIndex: 0, message: `ops[0]: No suggestion is ${suggestion}. Read the document for the ids after \`s=\`, \`ins=\`, \`del=\`, \`set=\` and \`move=\`.` });
+
+test("[PROSE-11] [PROSE-38] a decision on a suggestion that the document does not have is refused, and says where the ids are", () => {
+  const doc = suggestedBy(docFrom("We ship on Friday."), { by: ANN, ops: [FRIDAY] });
+
+  expect(decidedBy(docFrom("We ship."), { op: "accept", suggestion: "all" })).toStrictEqual(none("all"));
+  expect(decidedBy(doc, { op: "reject", suggestion: "other" })).toStrictEqual(none("other"));
+  expect(decidedBy(doc, { op: "accept", suggestion: "all" })).toBe("We ship on Monday.");
+});
+
+test("[PROSE-35] an edit that takes every word of threads is refused, and names them all", () => {
+  const once = commented(docFrom("Drop\n\nKeep"), { thread: "t1", on: { from: 1, to: 3 }, names: NAMES }).transform.doc;
+  const doc = commented(once, { thread: "t2", on: { from: 2, to: 4 }, names: NAMES }).transform.doc;
+
+  expect(decidedBy(doc, { op: "delete", target: { blocks: ["a0"] }, force: true })).toStrictEqual({
+    error: "Conflict",
+    code: "anchors_affected",
+    message: 'This removes every word of the threads t1, t2. Edit around them, or, if you mean to, send detach: ["t1","t2"] on the op.',
+  });
+});
+
+const withCovers = (node: Node, spans: unknown[]): Node => node.type.create({ ...node.attrs, spans }, node.content);
+
+const movedAfter = (after: string): unknown => ({ kind: "move", fields: { s: "s0001", by: "v-ann", name: null, after } });
+
+const THREAD = { kind: "comment", fields: { thread: "t1" } };
+
+const acceptedOf = (blocks: readonly Node[]): string[] => {
+  const deciding = new Transform(schema.node("doc", null, blocks));
+  decided(deciding, { suggestion: "s0001", accept: true });
+  return deciding.doc.children.map(({ textContent, attrs }) => `${textContent} ${JSON.stringify(attrs.spans)}`);
+};
+
+test("[PROSE-38] an accepted move puts a block after the one it names, with what else is said of it, and one whose place is gone or where it stands stays", () => {
+  const blocks = docFrom("first\n\nsecond\n\nthird");
+  const [first, second, third] = [blocks.child(0), blocks.child(1), blocks.child(2)];
+
+  expect(acceptedOf([withCovers(first, [movedAfter("a1"), THREAD]), second])).toStrictEqual(["second null", `first ${JSON.stringify([THREAD])}`]);
+  expect(acceptedOf([withCovers(first, [movedAfter("gone1")]), second])).toStrictEqual(["first null", "second null"]);
+  expect(acceptedOf([first, withCovers(second, [movedAfter("a0")])])).toStrictEqual(["first null", "second null"]);
+  expect(acceptedOf([withCovers(first, [movedAfter("a1")]), withCovers(second, [movedAfter("a2")]), third])).toStrictEqual(["third null", "second null", "first null"]);
+});
+
+test("[PROSE-38] a cell that an accepted move leaves without a block keeps an empty one", () => {
+  const table = withIds(docFrom("| left | right |\n| - | - |"), counting());
+  const right = table.child(0).child(0).child(1).child(0);
+  const deciding = new Transform(table).setNodeAttribute(3, "spans", [movedAfter(String(right.attrs.id))]);
+  decided(deciding, { suggestion: "all", accept: true });
+
+  expect(textOf(deciding.doc, { kind: "document" })).toContain("|  | right<br><br>left |");
 });
