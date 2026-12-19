@@ -21,8 +21,10 @@ const lookIn = (yjs: Y.Doc): Attrs => {
 };
 
 /** Checks the look of a document alone, which is all an update to it can leave unreadable. */
-export const checkLook = (yjs: Y.Doc): void => {
-  schema.node("doc", lookIn(yjs)).check();
+export const checkLook = (yjs: Y.Doc): Node => {
+  const bare = schema.node("doc", lookIn(yjs));
+  bare.check();
+  return bare;
 };
 
 /** Whether a Yjs document holds every update that what it was given builds on. */

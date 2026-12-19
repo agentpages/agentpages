@@ -4,7 +4,7 @@ export { callerOf, type Memory, mutation, type Remembered, slowMutation, stagedM
 export { nothing } from "./nothing.js";
 export type { Context, Deps, FindTarget, Handler, Schemas, Shown, TargetLookup } from "./operation.js";
 export { ok, type Outcome, quietly, type Refusal, refuse } from "./outcome.js";
-export { list } from "./paging.js";
+export { list, type ListedRows, type Listing } from "./paging.js";
 export { query, slowQuery } from "./query.js";
 export { inTurn } from "./turns.js";
 export { bytesOf, corrupt, countIn, type Owned, owned, parsed, recordOf, writtenIn } from "./records.js";

@@ -27,7 +27,7 @@ const countUpdates = (most: number): number => {
 };
 
 test("[LIVE-12] [LIVE-18] [PROSE-46] whole-row writes pack into the same transaction when remaining budget matches exactly", () => {
-  const exact = 1690;
+  const exact = 1742;
   expect([countUpdates(exact), countUpdates(exact - 1)]).toStrictEqual([1, 2]);
 });
 

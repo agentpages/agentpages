@@ -16,15 +16,15 @@ type ToolHandlers = {
 } & Partial<FeatureToolHandlers>;
 
 /**
- * The tools of a Store that advertises `capability` and renders with `renderer` in the turns of `queue`. A tool that
- * is not here does not compile, and the tools of a feature exist exactly when the Store advertises it.
+ * The tools of a Store that advertises `capability`, renders with `renderer` in the turns of `queue` and edits decks
+ * with `decks`. A tool that is not here does not compile, and the tools of a feature exist exactly when the Store advertises it.
  */
-export const toolsOf = (capability: Capability, { renderer, queue }: Parameters<typeof editingTools>[1]): ToolHandlers => ({
+export const toolsOf = (capability: Capability, making: Parameters<typeof editingTools>[1]): ToolHandlers => ({
   ...PAGES_TOOLS,
   ...TYPES_TOOLS,
   ...COMMENTS_TOOLS,
   ...(capability.state && stateTools(capability.state)),
   ...(capability.files && filesTools(capability.files)),
-  ...(renderer && renderTools({ renderer, queue })),
-  ...editingTools(capability, { renderer, queue }),
+  ...(making.renderer && renderTools({ renderer: making.renderer, queue: making.queue })),
+  ...editingTools(capability, making),
 });

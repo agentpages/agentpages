@@ -1,12 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 import { inTurn } from "../../tests/support/turns.ts";
 
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
 
-const boxOf = async (locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> => {
+export const boxOf = async (locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> => {
   const box = await locator.boundingBox();
   if (box === null) throw new Error("It is not shown.");
   return box;
@@ -19,7 +19,7 @@ export const middleOf = async (locator: Locator): Promise<Point> => {
 };
 
 /** Presses the mouse at one point and takes it to others in small steps, with the button still held. */
-const pull = async (page: Page, [from, ...to]: readonly Point[]): Promise<void> => {
+export const pull = async (page: Page, [from, ...to]: readonly Point[]): Promise<void> => {
   if (from === undefined) return;
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -27,7 +27,7 @@ const pull = async (page: Page, [from, ...to]: readonly Point[]): Promise<void> 
 };
 
 /** Waits until the browser has drawn all that came before. */
-const drawn = (page: Page): Promise<unknown> =>
+export const drawn = (page: Page): Promise<unknown> =>
   page.evaluate(
     () =>
       new Promise((resolve) => {

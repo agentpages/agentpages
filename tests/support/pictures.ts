@@ -3,7 +3,8 @@ import { vi } from "vitest";
 /** What was made into an address, by that address. */
 export const addressed = new Map<string, Blob>();
 
-const cuts: number[][] = [];
+/** What was cut out of a picture: the place and size of the cut, and the size of what it became. */
+export const cuts: number[][] = [];
 
 /** Gives jsdom, which shows no pictures, addresses of files and pictures of 400 by 200 that can be cut. */
 export const showPictures = ({ canDraw = true } = {}): void => {

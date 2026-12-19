@@ -1,0 +1,92 @@
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#888}
+section{position:relative;width:1920px;height:1080px;overflow:hidden;background:#F7F1E5;color:#1E2A44;font-family:"Avenir Next","Helvetica Neue",sans-serif;margin-bottom:20px}
+.serif{font-family:Georgia,Charter,serif}
+.kicker{position:absolute;left:120px;top:84px;font-size:28px;letter-spacing:6px;text-transform:uppercase;font-weight:600;color:#D9482F}
+h2{position:absolute;left:120px;top:128px;width:1500px;font-family:Georgia,serif;font-size:76px;line-height:1.1;font-weight:700}
+
+.s1{background:#1E2A44;color:#F7F1E5}
+.s1 .blob{position:absolute;border-radius:50%}
+.s1 .a{width:760px;height:760px;right:-120px;top:-140px;background:#D9482F}
+.s1 .b{width:420px;height:420px;right:360px;bottom:-150px;background:#F2B63D}
+.s1 .c{width:200px;height:200px;right:130px;bottom:150px;background:#2E8B7B}
+.s1 .kicker{color:#F2B63D;top:120px}
+.s1 h1{position:absolute;left:130px;top:300px;width:1100px;font-family:Georgia,serif;font-size:164px;line-height:1.02;font-weight:700}
+.s1 h1 em{font-style:italic;color:#F2B63D}
+.s1 .sub{position:absolute;left:120px;bottom:110px;font-size:40px;font-weight:500}
+
+.cols{position:absolute;left:120px;top:370px;width:1680px;display:flex;gap:40px}
+.card{flex:1;height:560px;background:#fff;border-radius:28px;padding:48px 48px;position:relative;box-shadow:0 8px 0 rgba(30,42,68,.12)}
+.card .letter{font-family:Georgia,serif;font-size:150px;font-weight:700;line-height:1;margin-bottom:8px}
+.card .label{font-size:34px;letter-spacing:4px;text-transform:uppercase;font-weight:700;margin-bottom:40px}
+.card .ex{font-family:Georgia,serif;font-size:56px;line-height:1.25;font-style:italic}
+.card .bar{position:absolute;left:0;top:0;width:100%;height:20px;border-radius:28px 28px 0 0}
+.c1 .bar{background:#2E8B7B}.c1 .letter,.c1 .label{color:#2E8B7B}
+.c2 .bar{background:#F2B63D}.c2 .letter,.c2 .label{color:#B8820C}
+.c3 .bar{background:#D9482F}.c3 .letter,.c3 .label{color:#D9482F}
+.arrow{position:absolute;top:620px;font-size:60px;font-weight:700;color:#1E2A44}
+
+.pairs{position:absolute;left:120px;top:330px;width:1680px}
+.head{display:flex;gap:40px;margin-bottom:24px}
+.head div{flex:1;font-size:32px;letter-spacing:5px;text-transform:uppercase;font-weight:700}
+.head .w{color:#8A8F9C}.head .u{color:#2E8B7B}
+.row{display:flex;gap:40px;margin-bottom:28px}
+.row div{flex:1;height:196px;border-radius:24px;padding:0 44px;display:flex;align-items:center}
+.row .w{background:#E7E0D1;color:#6B6F7B;font-family:Georgia,serif;font-size:52px;font-style:italic;text-decoration:line-through;text-decoration-color:#D9482F;text-decoration-thickness:4px}
+.row .u{background:#1E2A44;color:#F7F1E5;font-size:40px;line-height:1.25;font-weight:600}
+
+.s4{background:#1E2A44;color:#F7F1E5}
+.s4 .kicker{color:#F2B63D}
+.s4 h2{width:1700px}
+.rounds{position:absolute;left:120px;top:300px;width:1680px;display:flex;gap:32px}
+.round{flex:1;background:#2A3858;border-radius:28px;padding:36px 40px;height:440px}
+.round .n{font-family:Georgia,serif;font-size:64px;font-weight:700;color:#F2B63D;margin-bottom:6px}
+.round .t{font-size:30px;letter-spacing:3px;text-transform:uppercase;color:#B9C0D2;margin-bottom:28px;font-weight:600}
+.round .r{display:flex;justify-content:space-between;font-size:38px;padding:12px 0;border-top:2px solid #3C4B72}
+.round .r b{color:#F2B63D;font-weight:700}
+.swap{position:absolute;left:120px;top:770px;font-size:34px;color:#B9C0D2}
+.close{position:absolute;left:120px;right:120px;bottom:70px;height:190px;background:#D9482F;border-radius:28px;display:flex;align-items:center;padding:0 64px;gap:56px}
+.close .q{font-size:28px;letter-spacing:5px;text-transform:uppercase;font-weight:700;width:300px;color:#F7F1E5}
+.close .big{font-family:Georgia,serif;font-size:78px;white-space:nowrap;font-weight:700;font-style:italic}
+</style>
+
+<section class="s1">
+<div class="blob a"></div><div class="blob b"></div><div class="blob c"></div>
+<div class="kicker">Workshop for new managers</div>
+<h1>Useful feedback in <em>five minutes</em></h1>
+<div class="sub">Friendly, clear, practical.</div>
+</section>
+
+<section>
+<div class="kicker">The model</div>
+<h2>Three parts make feedback useful</h2>
+<div class="cols">
+<div class="card c1"><div class="bar"></div><div class="letter">S</div><div class="label">Situation</div><div class="ex">“In Tuesday’s client call”</div></div>
+<div class="card c2"><div class="bar"></div><div class="letter">B</div><div class="label">Behaviour</div><div class="ex">“you answered before Sam finished”</div></div>
+<div class="card c3"><div class="bar"></div><div class="letter">E</div><div class="label">Effect</div><div class="ex">“the client stopped asking Sam questions”</div></div>
+</div>
+</section>
+
+<section>
+<div class="kicker">Weak against useful</div>
+<h2>Say what happened, not what you feel</h2>
+<div class="pairs">
+<div class="head"><div class="w">Weak</div><div class="u">Useful</div></div>
+<div class="row"><div class="w">Be more proactive</div><div class="u">Send the draft on Thursday so we have a day to react</div></div>
+<div class="row"><div class="w">Great job!</div><div class="u">Your summary let legal decide in one read</div></div>
+<div class="row"><div class="w">You seem distracted</div><div class="u">You missed two of the last three stand-ups. What is going on?</div></div>
+</div>
+</section>
+
+<section class="s4">
+<div class="kicker">Practice</div>
+<h2>In pairs: three rounds of five minutes</h2>
+<div class="rounds">
+<div class="round"><div class="n">Round 1</div><div class="t">5 minutes</div><div class="r"><span>Speaker</span><b>2 min</b></div><div class="r"><span>Listener</span><b>1 min</b></div><div class="r"><span>Observer</span><b>2 min</b></div></div>
+<div class="round"><div class="n">Round 2</div><div class="t">5 minutes</div><div class="r"><span>Speaker</span><b>2 min</b></div><div class="r"><span>Listener</span><b>1 min</b></div><div class="r"><span>Observer</span><b>2 min</b></div></div>
+<div class="round"><div class="n">Round 3</div><div class="t">5 minutes</div><div class="r"><span>Speaker</span><b>2 min</b></div><div class="r"><span>Listener</span><b>1 min</b></div><div class="r"><span>Observer</span><b>2 min</b></div></div>
+</div>
+<div class="swap">Swap roles each round.</div>
+<div class="close"><div class="q">Close on this question</div><div class="big">What will you say by Friday?</div></div>
+</section>

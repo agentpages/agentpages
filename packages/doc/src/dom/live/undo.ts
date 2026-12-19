@@ -27,7 +27,7 @@ const historyOf = ({ text, most }: Bound): Y.UndoManager => {
       if (transaction.origin !== BINDING) return true;
       const added = weightOf(transaction);
       const isTogether = Date.now() - manager.lastChange < TOGETHER_MS;
-      isJoined = isTogether && weight + added > most;
+      isJoined = isTogether && added > 0 && weight + added > most;
       if (isJoined) manager.stopCapturing();
       weight = isTogether && !isJoined ? weight + added : added;
       return true;

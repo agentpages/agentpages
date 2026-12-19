@@ -33,8 +33,10 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Prose document** | `DocOp`, `DocTarget`, `DocQuote`, `DocBlocks`, `DocPlaces`, `DocSide`, `DocContent`, `DocGuard`, `DocAttrs`, `DocCellAttrs`, `DocPictureAttrs`, `DocLook`, `DocStyles`, `DocColor`, `DocFont`, `DocView` | What a person writes, such as a plan or a report: a page of the type that `@agentpages/doc` publishes. People and agents call it "a document", and so do texts for them. In the spec and the code a document is the next section's, and the text of a prose document is one that is live. The types are what an agent asks to be changed or shown. |
 | **Tab** | `DocTab`, `DocTabData` | One part of a prose document, with a name and a text of its own. A tab can be under another. |
 | **Chip** | `Chip`, `DocNames`, `DocEnum`, `DocEnumData`, `DocOption`, `DocPerson`, `DocPersonData` | A letter of a text that stands for a day, a person, a choice of a list or a tab, and shows the name it points to now. |
+| **Deck** | `Theme`, `DeckOp`, `DeckPlace`, `DeckSide`, `DeckThings`, `DeckWhere`, `DeckSettable`, `DeckWritten`, `DeckQuote`, `DeckCells`, `DeckWorded`, `DeckContent`, `DeckInserted`, `DeckFill`, `DeckView` | Slides that a person shows one after the other: a page of the type of slides. Its `Theme` is the look that the slides share. A `DeckFill` is a slide from a layout. The other types are what an agent asks to be changed or shown. |
+| **Slide** | `Slide` | One of them. It is a live document of its own, and holds elements. |
 | **Board** | `Board`, `BoardOp`, `BoardTarget`, `BoardSpot`, `BoardArrange`, `BoardView`, `BoardFinding`, `BoardFindings` | A whiteboard: a page of the type of whiteboards, on which people and agents put elements. The other types are what an agent asks to be changed or shown, and what it is told of it. |
-| **Element** | `BoardElement`, `NewBoardElement`, `BoardKind`, `BoardProperties`, `BoardColor`, `BoardFill`, `BoardPoint`, `BoardBox` | One thing on a board, such as a note, a picture or a group of others. The other types say what one is, and where. |
+| **Element** | `SlideElement`, `BoardElement`, `NewBoardElement`, `BoardKind`, `BoardProperties`, `BoardColor`, `BoardFill`, `BoardPoint`, `BoardBox` | One thing on a slide or a board, such as a text, a picture or a group of others. The other types say what one of a board is, and where. |
 | **Access** | | Who may open a page besides its owner: nobody (`private`), or anyone with its link, to read or also to write. |
 | **Link** | | A page's `url`, which carries a secret. It stops working when the page becomes private. Not a link of a view, which leads to some other address, nor a `StoreLink`, which is how a host calls its Store. |
 | **Render** | `RenderInput`, `RenderResult`, `Diagnostic` | A picture of a page that the Store takes for an agent, with the problems it found. |
@@ -47,7 +49,7 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Document** | `Document` | One JSON object of a page's state, or the content of a live one, with an id in a collection. Not what a person writes: that is a prose document. |
 | **Collection** | | A named set of documents of one page. A type says what the documents of each hold. |
 | **Live document** | `LiveDocument` | A document that several people change at once: what each sends is merged. |
-| **Live model** | `LiveModel` | What the bytes of a live document mean. `prose` is the one for text, and `board` is the one for boards. |
+| **Live model** | `LiveModel` | What the bytes of a live document mean. `prose` is the one for text, `deck` and `slide` are those for decks, and `board` is the one for boards. |
 | **Thing** | `Thing` | What has an id, a kind and a place in a live document, such as an element of a board. |
 | **Scope** | `Scope` | Whose documents they are: `page`, shared by every viewer of the page, or `viewer`, private to one. |
 | **Op** | `Op` | What someone asks to be done to one document: put it, delete it, merge into it or restore it. |

@@ -13,7 +13,7 @@ const example = jsonExamples.find(isObject)?.[EXTENSION_ID];
 const { render: _render, frames: _frames, limits, state, ...features } = resultOf(CapabilitySchema, { kind: "result", result: example });
 
 /** The same without what this Store cannot do yet or leaves to its host, and with the interval it chose. */
-const CAPABILITY = { ...features, state: { ...state, models: ["prose", "board"] }, limits: { ...limits, syncIntervalMs: 5000 } };
+const CAPABILITY = { ...features, state: { ...state, models: ["prose", "deck", "slide", "words", "board"] }, limits: { ...limits, syncIntervalMs: 5000 } };
 
 const { maxRequestBytes } = limits;
 

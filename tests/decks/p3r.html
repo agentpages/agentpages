@@ -1,0 +1,101 @@
+<style>
+:root{--ink:#15110f;--bone:#efe6d6;--ember:#e2552b;--salt:#1f4b5c;--sea:#7fb0b3;--volt:#c8ff2e;--violet:#2b1bb8}
+*{margin:0;padding:0;box-sizing:border-box}
+section{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--ink);color:var(--bone);font-family:"Avenir Next"}
+.abs{position:absolute}
+.fill{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.tag{position:absolute;font-family:"Avenir Next";font-size:26px;letter-spacing:.28em;text-transform:uppercase;font-weight:600}
+.display{position:absolute;font-family:"Didot";font-weight:700;line-height:.8;letter-spacing:-.03em}
+
+.s1{background:url(file:dusk) center/cover}
+.s1 .veil{position:absolute;inset:0;background:linear-gradient(90deg,rgba(21,17,15,.75),rgba(21,17,15,0) 70%)}
+.s1 .name{left:90px;top:210px;font-size:400px;color:var(--bone)}
+.s1 .name span{display:block;margin-left:230px;font-style:italic;color:var(--ember);mix-blend-mode:screen}
+.s1 .sub{left:100px;bottom:90px;font-size:38px;font-family:"Didot";font-style:italic;letter-spacing:0;text-transform:none;font-weight:400}
+.s1 .yr{right:100px;bottom:90px}
+.s1 .top{left:100px;top:80px}
+.s1 .top2{right:100px;top:80px}
+
+.s2{background:var(--bone);color:var(--ink)}
+.s2 .num{left:90px;top:70px;color:var(--ember)}
+.s2 .title{left:90px;top:150px;font-size:230px;color:var(--ink)}
+.s2 .title i{color:var(--ember)}
+.s2 .idea{left:100px;top:640px;width:760px;font-family:"Didot";font-size:64px;line-height:1.08}
+.s2 .idea em{color:var(--salt)}
+.s2 .note{left:100px;bottom:80px;color:var(--salt)}
+.s2 .pal{position:absolute;right:0;bottom:0;display:flex;width:300px;height:1080px}
+.s2 .pal div{flex:1}
+
+.s3{background:var(--violet)}
+.s3 .poster{position:absolute;left:980px;top:-60px;width:760px;height:1000px;background:var(--ink);transform:rotate(5deg);box-shadow:0 40px 90px rgba(0,0,0,.5)}
+.s3 .big{left:-280px;top:380px;width:900px;height:320px;text-align:center;line-height:320px;font-size:205px;color:var(--volt);transform:rotate(-90deg)}
+.s3 .stat{position:absolute;left:400px;display:flex;align-items:baseline;gap:30px}
+.s3 .stat b{font-family:"Didot";font-size:210px;line-height:.85;color:var(--bone);font-weight:700;width:260px}
+.s3 .stat span{font-size:34px;letter-spacing:.2em;text-transform:uppercase;font-weight:600;color:var(--volt)}
+.s3 .stat.a{top:210px}.s3 .stat.b{top:480px}.s3 .stat.c{top:750px}
+.s3 .cap{right:70px;bottom:50px;color:var(--bone)}
+
+.s4{background:var(--ember);color:var(--ink)}
+.s4 .q{left:90px;top:90px;font-size:150px;font-style:italic;font-weight:400;color:var(--ink)}
+.s4 .l{left:70px;top:290px;font-size:640px;color:var(--bone);letter-spacing:-.05em}
+.s4 .small{left:100px;top:880px;font-size:30px}
+.s4 .contact{right:100px;bottom:70px;text-align:right;font-family:"Didot";font-size:54px;line-height:1.2;font-weight:700;position:absolute}
+.s4 .contact span{display:block;font-family:"Avenir Next";font-size:26px;letter-spacing:.28em;text-transform:uppercase;font-weight:600}
+</style>
+
+<section class="s1">
+  <div class="veil"></div>
+  <div class="tag top">Portfolio</div>
+  <div class="tag top2">Art direction / Identity / Print</div>
+  <div class="display name">Ines<span>Moreau</span></div>
+  <div class="tag sub">Selected work</div>
+  <div class="tag yr">2021 — 2026</div>
+</section>
+
+<section class="s2">
+  <div class="tag num">01 / Salt &amp; Ember</div>
+  <div class="display title">Salt<br><i>&amp;</i> Ember</div>
+  <div class="abs idea">Identity for a coastal restaurant: <em>a menu that changes with the tide.</em></div>
+  <div class="tag note">Mark, high tide to low</div>
+  <svg class="abs" style="left:0;top:0;width:1920px;height:1080px" viewBox="0 0 1920 1080">
+    <circle cx="1290" cy="330" r="210" fill="#15110f"/>
+    <circle cx="1290" cy="330" r="210" fill="#e2552b"/>
+    <path d="M1080 330 A210 210 0 0 1 1500 330Z" fill="#e2552b"/>
+    <path d="M1080 330 A210 210 0 0 0 1500 330Z" fill="#1f4b5c"/>
+    <path d="M1100 450 Q1200 410 1290 450 T1480 450" fill="none" stroke="#efe6d6" stroke-width="10"/>
+    <circle cx="1290" cy="800" r="150" fill="#1f4b5c"/>
+    <path d="M1140 800 A150 150 0 0 1 1440 800Z" fill="#7fb0b3"/>
+    <path d="M1140 800 A150 150 0 0 0 1440 800 L1290 800Z" fill="#e2552b" opacity="0"/>
+    <circle cx="920" cy="800" r="70" fill="#e2552b"/>
+  </svg>
+  <div class="pal">
+    <div style="background:#15110f"></div><div style="background:#1f4b5c"></div><div style="background:#7fb0b3"></div><div style="background:#e2552b"></div>
+  </div>
+</section>
+
+<section class="s3">
+  <svg class="abs" style="left:0;top:0;width:1920px;height:1080px" viewBox="0 0 1920 1080">
+    <circle cx="1360" cy="540" r="330" fill="none" stroke="#c8ff2e" stroke-width="3" opacity=".5"/>
+  </svg>
+  <div class="poster">
+    <svg class="abs" style="left:0;top:0;width:760px;height:1000px" viewBox="0 0 760 1000">
+      <circle cx="380" cy="420" r="300" fill="none" stroke="#c8ff2e" stroke-width="6"/>
+      <circle cx="380" cy="420" r="230" fill="none" stroke="#efe6d6" stroke-width="6"/>
+      <circle cx="380" cy="420" r="160" fill="none" stroke="#2b1bb8" stroke-width="30"/>
+      <circle cx="380" cy="420" r="80" fill="#c8ff2e"/>
+      <circle cx="560" cy="250" r="26" fill="#efe6d6"/>
+    </svg>
+    <div class="display" style="left:60px;bottom:90px;font-size:150px;color:#efe6d6;position:absolute;letter-spacing:-.02em">Nocturne</div>
+  </div>
+  <div class="display big">Nocturne</div>
+  <div class="stat a"><b>11</b><span>Nights</span></div>
+  <div class="stat b"><b>42</b><span>Posters</span></div>
+  <div class="stat c"><b>3</b><span>Inks</span></div>
+  <div class="tag cap">02 / Night-music festival</div>
+</section>
+
+<section class="s4">
+  <div class="display q">I make quiet things</div>
+  <div class="display l">loud.</div>
+  <div class="contact"><span>Lisbon</span>ines@moreau.example</div>
+</section>
