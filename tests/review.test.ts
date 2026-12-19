@@ -14,6 +14,17 @@ test("[DOC-57] [COMMENTS-14] [COMMENTS-17] [PROSE-39] an agent comments on quote
   await expect(listed(reviewing)).resolves.toMatchObject({ threads: [{ id: op(3), words: "on Friday" }] });
 });
 
+test("[COMMENTS-14] [COMMENTS-18] threads on the words of two tabs each carry the words of their own tab", async () => {
+  const reviewing = await reviewed(PLAN);
+  await reviewing.agent("state_commit", { opId: op(3), scope: "page", ops: [{ op: "put", collection: "tabs", id: "t2", data: { name: "Costs", order: 2 } }] });
+  await reviewing.agent("doc_edit", { opId: op(4), tab: "t2", ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown: "Servers cost more" } }] });
+  await reviewing.agent("comments_start", { opId: op(5), body: "x", anchor: { find: "Friday" } });
+  await reviewing.agent("comments_start", { opId: op(6), body: "y", tab: "t2", anchor: { find: "cost" } });
+  const { threads } = await listed(reviewing);
+
+  expect(threads.map(({ id, words }) => [id, words])).toStrictEqual([[op(5), "Friday"], [op(6), "cost"]]);
+});
+
 test("[COMMENTS-17] an anchor is refused with a quote, on a page that is no document, and where its words are not", async () => {
   const reviewing = await reviewed(PLAN);
   const refused = [
