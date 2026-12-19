@@ -1,8 +1,11 @@
 import { schema } from "@agentpages/prose";
+import type { Node } from "prosemirror-model";
+import type { Transform } from "prosemirror-transform";
+import { writeEdit } from "./support/body.ts";
 import { expect, test } from "vitest";
 import { checkpointed, copying, copyingAll, deciding, firstsOf, suggestedIn } from "./support/copies.ts";
 import { doneBy, type Kept, linesOf, mergedAs, writtenAs } from "./support/prose-live.ts";
-import { ANN, BEN, suggesting } from "./support/suggested.ts";
+import { ANN, BEN, docOf, suggesting } from "./support/suggested.ts";
 import { commentedOn } from "./support/threads.ts";
 
 const CAT = { id: "v-cat", name: "Cat" };
@@ -62,4 +65,25 @@ test("[PROSE-36] words that someone else writes again while the proposed ones st
   mergedAs(document, { update: copying(document, ["ab", first]), by: BEN });
 
   expect(linesOf(document)).toStrictEqual(['<ins s="sugg1" by="Ann">ab</ins>one two']);
+});
+
+type Moving = (edit: Transform, [one, two]: [Node, Node]) => Transform;
+
+/** Ways to put the second of two blocks before the first in two steps, each writing a block in place of another. */
+const MOVES: [string, Moving][] = [
+  ["down, writing the block it lands after again", (edit, [one, two]) => edit.delete(0, one.nodeSize).replaceWith(0, two.nodeSize, [two, one])],
+  ["up, writing the block it leaves again", (edit, [one, two]) => edit.replaceWith(0, one.nodeSize + two.nodeSize, one).insert(0, two)],
+  ["across, each block written in the place of the other", (edit, [one, two]) => edit.replaceWith(0, one.nodeSize, two).replaceWith(two.nodeSize, two.nodeSize * 2, one)],
+];
+
+test.each(MOVES)("[PROSE-36] Ann's words stay hers when Ben moves a block in two steps: %s", (_, move) => {
+  const document = writtenAs("one\n\ntwo\n\nlast");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.insert(2, schema.text("ab"))]), by: ANN });
+  const moving = doneBy(document, (text) => {
+    const edit = docOf(text);
+    writeEdit(text, move(edit, [edit.doc.child(0), edit.doc.child(1)]));
+  });
+  mergedAs(document, { update: moving, by: BEN });
+
+  expect(linesOf(document)).toStrictEqual(["two", 'o<ins s="sugg1" by="Ann">ab</ins>ne', "last"]);
 });
