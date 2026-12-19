@@ -170,3 +170,11 @@ test("[PROSE-36] what someone says again of letters whose author took them back 
   expect(refusalOf(proseModel.merge(document, { update: restated, by: BEN }))).toBe("done");
   expect(linesOf(document)).toStrictEqual(["one two"]);
 });
+
+test("[PROSE-36] what someone says again of letters, as their author proposed them, stays proposed", () => {
+  const document = suggestedIn();
+  const held = linesOf(document);
+  mergedAs(document, { update: restating(document), by: BEN });
+
+  expect(linesOf(document)).toStrictEqual(held);
+});
