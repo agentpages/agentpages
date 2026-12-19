@@ -1,7 +1,7 @@
-import type { CallResult, LiveFollower, State } from "@agentpages/client";
+import type { CallResult, Follower, LiveFollower, State } from "@agentpages/client";
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
 import { schema, stepsWritten, TEXT } from "@agentpages/prose";
-import { type Commit, type Document, MAIN, TABS, type Timers, type ViewerAccess } from "@agentpages/protocol";
+import { type Commit, type Document, ENUMS, MAIN, TABS, type Timers, type ViewerAccess } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import { expect, onTestFinished, test, vi } from "vitest";
@@ -11,12 +11,11 @@ interface Mounted {
   host: HTMLElement;
   editor: DocEditor;
   liveIds: string[];
+  shelves: Follower[];
 }
 
-const OK_RESULT: CallResult<Commit> = {
-  ok: true,
-  value: { changes: [], opId: "c8", by: { kind: "agent" }, at: "2026-10-08T12:00:00.000Z", seq: 8 },
-};
+const COMMIT: Commit = { changes: [], opId: "c8", by: { kind: "agent" }, at: "2026-10-08T12:00:00.000Z", seq: 8 };
+const OK_RESULT: CallResult<Commit> = { ok: true, value: COMMIT };
 
 const IDLE_TIMERS: Timers = { after: () => () => {} };
 
@@ -31,6 +30,7 @@ const mountChips = async (nodes: Node[], options: { access?: ViewerAccess; docs?
   const host = document.createElement("article");
   document.body.append(host);
   const liveIds: string[] = [];
+  const shelves: Follower[] = [];
   const followers = new Map<string, LiveFollower>();
   const state: State = {
     watchUnsent: (notify) => { notify(0, true); return () => {}; },
@@ -38,7 +38,7 @@ const mountChips = async (nodes: Node[], options: { access?: ViewerAccess; docs?
     get: () => Promise.reject(new Error("unused")),
     list: () => Promise.reject(new Error("unused")),
     commit: () => Promise.resolve(OK_RESULT),
-    follow: (_spec, to) => { to.reset(options.docs ?? []); to.current(true); return () => {}; },
+    follow: (_spec, to) => { shelves.push(to); to.reset(options.docs ?? []); to.current(true); return () => {}; },
     live: ({ id }) => {
       liveIds.push(id);
       return {
@@ -61,7 +61,7 @@ const mountChips = async (nodes: Node[], options: { access?: ViewerAccess; docs?
   followers.get(MAIN)?.reset(encodeInline(nodes));
   followers.get(MAIN)?.current(true);
   await Promise.resolve();
-  return { host, editor: { ...editor, close }, liveIds };
+  return { host, editor: { ...editor, close }, liveIds, shelves };
 };
 
 const requireValue = <T>(found: T | null, label: string): T => {
@@ -175,4 +175,23 @@ test("[DOC-38] in a read-only editor, clicking a tab chip opens that tab while o
   expect(clickAt(editor, { target: tabChip, pos: editor.view.posAtDOM(tabChip, 0) })).toBe(true);
   expect(menu.hidden).toBe(true);
   expect(liveIds).toStrictEqual([MAIN, "second"]);
+});
+
+const STATUS: Document = { collection: ENUMS, id: "status", data: { name: "Status", options: [{ id: "todo", name: "To do" }, { id: "done", name: "Done" }] }, revision: 1, updatedAt: COMMIT.at, updatedBy: { kind: "agent" } };
+
+test("[DOC-39] a chip menu keeps the name a person edits until the chip or its list of choices changes", async () => {
+  const { host, editor, shelves } = await mountChips([schema.node("pick", { enum: "status", option: "done" })], { docs: [STATUS] });
+  const { view } = editor;
+  clickAt(editor, { target: requireValue(host.querySelector('span[data-chip="pick"]'), "pick chip"), pos: 1 });
+  const named = (name: string): HTMLInputElement | null => host.querySelector(`.chip-menu input[aria-label="Name of ${name}"]`);
+  const commit = (changes: Commit["changes"]): void => { shelves.forEach((shelf) => { shelf.apply({ ...COMMIT, changes }, false); }); };
+  const editing = requireValue(named("Done"), "name of Done");
+  commit([]);
+  view.dispatch(view.state.tr);
+  expect(named("Done")).toBe(editing);
+
+  view.dispatch(view.state.tr.setNodeAttribute(1, "option", "todo"));
+  const redrawn = requireValue(named("Done"), "redrawn name of Done");
+  commit([{ collection: ENUMS, id: "status", revision: 2, document: { ...STATUS, data: { name: "Status", options: [{ id: "done", name: "Shipped" }] }, revision: 2 } }]);
+  expect([redrawn === editing, named("Done"), named("Shipped")?.value]).toStrictEqual([false, null, "Shipped"]);
 });
