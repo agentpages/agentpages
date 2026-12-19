@@ -186,3 +186,16 @@ test("[PROSE-36] what someone says again of letters, as their author proposed th
   expect(linesOf(document)).toStrictEqual(held);
   expect(spansOf(docFrom(proseModel.state(document))).has("restated")).toBe(true);
 });
+
+test("[PROSE-36] [PROSE-27] what someone says in the name of another, of letters that no block ends, is no part of it", () => {
+  const document = suggestedIn();
+  const update = doneBy(document, (text, yjs) => {
+    const [entry] = [...spansOf(yjs).values()];
+    text.insert(text.length, "zz");
+    spansOf(yjs).set("borrowed", { ...(isObject(entry) && entry), runs: `${String(yjs.clientID)}.${String(Y.getState(yjs.store, yjs.clientID) - 2)}.2` });
+  });
+
+  mergedAs(document, { update, by: BEN });
+
+  expect(linesOf(document)).toStrictEqual(['one t<ins s="sugg1" by="Ann">ab</ins>wo', "zz"]);
+});
