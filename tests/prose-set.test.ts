@@ -90,6 +90,7 @@ test.each<[NonNullable<Asked["kind"]>, string[]]>([
 test.each<[string, Asked, string]>([
   ["a caption", { caption: "Sales" }, "Text has no `caption`, which is of a picture. Send the id of one, or write the words as a paragraph."],
   ["a colour", { color: "red" }, "Text has no `color`, which is of cells. Colour words with the op `format`."],
+  ["a header", { header: true }, "Text has no `header`, which is of a table. Send its id in `blocks`."],
   ["a span", { colspan: 2 }, "Text has no `colspan`, which is of a cell. Send the id of its table in `blocks`, with `row` and `col`."],
   ["the level of no heading", { kind: "quote", level: 2 }, '`level` is of the kind "heading", and the blocks become "quote". Leave out one of the two.'],
 ])("[PROSE-11] %s for a paragraph is refused, with what to send instead", (...[, asked, message]) => {

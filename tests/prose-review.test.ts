@@ -148,3 +148,25 @@ test("[PROSE-36] a suggestion says it changes letters, and a block it proposes i
   expect(result).toMatchObject({ says: "letters" });
   expect(editedBy(doc, { ops, suggest: true }).children.map(({ type, attrs }) => `${type.name} ${typeof attrs.id}`)).toStrictEqual(["textblock string", "textblock string", "divider string"]);
 });
+
+const BY_ANN = { s: "s0001", by: "v-ann", name: "Ann" };
+
+const cellOf = (column: string, spans: unknown[] | null): Node => schema.node("cell", { column, spans }, [schema.node("textblock", { id: `b${column}` }, schema.text(column))]);
+
+test("[PROSE-39] the outline says what is proposed of a block, and what is said of a row or a cell and not of what holds it", () => {
+  const [ins, thread] = [{ kind: "ins", fields: BY_ANN }, { kind: "comment", fields: { thread: "t9" } }];
+  const doc = schema.node("doc", null, [
+    schema.node("textblock", { id: "a0", spans: [{ kind: "set", fields: { ...BY_ANN, to: { kind: "heading" } } }] }, schema.text("one")),
+    schema.node("textblock", { id: "a1", spans: [{ kind: "move", fields: { ...BY_ANN, after: "a0" } }] }, schema.text("two")),
+    schema.node("table", { id: "t1", spans: [ins] }, [
+      schema.node("row", { id: "r1", spans: [ins] }, [cellOf("c1", [ins]), cellOf("c2", null)]),
+      schema.node("row", { id: "r2", spans: [ins, thread] }, [cellOf("c1", [ins, thread]), cellOf("c2", [{ kind: "comment", fields: { thread: "t8" } }])]),
+    ]),
+  ]);
+
+  expect(textOf(doc, { kind: "outline" }).replaceAll(/ [\da-f]{8}/gu, "").split("\n").slice(1)).toStrictEqual([
+    '@a0 set=s0001{"kind":"heading"} one',
+    "@a1 move=s0001 after=a0 two",
+    "@t1 ins=s0001 (row 2: comment=t9) (row 2 col 2: comment=t8) | c1 | c2 | (2 rows)",
+  ]);
+});
