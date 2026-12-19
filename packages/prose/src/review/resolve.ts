@@ -5,7 +5,7 @@ import { isBlank } from "../model/places.js";
 import { nameOf } from "../model/flat.js";
 import type { Cover } from "../model/schema.js";
 import { coversOf } from "../model/spans.js";
-import { coversIn, isComingOrGoing } from "./marks.js"
+import { coversIn, isComingOrGoing, nodeFrom } from "./marks.js";
 import { spansOn } from "../model/spans.js";
 import { setCovers } from "./settle.js";
 
@@ -38,7 +38,6 @@ const isIn = (placed: Placed, { from, to }: LetterRange): boolean => placed.pos 
 /** Whether a node goes with all that is in it. What a cell was filled with when its last block moved goes too. */
 const isAllGoing = (placed: Placed, verdict: Verdict): boolean => {
   const { node, pos } = placed;
-  if (node.isInline) return isGoing(node, verdict);
   if (nameOf(node) === null && isBlank(node)) return true;
   return isIn(placed, verdict) && verdict.isMoving?.(node) !== true && isGoing(node, verdict) && placedIn(node, pos).every((held) => isAllGoing(held, verdict));
 };
@@ -61,10 +60,10 @@ const lettersResolved = ({ edit, verdict }: Resolving, placed: Placed): void => 
 
 /** The end of a block goes, and with it the block: what is left of it begins the next one, which ends as it did. Without a next one it stays. */
 const endGone = (edit: Transform, pos: number): void => {
-  const node = edit.doc.nodeAt(pos);
-  const end = pos + (node?.nodeSize ?? 0);
+  const node = nodeFrom(edit.doc, pos);
+  const end = pos + node.nodeSize;
   const next = edit.doc.nodeAt(end);
-  if (node === null || next?.isTextblock !== true) return;
+  if (next?.isTextblock !== true) return;
   edit.delete(end - 1, end + 1);
   setCovers(edit, [pos, [...coversOf(node).filter((cover) => !isComingOrGoing(cover)), ...coversOf(next).filter(isComingOrGoing)]]);
 };

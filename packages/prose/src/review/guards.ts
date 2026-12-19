@@ -51,7 +51,9 @@ export const checkSuggestion = (doc: Node, suggestion: string): void => {
   throw new Refused("suggestion_none", { message: `No suggestion is ${suggestion}. Read the document for the ids after \`s=\`, \`ins=\`, \`del=\`, \`set=\` and \`move=\`.` });
 };
 
-const allowedIn = (ops: readonly DocOp[]): Set<string> => new Set(ops.flatMap((op) => ("detach" in op ? (op.detach ?? []) : [])));
+const detachOf = ({ detach }: { op: string; detach?: readonly string[] }): readonly string[] | undefined => detach;
+
+const allowedIn = (ops: readonly DocOp[]): ReadonlySet<string | undefined> => new Set(ops.flatMap(detachOf));
 
 /** Why an edit cannot leave threads without words: its ops do not name them in `detach`. */
 export const detachedThreads = (was: Node, { now, ops }: { now: Node; ops: readonly DocOp[] }): ProseRefusal | undefined => {
