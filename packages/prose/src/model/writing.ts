@@ -26,12 +26,17 @@ interface Uncut extends Whole {
 }
 
 /** A change of a text that leaves a document. */
-export interface TextWrite extends YjsWrite {
+interface PlainWrite extends YjsWrite {
   /** What it takes out: from which place on, and how many places. */
   takes?: [at: number, length: number];
-  /** The spans of the letters, the atom or the marker that it puts in. */
-  covers?: readonly Cover[];
 }
+
+/** A change that puts letters, an atom or a marker in, with their spans. */
+interface LetterWrite extends PlainWrite {
+  covers: readonly Cover[];
+}
+
+export type TextWrite = PlainWrite | LetterWrite;
 
 /** What Yjs writes of a change beside what it holds: ids and lengths. */
 export const BARE = 100;

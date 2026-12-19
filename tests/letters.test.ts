@@ -82,3 +82,7 @@ test("[LIVE-17] an update that signs a letter as someone else is refused, though
   expect(merging(document, "b=i", "c=o@ann")).toStrictEqual({ error: "InvalidParams", message: "The update signs letters as someone else." });
   expect(merging(document, "b=i@agent")).toMatchObject({ update: ["b=i"] });
 });
+
+test("[PKG-9] [COMMENTS-18] a text of letters carries no thread on its words", () => {
+  expect(lettersModel.anchors(documentOf(["a"]), { tabs: [], enums: [], people: [], me: "" })).toStrictEqual({});
+});

@@ -15,10 +15,11 @@ export const puttingIn = (yjs: Y.Doc): Putting => {
   let puts: Put[] = [];
   return {
     noted: (write) => {
+      if (!("covers" in write)) return write;
       const noting = (): void => {
         const since = Y.getState(yjs.store, yjs.clientID);
         write.act();
-        puts.push({ ids: writtenSince(yjs, since), covers: write.covers ?? [] });
+        puts.push({ ids: writtenSince(yjs, since), covers: write.covers });
       };
       return { ...write, act: noting };
     },
