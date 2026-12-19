@@ -1,0 +1,109 @@
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000}
+section{position:relative;width:1920px;height:1080px;overflow:hidden;background:#1a1038;color:#fff4e0;font-family:"Avenir Next","Helvetica Neue",sans-serif}
+.serif{font-family:"Bodoni 72","Didot",Georgia,serif}
+.abs{position:absolute}
+.glow{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,170,60,.55),rgba(255,170,60,0) 70%)}
+h1,h2{font-family:"Bodoni 72","Didot",Georgia,serif;font-weight:700;line-height:1}
+.kick{font-size:30px;letter-spacing:.28em;text-transform:uppercase;color:#ffc65c;font-weight:600}
+/* 1 */
+#s1 .photo{position:absolute;inset:0;background:url(file:dusk) center/cover}
+#s1 .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(26,16,56,.92) 0%,rgba(26,16,56,.7) 45%,rgba(26,16,56,0) 80%)}
+#s1 h1{position:absolute;left:120px;top:270px;line-height:.9;font-size:250px;color:#fff4e0;text-shadow:0 0 60px rgba(255,150,50,.5)}
+#s1 h1 em{color:#ffb347;font-style:italic}
+#s1 .kick{position:absolute;left:124px;top:190px}
+#s1 .when{position:absolute;left:124px;top:790px;font-size:64px;font-weight:600}
+#s1 .where{position:absolute;left:124px;top:875px;font-size:44px;color:#ffe3b0}
+#s1 .free{position:absolute;left:124px;top:960px;font-size:34px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;background:#ff5d73;color:#fff;padding:16px 36px;border-radius:50px}
+/* 2 */
+#s2{background:linear-gradient(180deg,#1a1038,#2d1650)}
+#s2 .kick{position:absolute;left:120px;top:90px}
+#s2 h2{position:absolute;left:120px;top:140px;font-size:120px}
+#s2 .row{position:absolute;left:120px;width:1680px;height:136px;display:flex;align-items:center;border-radius:20px;background:rgba(255,244,224,.07);border-left:12px solid #ffb347}
+#s2 .row .d{width:260px;padding-left:44px;font-size:60px;font-weight:700;color:#ffb347}
+#s2 .row .t{width:420px;font-size:58px;font-weight:600;font-variant-numeric:tabular-nums}
+#s2 .row .n{font-size:58px}
+#s2 .row.hot{background:linear-gradient(90deg,#ff5d73,#ff9a3c);border-left-color:#fff4e0;color:#1a1038}
+#s2 .row.hot .d{color:#1a1038}
+#s2 .row.hot .n{font-weight:800}
+/* 3 */
+#s3{background:radial-gradient(ellipse at 50% 100%,#0e1a4a 0%,#0a0f2e 60%,#06081c 100%)}
+#s3 .water{position:absolute;left:0;right:0;bottom:0;height:300px;background:linear-gradient(180deg,rgba(14,26,74,0),#0c1a52)}
+#s3 .kick{position:absolute;left:120px;top:90px}
+#s3 h2{position:absolute;left:120px;top:150px;font-size:112px;width:900px;line-height:1.02}
+#s3 .big{position:absolute;left:120px;top:470px;font-size:250px;font-weight:700;line-height:1;color:#ffcf6b;text-shadow:0 0 70px rgba(255,170,60,.6)}
+#s3 .cap{position:absolute;left:128px;top:800px;font-size:46px;width:700px;line-height:1.25}
+#s3 .steps{position:absolute;left:1010px;top:150px;width:790px}
+#s3 .step{display:flex;align-items:center;margin-bottom:40px;background:rgba(255,244,224,.09);border-radius:24px;padding:44px 40px}
+#s3 .step b{flex:none;width:96px;height:96px;border-radius:50%;background:#ffb347;color:#1a1038;font-size:56px;display:flex;align-items:center;justify-content:center;margin-right:36px}
+#s3 .step span{font-size:44px;line-height:1.2}
+#s3 .step i{font-style:normal;color:#ffcf6b;font-weight:700}
+/* 4 */
+#s4{background:#fff4e0;color:#1a1038}
+#s4 .band{position:absolute;left:0;top:0;width:1920px;height:300px;background:linear-gradient(90deg,#2d1650,#7a2a5a 60%,#ff7a45)}
+#s4 .kick{position:absolute;left:120px;top:80px;color:#ffd98a}
+#s4 h2{position:absolute;left:120px;top:130px;font-size:120px;color:#fff4e0}
+#s4 .card{position:absolute;width:810px;height:300px;background:#fff;border-radius:28px;box-shadow:0 14px 40px rgba(60,20,80,.18);padding:40px 48px}
+#s4 .card h3{font-size:34px;letter-spacing:.2em;text-transform:uppercase;color:#d2402f;margin-bottom:18px}
+#s4 .card p{font-size:44px;line-height:1.2;font-weight:500}
+#s4 .card p b{font-weight:800}
+</style>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="lan" viewBox="0 0 100 150"><line x1="50" y1="0" x2="50" y2="18" stroke="#ffd98a" stroke-width="3"/><rect x="34" y="16" width="32" height="10" rx="3" fill="#8a2a1f"/><ellipse cx="50" cy="75" rx="40" ry="50" fill="#ff7a3c"/><ellipse cx="50" cy="75" rx="22" ry="50" fill="#ffb347"/><ellipse cx="50" cy="75" rx="8" ry="50" fill="#ffe08a"/><rect x="34" y="122" width="32" height="10" rx="3" fill="#8a2a1f"/><line x1="42" y1="132" x2="42" y2="148" stroke="#ffd98a" stroke-width="3"/><line x1="50" y1="132" x2="50" y2="150" stroke="#ffd98a" stroke-width="3"/><line x1="58" y1="132" x2="58" y2="146" stroke="#ffd98a" stroke-width="3"/></symbol>
+</defs></svg>
+
+<section id="s1">
+<div class="photo"></div><div class="shade"></div>
+<div class="glow" style="left:1250px;top:120px;width:700px;height:700px"></div>
+<svg class="abs" style="left:1480px;top:90px;width:200px;height:300px"><use href="#lan"/></svg>
+<svg class="abs" style="left:1260px;top:230px;width:150px;height:225px"><use href="#lan"/></svg>
+<svg class="abs" style="left:1680px;top:300px;width:170px;height:255px"><use href="#lan"/></svg>
+<div class="kick">Old Harbour festival</div>
+<h1>Lantern<br><em>Week</em></h1>
+<div class="when">9–15 November 2026</div>
+<div class="where">Old Harbour</div>
+<div class="free">Free entry</div>
+</section>
+
+<section id="s2">
+<div class="kick">Seven nights by the water</div>
+<h2>The programme</h2>
+<svg class="abs" style="left:1620px;top:50px;width:120px;height:180px"><use href="#lan"/></svg>
+<svg class="abs" style="left:1760px;top:90px;width:90px;height:135px"><use href="#lan"/></svg>
+<div class="row" style="top:300px"><div class="d">Mon</div><div class="t">18:00</div><div class="n">Opening parade</div></div>
+<div class="row" style="top:456px"><div class="d">Wed</div><div class="t">16:00</div><div class="n">Lantern workshop</div></div>
+<div class="row hot" style="top:612px"><div class="d">Fri</div><div class="t">19:30</div><div class="n">Floating lanterns</div></div>
+<div class="row" style="top:768px"><div class="d">Sat</div><div class="t">17:00–23:00</div><div class="n">Night market</div></div>
+<div class="row" style="top:924px;height:116px"><div class="d">Sun</div><div class="t">20:00</div><div class="n">Closing concert</div></div>
+</section>
+
+<section id="s3">
+<div class="glow" style="left:-200px;top:380px;width:1100px;height:900px"></div>
+<div class="water"></div>
+<svg class="abs" style="left:1330px;top:840px;width:90px;height:135px"><use href="#lan"/></svg>
+<svg class="abs" style="left:1180px;top:880px;width:70px;height:105px"><use href="#lan"/></svg>
+<svg class="abs" style="left:1000px;top:930px;width:110px;height:165px"><use href="#lan"/></svg>
+<svg class="abs" style="left:1400px;top:900px;width:80px;height:120px"><use href="#lan"/></svg>
+<svg class="abs" style="left:1700px;top:940px;width:100px;height:150px"><use href="#lan"/></svg>
+<div class="kick">Friday highlight</div>
+<h2>Floating lanterns</h2>
+<div class="big">3,000</div>
+<div class="cap">paper lanterns set on the water by the crowd</div>
+<div class="steps">
+<div class="step"><b>1</b><span>Collect a lantern from <i>17:00</i> at <i>Pier 4</i></span></div>
+<div class="step"><b>2</b><span>Write a wish</span></div>
+<div class="step"><b>3</b><span>Launch together at <i>19:30</i></span></div>
+</div>
+</section>
+
+<section id="s4">
+<div class="band"></div>
+<div class="kick">Before you come</div>
+<h2>Getting there</h2>
+<svg class="abs" style="left:1700px;top:60px;width:120px;height:180px"><use href="#lan"/></svg>
+<div class="card" style="left:120px;top:380px"><h3>Arrive</h3><p>Tram <b>7</b> to <b>Old Harbour</b></p></div>
+<div class="card" style="left:990px;top:380px"><h3>Access</h3><p><b>Step-free</b> along the whole quay</p></div>
+<div class="card" style="left:120px;top:720px"><h3>Rain plan</h3><p>Moves indoors to the <b>Customs Hall</b></p></div>
+<div class="card" style="left:990px;top:720px"><h3>Volunteers</h3><p>Write to<br><b>help@lanternweek.example</b></p></div>
+</section>

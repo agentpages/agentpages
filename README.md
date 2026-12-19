@@ -44,11 +44,13 @@ It prints two lines to use once each: a `claude mcp add …` command that connec
 | `@agentpages/prose` | The document model: its schema, Markdown, and how an agent reads and edits it | protocol |
 | `@agentpages/things` | What live documents of things share: ids, kinds, places and properties, and how edits merge | protocol |
 | `@agentpages/board` | The model of whiteboards: their elements and where they are, and how an agent edits and reads them | protocol, things |
+| `@agentpages/deck` | The model of slides: their elements, properties and theme | protocol, prose, things |
 | `@agentpages/doc` | The document type and its editor | protocol, client, prose |
 | `@agentpages/parts` | What the views of the types are made of | protocol, client |
 | `@agentpages/whiteboard` | The type of whiteboards and the view that shows them | protocol, client, board, parts |
+| `@agentpages/slides` | The type of slides and the view that shows them | protocol, client, prose, deck, parts |
 | `@agentpages/renderer` | The renderer of a Store: pictures of pages, taken in Chromium | protocol, server |
-| `agentpages` | A Store, its host, the document editor and the whiteboard view as one local server | protocol, storage, server, sqlite, mcp, prose, doc, board, whiteboard, shell, renderer |
+| `agentpages` | A Store, its host, the document editor and the views of slides and whiteboards as one local server | protocol, storage, server, sqlite, mcp, prose, deck, doc, slides, board, whiteboard, shell, renderer |
 
 ## License
 

@@ -213,8 +213,8 @@ const txForColumnAdd = (most: number): number => {
 };
 
 test("[PROSE-19] [PROSE-46] column edit at exact byte limit writes in one transaction without column staging", () => {
-  expect(txForColumnAdd(1238)).toBe(1);
-  expect(txForColumnAdd(1237)).toBeGreaterThan(1);
+  expect(txForColumnAdd(1290)).toBe(1);
+  expect(txForColumnAdd(1289)).toBeGreaterThan(1);
 });
 
 test("[PROSE-19] [PROSE-46] column staging rejects deleted trailing block, duplicate keys, colspan>1 delete, and keeps multi-block cells", () => {

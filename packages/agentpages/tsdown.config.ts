@@ -4,6 +4,7 @@ import base from "../../tsdown.config.ts";
 const copy = [
   { from: "node_modules/@agentpages/shell/shell.css", to: "dist/assets" },
   { from: "node_modules/@agentpages/doc/dist/view.html", to: "dist/assets", rename: "doc.html" },
+  { from: "node_modules/@agentpages/slides/dist/view.html", to: "dist/assets", rename: "slides.html" },
   { from: "node_modules/@agentpages/whiteboard/dist/view.html", to: "dist/assets", rename: "whiteboard.html" },
 ];
 

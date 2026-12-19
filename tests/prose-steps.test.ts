@@ -143,7 +143,7 @@ test("[LIVE-12] a change of many letters is made in changes of 4,096 of them whe
 
 const replaced = (doc: Transform): Transform => doc.replaceWith(1, 2, schema.text("b"));
 
-const UNMARKED = { bold: null, italic: null, underline: null, strike: null, code: null, highlight: null, color: null };
+const UNMARKED = { bold: null, italic: null, underline: null, strike: null, code: null, highlight: null, color: null, script: null, look: null };
 
 test("[LIVE-12] what fits exactly is one change, where letters count 100 bytes and their JSON, and a delete what brings them back and 200 bytes to say so", () => {
   const bytes = 2 * (100 + JSON.stringify(["b", UNMARKED]).length) + 200;

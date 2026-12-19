@@ -1,0 +1,37 @@
+{
+  "name": "@agentpages/slides",
+  "version": "0.0.0",
+  "description": "The slides type: its schema, what draws a slide, and its view",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agentpages/agentpages.git",
+    "directory": "packages/slides"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./view.html": "./dist/view.html",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@agentpages/client": "workspace:^",
+    "@agentpages/deck": "workspace:^",
+    "@agentpages/parts": "workspace:^",
+    "@agentpages/prose": "workspace:^",
+    "@agentpages/protocol": "workspace:^",
+    "valibot": "^1.5.0",
+    "yjs": "^13.6.33"
+  }
+}

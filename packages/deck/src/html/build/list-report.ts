@@ -1,0 +1,50 @@
+import { INHERITED, INITIAL, STYLE_NAMES } from "../look/base.js";
+import type { LookEntry } from "../look/look.js";
+import { reportAttributes } from "./attributes.js";
+import type { HtmlBox } from "./boxes.js";
+import { type HtmlMaking, reportLook } from "./making.js";
+import { WORD_LOOK } from "./marks.js";
+
+/** Space that is set between items, which is the list's own. */
+const GAPS = ["margin-top", "margin-bottom"] as const;
+
+/** The space between the items, if a rule sets it for them. */
+export const gapOf = (making: HtmlMaking, items: readonly HtmlBox[]): LookEntry | undefined => {
+  const gaps = items.flatMap(({ look: { entries } }, at) =>
+    GAPS.flatMap((name) => {
+      const entry = entries.get(name);
+      const isOutside = name === "margin-top" ? at === 0 : at === items.length - 1;
+      return entry === undefined || isOutside || entry.value === "auto" ? [] : [entry];
+    }),
+  );
+  const [first] = gaps;
+  const other = gaps.find(({ value }) => value !== first?.value);
+  if (other?.declaration !== undefined) refuseGap(making, other.declaration);
+  return first === undefined || first.value === INITIAL["row-gap"] ? undefined : { ...first, isOwn: false };
+};
+
+const refuseGap = ({ faults }: HtmlMaking, { place, element, name }: NonNullable<LookEntry["declaration"]>): void => {
+  faults.add({ code: "style_value", place, element, property: name, reason: "The items of a list have one space between all of them. Set row-gap on the list" });
+};
+
+const isOfItem = (name: string): boolean => [...WORD_LOOK, ...INHERITED, ...GAPS, "position"].some((one) => one === name);
+
+const MARKS: Readonly<Record<string, RegExp>> = { ul: /^(?:disc|circle)$/u, ol: /^decimal$/u };
+
+/** Says which mark of a list is none that a slide has. */
+export const reportMark = ({ notices }: HtmlMaking, { node: { tag }, look: { environment: { mark } } }: HtmlBox): void => {
+  if (MARKS[tag]?.test(mark) === false) notices.add(`list-style-type: ${mark} is left out: a <ul> has dots and an <ol> has numbers.`);
+};
+
+/** Refuses what an item of a list, or a list in one, cannot have. */
+export const reportItem = (making: HtmlMaking, { node, look }: HtmlBox): void => {
+  reportAttributes(making, { node, known: [] });
+  reportLook(making, { look });
+  for (const name of STYLE_NAMES) {
+    const entry = look.entries.get(name);
+    if (entry?.declaration === undefined || isOfItem(name) || entry.value === INITIAL[name]) continue;
+    const { place, element, name: property } = entry.declaration;
+    const reason = `${property} on <${node.tag}> is not kept: an item of a list holds words and their look. Set row-gap for the space between items, or use list-style: none on the list for items that are boxes`;
+    making.faults.add({ code: "style_value", place, element, property, reason });
+  }
+};

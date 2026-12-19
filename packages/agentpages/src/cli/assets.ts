@@ -8,6 +8,6 @@ export const readAssets = (folder: URL): Pick<Options, "assets" | "types"> => {
   const read = (name: string): string => String(readFileSync(new URL(name, folder)));
   return attempt("The browser code is not built", () => ({
     assets: { shellJs: read("shell.js"), shellCss: read("shell.css"), signinJs: read("signin.js"), renderJs: read("render.js") },
-    types: typesWith({ doc: read("doc.html"), whiteboard: read("whiteboard.html") }),
+    types: typesWith({ doc: read("doc.html"), slides: read("slides.html"), whiteboard: read("whiteboard.html") }),
   }));
 };
