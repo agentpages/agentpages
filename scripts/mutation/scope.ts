@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { trackedFiles } from "../shared.ts";
@@ -65,6 +66,13 @@ const reachedFrom = (test: string): Set<string> => {
   return reached;
 };
 
+/** Names the text of a source and every file of the tests that a test file reaches, as they are now. A test file that is gone reaches nothing. */
+export const inputsOf = ({ source, test }: { source: string; test: string }): string =>
+  createHash("sha256")
+    .update(JSON.stringify([readFileSync(source, "utf8"), ...[...reachedFrom(test)].toSorted().map((file) => [file, readFileSync(file, "utf8")])]))
+    .digest("base64url")
+    .slice(0, 16);
+
 const isTest = (file: string): boolean => file.endsWith(".test.ts");
 
 /** The test files whose verdicts a change can alter, and whether one of the changes reaches past any of them. */
@@ -103,12 +111,9 @@ export const sourcesIn = (scope: Scope, outcomes: Outcome[]): string[] => {
 export const isOnChangedLine = (scope: Scope, { source, lines: [first, last] }: { source: string; lines: Lines }): boolean =>
   !scope.since || (scope.lines[source] ?? []).some(([from, to]) => first <= to && from <= last);
 
-/** Whether a test that noticed a mutant before still decides it: it did not change and it still covers the mutant. */
-export const stillDecides = (scope: Scope & { since: true }, { noticedBy, covering }: { noticedBy: string; covering: Set<string> }): boolean => {
-  const file = fileOf(noticedBy);
-  if (scope.tests.includes(file)) return false;
-  return noticedBy.endsWith("#") ? [...covering].some((test) => fileOf(test) === file) : covering.has(noticedBy);
-};
+/** Whether a test that noticed a mutant before still covers it. One known only by its file stands for every test of that file. */
+export const stillCovers = ({ noticedBy, covering }: { noticedBy: string; covering: Set<string> }): boolean =>
+  noticedBy.endsWith("#") ? [...covering].some((test) => fileOf(test) === fileOf(noticedBy)) : covering.has(noticedBy);
 
 export const writeScope = (scope: Scope): void => {
   writeFileSync(SCOPE, JSON.stringify(scope));

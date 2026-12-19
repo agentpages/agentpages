@@ -15,7 +15,7 @@ test("a branch that changes every test, with nothing remembered, has no unchange
 test("a branch that changes every line, with nothing remembered, spreads its sources over the shards by size", () => {
   const sources = mutatedSources();
   const scope = sinceBase(Object.fromEntries(sources.map((source) => [source, [[1, Number.MAX_SAFE_INTEGER]]])));
-  const shards = shardsOf(scope, { chosen: sourcesIn(scope, []), outcomes: [] });
+  const shards = shardsOf(scope, { chosen: sourcesIn(scope, []), outcomes: [], runs: [] });
   const most = Math.max(...shards.map(({ ms }) => ms));
   const mean = shards.reduce((sum, { ms }) => sum + ms, 0) / shards.length;
   expect([shards.length > 1, shards.length <= MAX_SHARDS, most < 1.5 * mean]).toStrictEqual([true, true, true]);
@@ -24,6 +24,6 @@ test("a branch that changes every line, with nothing remembered, spreads its sou
 
 test("sources expected to have no mutant to test still spread over the shards by count", () => {
   const sources = mutatedSources();
-  const shards = shardsOf(sinceBase({}), { chosen: sources, outcomes: [] });
+  const shards = shardsOf(sinceBase({}), { chosen: sources, outcomes: [], runs: [] });
   expect(Math.max(...shards.map(({ sources: its }) => its.length))).toBe(Math.ceil(sources.length / shards.length));
 });

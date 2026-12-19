@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { failOn, trackedFiles } from "../shared.ts";
-import { learning, remembered } from "./memory.ts";
+import { randomUUID } from "node:crypto";
+import { learning, learnRun, remembered, testedIn } from "./memory.ts";
 import { scopeSince, sourcesIn, writeScope } from "./scope.ts";
 import { mutatedSources } from "./sources.ts";
 
@@ -16,20 +17,35 @@ const chosen = (): string[] => {
   return mutatedSources().filter((source) => files.has(source));
 };
 
+const RUN = randomUUID();
+
+/** MUTATION_MINUTES, if set, is how long a run may test mutants before it stops and remembers what it decided. */
+const deadline = (): Record<string, string> => {
+  const minutes = process.env.MUTATION_MINUTES;
+  return minutes === undefined ? {} : { MUTATION_DEADLINE: String(Date.now() + Number(minutes) * 60_000) };
+};
+
 /** The run without a mutant takes every test, so it spreads over threads. A run with a mutant has one test file at a time, so it stays on one. */
-const env = { ...process.env, VITEST_MAX_WORKERS: "4" };
+const env = { ...process.env, VITEST_MAX_WORKERS: "4", MUTATION_RUN: RUN, ...deadline() };
 
 /** Many mutants make a test wait for what never comes, which takes time but no processor: a machine of CI, with four, has work for eight. */
 const CONCURRENCY = process.env.CI === undefined ? "4" : "8";
 
-const mutate = (sources: string[]): string[] => {
+const stryker = (sources: string[]): string[] => {
   try {
-    writeScope(scope);
     execFileSync("stryker", ["run", "--testRunner", "likeliest-test-first", "--concurrency", CONCURRENCY, "--mutate", sources.join(",")], { stdio: "inherit", env });
     return [];
   } catch {
     return ["Mutation testing failed."];
   }
+};
+
+const mutate = (sources: string[]): string[] => {
+  writeScope(scope);
+  const started = Date.now();
+  const problems = stryker(sources);
+  learnRun({ id: RUN, wallMs: Date.now() - started, ms: testedIn(RUN).reduce((sum, { ms }) => sum + ms, 0) });
+  return problems;
 };
 
 const sources = chosen();
