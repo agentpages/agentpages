@@ -7,7 +7,7 @@ import { wordsOf } from "./support/slides.ts";
 import { DECK_PORTS, WITH_DECKS } from "./support/stored-deck.ts";
 import { ALICE, inTurn, op, PAGE, resultOf, uuid, world } from "./support/store.ts";
 
-const LAYOUTS = "@layouts title(title, subtitle) section(title, subtitle) title-body(title, body) two-columns(title, left, right) picture-caption(picture, caption) quote(quote, by) big-number(number, label) closing(title, subtitle)";
+const LAYOUTS = "@layouts title(title, subtitle) section(title, subtitle) title-body(title, body) two-columns(title, left, right) wide(title, main) numbers(title, first, first-is, second, second-is, third, third-is, fourth, fourth-is) big-number(number, label) picture-caption(picture, caption) quote(quote, by) closing(title, subtitle)";
 
 test("[DECK-31] [DECK-32] [DECK-33] [DECK-34] [DECK-35] writes a deck in one call, whose ids are those that were sent, and reads it back", async () => {
   const deck = await newDeck();
