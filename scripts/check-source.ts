@@ -52,6 +52,23 @@ const spreadFinding =
       ? spreadArguments(node).map((spread) => ({ offset: Number(spread.start), message: "pass the list itself; a spread argument overflows the stack on a long one" }))
       : [];
 
+const rootName = (node: unknown): string => {
+  if (!isNode(node)) return "";
+  if (node.type === "Identifier") return String(node.name);
+  return rootName(node.type === "MemberExpression" ? node.object : node.callee);
+};
+
+const isTimeoutKey = (property: unknown): boolean => isNode(property) && isNode(property.key) && property.key.name === "timeout";
+
+const setsTimeout = (argument: Record<string, unknown>, index: number): boolean =>
+  (index === 2 && typeof argument.value === "number") || (Array.isArray(argument.properties) && argument.properties.some(isTimeoutKey));
+
+/** Under Stryker, scripts/mutation/dry-run.ts sets every test's time limit, and a limit a test sets itself overrides it. */
+const timeoutFinding = (node: Record<string, unknown>): Finding[] =>
+  node.type === "CallExpression" && ["test", "it", "describe"].includes(rootName(node.callee)) && Array.isArray(node.arguments) && node.arguments.filter(isNode).some(setsTimeout)
+    ? [{ offset: Number(node.start), message: "leave the time limit to testTimeout in vitest.config.ts" }]
+    : [];
+
 const lineOf = (source: string, offset: number): number => source.slice(0, offset).split("\n").length;
 
 const findingsIn = (file: string): string[] => {
@@ -59,7 +76,7 @@ const findingsIn = (file: string): string[] => {
   const { program, comments } = parseSync(file, source);
   const written = comments.filter(({ start }) => start !== program.hashbang?.start);
   const nodes = nodesIn(program);
-  return [...written.flatMap(commentFinding), ...nodes.flatMap(dynamicImportFinding), ...nodes.flatMap(spreadFinding(file))].map(
+  return [...written.flatMap(commentFinding), ...nodes.flatMap(dynamicImportFinding), ...nodes.flatMap(spreadFinding(file)), ...nodes.flatMap(timeoutFinding)].map(
     (finding) => `${file}:${String(lineOf(source, finding.offset))}: ${finding.message}`,
   );
 };

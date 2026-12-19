@@ -206,7 +206,7 @@ function* casesOf(name: string): Generator<Case> {
   }
 }
 
-/** The sets that are asked for. */
+/** The sets that are asked for. A large set needs `--testTimeout=0`. */
 export const setsAsked = (): string[] => (process.env.CASES === undefined ? ["some", "noted"] : [process.env.CASES]);
 
 /** What is wrong in the cases of a set, each with the case. */

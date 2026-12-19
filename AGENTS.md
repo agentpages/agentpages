@@ -60,6 +60,7 @@ A test states a requirement from the spec or a feature from [spec/features.md](s
 | Functions: 40 lines, 2 parameters, depth 2, complexity 8 at most | `pnpm lint` |
 | Tests outside `browser/` read no clock to measure speed | `pnpm lint` |
 | Static imports only | `pnpm lint:source` |
+| Tests set no time limit of their own | `pnpm lint:source` |
 | Behavior | `pnpm test` |
 | Behavior that only a browser shows | CI, `pnpm test:browser` |
 | Tests detect every code change | `pnpm test:mutation` |
