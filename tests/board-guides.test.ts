@@ -1,3 +1,4 @@
+import { BOARD_COLORS } from "@agentpages/protocol";
 import { whiteboardType } from "@agentpages/whiteboard";
 import { expect, test } from "vitest";
 import { called, type Server, started } from "./support/app.ts";
@@ -31,6 +32,10 @@ const isRefusal = (answer: unknown): boolean => isObject(answer) && "error" in a
 
 test("[TYPES-16] the instructions offer the topics of whiteboards, each with what it is for, and no other", async () => {
   expect(offered(await instructionsIn(await started()), "whiteboard").toSorted()).toStrictEqual(Object.keys(guides).toSorted());
+});
+
+test.each(BOARD_COLORS)("[BOARD-16] the guide of drawing names the colour %s", (color) => {
+  expect(String(guides.drawing)).toMatch(new RegExp(`\\b${color}\\b`, "u"));
 });
 
 /** Section 5.8 of the spec: the codes of its table. */
