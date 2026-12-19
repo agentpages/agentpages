@@ -116,16 +116,16 @@ test.each([ANN, { id: "v-cat" }])("[PROSE-36] what someone says that another per
 });
 
 /** What an editor sends that goes on with Ann's suggestion, and may begin another, each in the name of an author. */
-const goingOn = (document: Kept, authors: [LiveAuthor, LiveAuthor?]): Uint8Array =>
+const goingOn = (document: Kept, authors: readonly LiveAuthor[]): Uint8Array =>
   doneBy(document, (text) => {
     authors.forEach((author, at) => { writeEdit(text, proposed(docOf(text).insert(1 + at, schema.text("xy")), { s: `sugg${String(at + 1)}`, ...author }).edit); });
   });
 
-test.each<[string, LiveAuthor, [LiveAuthor, LiveAuthor?]]>([
+test.each<[string, LiveAuthor, LiveAuthor[]]>([
   ["a new one under a name they had before", { ...ANN, name: "Anna" }, [ANN, ANN]],
   ["one under a name they never had", ANN, [{ ...ANN, name: "Zed" }]],
   ["one under the name of its author and the id of another", BEN, [{ ...BEN, name: "Ann" }]],
-])("[PROSE-36] a person who goes on with a suggestion is refused %s", (_, by, authors) => {
+])("[PROSE-36] a person who goes on with a suggestion is refused %s", (...[, by, authors]) => {
   const document = suggestedIn();
 
   expect(refusalOf(proseModel.merge(document, { update: goingOn(document, authors), by }))).toMatchObject(refused);
