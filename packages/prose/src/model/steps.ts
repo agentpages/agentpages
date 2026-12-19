@@ -17,7 +17,7 @@ export interface Stepped extends Pick<TableChange, "moves" | "most"> {
 }
 
 /** Whether pieces come, go or get another name. One of them may be moved, and go or come in another step. */
-const areOthers = ([was, now]: [readonly Piece[], readonly Piece[]]): boolean => was.length !== now.length || was.some(({ key }, at) => key !== now[at]?.key);
+const areOthers = ([was, now]: [readonly Piece[], readonly Piece[]]): boolean => was.some(({ key }, at) => key !== now[at]?.key) || was.length !== now.length;
 /**
  * What writes into the text what a step changed. Whatever the step left where it was stays what it was to Yjs, and of
  * what it replaced so does all that its replacement starts or ends with. A table may change in many places at once.
