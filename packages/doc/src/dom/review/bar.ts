@@ -38,7 +38,7 @@ const toggleOf = (view: EditorView, identify: Identify): HTMLButtonElement => {
 const barOf = (view: EditorView, identify: Identify | undefined): { element: HTMLElement; update: () => void } => {
   const all = (accept: boolean) => (): void => { view.dispatch(decided(view.state, { suggestion: "all", accept })); };
   const toggles = identify === undefined ? [] : [toggleOf(view, identify)];
-  const count = make("span");
+  const count = make("span", { attributes: { "aria-live": "polite" } });
   const decisions = make("span", { children: [count, button("Accept all", all(true)), button("Reject all", all(false))] });
   const element = make("div", { attributes: { class: "review", role: "toolbar", "aria-label": "Review" }, children: [...toggles, decisions] });
   return {

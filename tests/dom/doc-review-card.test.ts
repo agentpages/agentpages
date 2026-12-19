@@ -54,5 +54,7 @@ test("[DOC-67] [DOC-68] the bar above the document says how many suggestions the
   const before = bar();
   suggestedBy(editor, ["Ben", (edit) => edit.insert(8, schema.text(" soon"))]);
 
-  expect([before, bar()]).toStrictEqual([undefined, "1 suggestionAccept allReject all"]);
+  const spoken = [...editor.element.ownerDocument.querySelectorAll("[role=toolbar][aria-label=Review] [aria-live=polite]")].map(({ textContent }) => textContent);
+
+  expect([before, bar(), spoken]).toStrictEqual([undefined, "1 suggestionAccept allReject all", ["1 suggestion"]]);
 });
