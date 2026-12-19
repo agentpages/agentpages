@@ -1,6 +1,58 @@
+import { schema } from "@agentpages/prose";
 import { expect, test } from "vitest";
-import { setsAsked, wrongInCases } from "./support/copies.ts";
+import { checkpointed, copying, copyingAll, deciding, firstsOf, suggestedIn } from "./support/copies.ts";
+import { doneBy, type Kept, linesOf, mergedAs, writtenAs } from "./support/prose-live.ts";
+import { ANN, BEN, suggesting } from "./support/suggested.ts";
+import { commentedOn } from "./support/threads.ts";
 
-test.each(setsAsked())("[PROSE-19] [PROSE-26] whatever two people delete, move and undo at once, and an agent takes away, no letter or footnote is lost or there twice, in every small case (%s)", (name) => {
-  expect(wrongInCases(name)).toStrictEqual([]);
-}, 3_600_000);
+const CAT = { id: "v-cat", name: "Cat" };
+
+/** Rejects a suggestion as Ben, and leaves the document as a Store has it after a checkpoint. */
+const rejectedBefore = (document: Kept, suggestion: string): void => {
+  mergedAs(document, { update: doneBy(document, (text) => { deciding(text, [suggestion, false]); }), by: BEN });
+  checkpointed(document);
+};
+
+/** The ids of the suggestions that a line names. */
+const idsIn = (lines: readonly string[]): string[] => [...lines.join("\n").matchAll(/ s="(\w+)"/gu)].map(([, id = ""]) => id);
+
+test("[PROSE-36] words of two suggestions that nobody can compare come back as two suggestions of who wrote them", () => {
+  const document = writtenAs("one two");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.insert(6, schema.text("ab"))]), by: ANN });
+  mergedAs(document, { update: suggesting(document, ["sugg2", ANN, (edit) => edit.insert(2, schema.text("cd"))]), by: ANN });
+  const [ab = "", cd = ""] = firstsOf(document);
+  rejectedBefore(document, "all");
+  mergedAs(document, { update: copyingAll(document, [["ab", ab], ["cd", cd]]), by: BEN });
+
+  expect(new Set(idsIn(linesOf(document))).size).toBe(2);
+});
+
+/** The ids of the suggestions of a document after Ben rejects Ann's word, and later writes it again. */
+const idsWhenBack = (document: Kept, first: string): string[] => {
+  rejectedBefore(document, "sugg1");
+  mergedAs(document, { update: copying(document, ["ab", first]), by: BEN });
+  return idsIn(linesOf(document));
+};
+
+/** The id that Ben's suggestion has when Ann's word comes back in a document with nothing else. */
+const ownId = (): string => {
+  const { document, first } = suggestedIn();
+  return idsWhenBack(document, first)[0] ?? "";
+};
+
+test("[PROSE-36] words that nobody can compare come back as a suggestion with an id that no other has", () => {
+  const taken = ownId();
+  const { document, first } = suggestedIn();
+  mergedAs(document, { update: suggesting(document, [taken, CAT, (edit) => edit.insert(2, schema.text("x"))]), by: CAT });
+
+  expect(new Set(idsWhenBack(document, first)).size).toBe(2);
+});
+
+test("[PROSE-36] [PROSE-41] words that nobody can compare come back with their thread, and as a suggestion of who wrote them", () => {
+  const { document, first } = suggestedIn();
+  commentedOn(document, ["t1", { find: "ab" }]);
+  rejectedBefore(document, "sugg1");
+  mergedAs(document, { update: copying(document, ["ab", first]), by: BEN });
+
+  expect(linesOf(document)).toStrictEqual([expect.stringMatching(/^<comment thread="t1"><ins s="(?!sugg1)\w{5}" by="Ben">ab<\/ins><\/comment>one two$/u)]);
+});

@@ -1,6 +1,6 @@
 import type { LiveBrought, LiveDocument } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { type Again, entriesIn, idsOf, keyOf, letterOf, lettersIn, saidBy, yjsOf } from "../model/again.js";
+import { type Again, entriesIn, idsOf, keyOf, letterOf, saidBy, yjsOf } from "../model/again.js";
 import { byKey } from "../model/ranges.js";
 import { rootsOf } from "../model/roots.js";
 import { suggestedIn, takenOver, type Unproven } from "./reproposed.js";
@@ -20,7 +20,7 @@ const MARKER = "marker";
 
 /** What a letter, an atom or a marker reads that a struct holds. */
 const readOf = (struct: Y.Item | Y.GC | Y.Skip | undefined, { clock }: Y.ID): string | null => {
-  if (!(struct instanceof Y.Item) || struct.content instanceof Y.ContentDeleted) return null;
+  if (!(struct instanceof Y.Item)) return null;
   if (struct.content instanceof Y.ContentType) return MARKER;
   const letter = letterOf(struct.content, clock - struct.id.clock);
   return letter === HALF ? null : letter;
@@ -51,18 +51,11 @@ const heldIn =
   (id) =>
     readOf(Y.getItem(yjs.store, id), id);
 
-/** Reads the copies of a letter that stood in a text before an update. */
-const standingIn = (text: Y.Text, isNew: MergeEffect["isNew"]): Reader => {
-  const rootOf = rootsOf(yjsOf(text));
-  const letters = new Map(lettersIn(text, ({ content }) => !(content instanceof Y.ContentType)).filter(({ id }) => !isNew(id)).map(({ id, letter }) => [keyOf(rootOf(id)), letter]));
-  return (id) => letters.get(keyOf(rootOf(id))) ?? null;
-};
-
 /** Reads what the updates that a Store keeps of a document say of some letters, or of any copy of them. */
 const writtenIn = (yjs: Y.Doc, [{ parts }, asked]: [LiveDocument, readonly Y.ID[]]): Reader => {
   const rootOf = rootsOf(yjs);
   const roots = new Set(asked.map((id) => keyOf(rootOf(id))));
-  const items = parts.flatMap((part) => Y.decodeUpdate(part).structs).filter((struct): struct is Y.Item => struct instanceof Y.Item && struct.countable && struct.parentSub === null);
+  const items = parts.flatMap((part) => Y.decodeUpdate(part).structs).filter((struct): struct is Y.Item => struct instanceof Y.Item);
   const letters = items.flatMap((item) => idsOf(item).map((id) => ({ id, root: keyOf(rootOf(id)) })).filter(({ root }) => roots.has(root)).map(({ id, root }) => ({ root, letter: readOf(item, id) })));
   const read = new Map(letters.filter(({ letter }) => letter !== null).map(({ root, letter }) => [root, letter]));
   return (id) => read.get(keyOf(rootOf(id))) ?? null;
@@ -88,8 +81,8 @@ export const unprovenIn = (text: Y.Text, { document, by, touched }: Copying): Un
   const unread = lost.filter(({ letter }) => letter !== MARKER);
   const rootsIn = (some: readonly Copied[]): Y.ID[] => some.map(({ was }) => rootOf(was));
   if (unread.length === 0 || suggestedIn(yjs, [rootsIn(unread), by]).length === 0) return [];
-  const [standing, written] = [standingIn(text, touched.isNew), writtenIn(yjs, [document, unread.map(({ was }) => was)])];
-  const told = unread.map((copy) => ({ copy, read: standing(copy.was) ?? written(copy.was) }));
+  const written = writtenIn(yjs, [document, unread.map(({ was }) => was)]);
+  const told = unread.map((copy) => ({ copy, read: written(copy.was) }));
   if (told.some(({ copy: { letter }, read }) => ![null, letter].includes(read))) return null;
   const untold = rootsIn(told.filter(({ read }) => read === null).map(({ copy }) => copy));
   return takenOver(yjs, { letters: untold, markers: rootsIn(lost.filter(({ letter }) => letter === MARKER)), by });

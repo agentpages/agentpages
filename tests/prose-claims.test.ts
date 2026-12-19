@@ -1,44 +1,18 @@
 import { writeEdit } from "./support/body.ts";
-import { AGAIN, decided, decisionWritten, proseModel, schema, spansOf, suggestionsIn, TEXT } from "@agentpages/prose";
+import { AGAIN, proseModel, schema, spansOf, suggestionsIn, TEXT } from "@agentpages/prose";
 import { Schema } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { isObject } from "./support/json.ts";
 import { blocksOf, docFrom, doneBy, type Kept, linesOf, mergedAs, personAt, refusalOf, writtenAs } from "./support/prose-live.ts";
 import { ANN, BEN, docOf, type Edit, suggesting } from "./support/suggested.ts";
-
-/** A document in which Ann proposes the word "ab", and the id of its first letter. */
-const suggestedIn = (): { document: Kept; first: string } => {
-  const document = writtenAs("one two");
-  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.insert(6, schema.text("ab"))]), by: ANN });
-  const entry = [...spansOf(docFrom(proseModel.state(document))).values()].find(isObject);
-  return { document, first: String(entry?.runs).split(".").slice(0, 2).join(".") };
-};
-
-/** What an editor sends that takes a decision back, writes letters at the start and says which they are copies of. */
-const copying = (document: Kept, [letters, first]: [string, string]): Uint8Array =>
-  doneBy(document, (text, yjs) => {
-    const next = Y.getState(yjs.store, yjs.clientID);
-    text.insert(0, letters);
-    for (const [key, entry] of spansOf(yjs)) if (isObject(entry) && entry.over === "gone") spansOf(yjs).delete(key);
-    yjs.getMap(AGAIN).set(`${String(yjs.clientID)}.${String(next)}`, `${String(letters.length)}.${first}`);
-  });
+import { checkpointed, copying, deciding, suggestedIn } from "./support/copies.ts";
 
 /** A document as a Store has it that keeps no update of it. */
 const compacted = (document: Kept): Kept => ({ ...document, parts: [proseModel.state(document)] });
 
 const withBlock: Edit = (edit) => edit.insert(9, schema.node("textblock", { id: "block" }, schema.text("ab")));
 
-/** Leaves the document as a Store has it after a checkpoint. */
-const checkpointed = (document: Kept): void => { document.parts = [proseModel.state(document)]; };
-
-const deciding = (text: Y.Text, accept: boolean): void => {
-  const edit = docOf(text);
-  decided(edit, { suggestion: "sugg1", accept });
-  decisionWritten(text, [[edit], {}]);
-};
-
-const rejecting = (text: Y.Text): void => { deciding(text, false); };
+const rejecting = (text: Y.Text): void => { deciding(text, ["sugg1", false]); };
 
 /** That document, after Ben rejected the word and the Store made a checkpoint. */
 const rejectedBefore = (): ReturnType<typeof suggestedIn> => {
@@ -76,7 +50,7 @@ test.each<[string, { held: string[]; accept: boolean; change: Edit }]>([
   const document = writtenAs("one two");
   mergedAs(document, { update: suggesting(document, ["sugg1", ANN, change]), by: ANN });
   const ben = personAt(document, BEN);
-  deciding(ben.text, accept);
+  deciding(ben.text, ["sugg1", accept]);
   ben.save();
   const left = linesOf(document);
   checkpointed(document);
