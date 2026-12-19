@@ -5,7 +5,7 @@ import { comeNoted, goneNoted } from "../moves.js";
 import { withAttrs } from "../places.js";
 import { type Token, tokensIn } from "../tokens.js";
 import { inserted, removed } from "../writes.js";
-import { asWhole, BARE, type TextWrite } from "../writing.js";
+import { asWhole, BARE, puttingNothing, type TextWrite } from "../writing.js";
 import type { PieceChange } from "../written.js";
 import { type Cell, cellsIn, hasOnlyCells, stagesOf } from "./cells.js";
 
@@ -18,7 +18,7 @@ const reachingTokens = (cell: Cell): Token[] => [{ node: reaching(cell) }, ...to
 const aboveSet = (text: Y.Text, [start, { above }, isThere]: [number, Cell, boolean]): TextWrite[] => {
   if (above === undefined) return [];
   const [alone, high] = [above.node, reaching(above)];
-  return [{ bytes: 2 * BARE, act: () => { markerAt(text, start + above.at).forEach((marker) => { setAttrs(marker, isThere ? [high, alone] : [alone, high]); }); } }];
+  return [{ bytes: 2 * BARE, act: puttingNothing(() => { markerAt(text, start + above.at).forEach((marker) => { setAttrs(marker, isThere ? [high, alone] : [alone, high]); }); }) }];
 };
 
 /** What puts in a cell that is also in the rows further down. */

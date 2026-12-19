@@ -4,7 +4,7 @@ import type { IdRun, Runs } from "./ranges.js";
 import { rootsOf } from "./roots.js";
 import type { Cover } from "./schema.js";
 import { entryOf, isSameCover, type Over, type EntrySaid, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
-import { BARE, entryWritten, type YjsWrite } from "./writing.js";
+import { BARE, entryWritten, type Put, type YjsWrite } from "./writing.js";
 
 /** The most runs of letters that one entry says something of. A change says it of more in several entries. */
 const MOST_RUNS = 400;
@@ -113,11 +113,6 @@ export const lettersOf = <Of extends "gone" | "come">(changes: readonly (Pick<Re
 };
 
 /** Letters and markers that were just written, and the spans that they are to have. */
-export interface Put {
-  ids: readonly Y.ID[];
-  covers: Spanned;
-}
-
 /** What says which spans new letters and markers have, but for those that they have as the letters they are written again for. */
 export const putCovered = function* (yjs: Y.Doc, puts: readonly Put[]): Generator<YjsWrite> {
   const [rootOf, spansAt] = [rootsOf(yjs), spannedIn(yjs)];

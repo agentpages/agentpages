@@ -25,18 +25,29 @@ interface Uncut extends Whole {
   unit: TooLarge;
 }
 
-/** A change of a text that leaves a document. */
-interface PlainWrite extends YjsWrite {
+/** Letters and markers that a change put in, and the spans they have. */
+export interface Put {
+  ids: readonly Y.ID[];
+  covers: readonly Cover[];
+}
+
+/** A change of a text. It answers what it put in. */
+export interface TextWrite extends YjsWrite {
+  act: () => readonly Put[];
   /** What it takes out: from which place on, and how many places. */
   takes?: [at: number, length: number];
 }
 
-/** A change that puts letters, an atom or a marker in, with their spans. */
-interface LetterWrite extends PlainWrite {
-  covers: readonly Cover[];
-}
+const NOTHING_PUT: readonly Put[] = [];
 
-export type TextWrite = PlainWrite | LetterWrite;
+/** What makes a change that puts nothing in. */
+export const puttingNothing = (act: () => void) => (): readonly Put[] => {
+  act();
+  return NOTHING_PUT;
+};
+
+/** A change of what a Yjs document holds as a change of a text that puts nothing in. */
+export const asTextWrite = (write: YjsWrite): TextWrite => ({ ...write, act: puttingNothing(write.act) });
 
 /** What Yjs writes of a change beside what it holds: ids and lengths. */
 export const BARE = 100;
@@ -51,7 +62,7 @@ export const bytesOf = (value: unknown): number => {
 };
 
 export const deleted = (text: Y.Text, [at, length]: [number, number]): TextWrite[] =>
-  length === 0 ? [] : [{ bytes: BARE, takes: [at, length], act: () => { text.delete(at, length); } }];
+  length === 0 ? [] : [{ bytes: BARE, takes: [at, length], act: puttingNothing(() => { text.delete(at, length); }) }];
 
 /** An entry of a map that is written, whatever the map had there. */
 export const entryWritten = (map: Y.Map<unknown>, [key, value]: [string, unknown]): YjsWrite => ({ bytes: BARE + bytesOf(value), act: () => { map.set(key, value); } });
@@ -84,7 +95,7 @@ export const asBlock = <T extends YjsWrite>(writes: readonly T[]): T[] => {
 };
 
 /** What is noted of a text between its changes. It changes nothing. */
-export const noting = (act: () => void): TextWrite => ({ bytes: 0, act });
+export const noting = (act: () => void): TextWrite => ({ bytes: 0, act: puttingNothing(act) });
 
 const unitAbove = ({ whole, uncut = 0 }: YjsWrite, most: number): TooLarge | undefined => {
   if (whole !== undefined && whole.bytes > most) return whole.unit;

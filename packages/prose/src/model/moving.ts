@@ -6,7 +6,7 @@ import { freshId } from "./ids.js";
 import { piecesPut, piecesTaken } from "./moves.js";
 import { keySetOf, lengthOf, lengthOfAll, type Piece } from "./pieces.js";
 import { withAttrs } from "./places.js";
-import { BARE, noting, type TextWrite } from "./writing.js";
+import { BARE, noting, puttingNothing, type TextWrite } from "./writing.js";
 import { keptWrites, partsAround, type PieceChange, type PlacedPart } from "./written.js";
 
 /** The places of the pieces that no other one of a list has the name of. Two blocks may have one, and some have none. */
@@ -44,7 +44,7 @@ const namedBack = (text: Y.Text, [at, was, now]: [number, Node, Node]): [TextWri
   const markers: Y.Map<unknown>[] = [];
   return [
     noting(() => { markerAt(text, at).forEach((marker) => { markers.push(marker); }); }),
-    { bytes: 2 * BARE, act: () => { markers.forEach((marker) => { setAttrs(marker, [was, now]); }); } },
+    { bytes: 2 * BARE, act: puttingNothing(() => { markers.forEach((marker) => { setAttrs(marker, [was, now]); }); }) },
   ];
 };
 

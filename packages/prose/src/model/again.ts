@@ -146,7 +146,7 @@ export const nextOf = (yjs: Y.Doc): Y.ID => Y.createID(yjs.clientID, Y.getState(
 export const isSince = (next: Y.ID): ((id: Y.ID) => boolean) => ({ client, clock }) => client === next.client && clock >= next.clock;
 
 /** The letters, atoms and markers that a document has written since a clock of its own. */
-export const writtenSince = (yjs: Y.Doc, clock: number): Y.ID[] => {
+const writtenSince = (yjs: Y.Doc, clock: number): Y.ID[] => {
   const ids: Y.ID[][] = [];
   for (let at = clock; at < Y.getState(yjs.store, yjs.clientID); ) {
     const item = Y.getItem(yjs.store, Y.createID(yjs.clientID, at));
@@ -156,12 +156,19 @@ export const writtenSince = (yjs: Y.Doc, clock: number): Y.ID[] => {
   return ids.flat();
 };
 
-/** Writes letters, and says at once which they are written again for. */
-export const writtenAgain = (yjs: Y.Doc, [write, { length, original }]: [() => void, { length: number; original: Y.ID }]): void => {
+/** Writes, and answers the letters, atoms and markers that it put in. */
+export const writtenBy = (yjs: Y.Doc, write: () => void): Y.ID[] => {
   const since = Y.getState(yjs.store, yjs.clientID);
   write();
-  const [first] = writtenSince(yjs, since);
+  return writtenSince(yjs, since);
+};
+
+/** Writes letters, says at once which they are written again for, and answers them. */
+export const writtenAgain = (yjs: Y.Doc, [write, { length, original }]: [() => void, { length: number; original: Y.ID }]): Y.ID[] => {
+  const ids = writtenBy(yjs, write);
+  const [first] = ids;
   if (first !== undefined) entryOf(yjs, { by: first.client, copy: first.clock, length, client: original.client, clock: original.clock }).act();
+  return ids;
 };
 
 /** What says of letters written again in place of which they are. What is said of a letter stays said. */

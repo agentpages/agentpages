@@ -1,12 +1,12 @@
 import { Mark, type Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { writtenAgain, yjsOf } from "./again.js";
+import { writtenAgain, writtenBy, yjsOf } from "./again.js";
 import { attributesOf, embedOf, entriesOf, markerAt, setAttrs } from "./flat.js";
 import { bytesOfCovers, bytesOfSpanned, uncutOf } from "./marker-bytes.js";
 import { unitsIn } from "./tables/units.js";
-import { coversOf, spansOn } from "./spans.js";
+import { coversOf, type Spanned, spansOn } from "./spans.js";
 import { sizeIn, sizeOf, type Token, tokensOf, widthOf } from "./tokens.js";
-import { allWritten, asBlock, asMoved, asWhole, AT_ONCE, BARE, bytesOf, deleted, ENTRY, type TextWrite } from "./writing.js";
+import { allWritten, asBlock, asMoved, asWhole, AT_ONCE, BARE, bytesOf, deleted, ENTRY, puttingNothing, type TextWrite } from "./writing.js";
 
 /** The most code units of letters that one change writes. */
 const MOST = 4096;
@@ -66,9 +66,18 @@ const blocksIn = (tokens: readonly Token[]): Token[][] => {
 /** At most what some letters take, for an atom takes no more than it does as JSON. */
 const bytesOfSpan = ({ letters, marks }: Span): number => BARE + bytesOf([typeof letters === "string" ? letters : embedOf(letters), attributesOf(marks)]) + bytesOfCovers(spansOn(marks));
 
-/** A write of some letters that also says which they are written again for, if they are. */
-const saying = (text: Y.Text, [write, original, length]: [TextWrite, Y.ID | undefined, number]): TextWrite =>
-  original === undefined ? write : { ...write, bytes: write.bytes + ENTRY, act: () => { writtenAgain(yjsOf(text), [write.act, { length, original }]); } };
+/** A write that puts letters, an atom or a marker in, with their spans. */
+interface Putting extends Omit<TextWrite, "act"> {
+  covers: Spanned;
+  act: () => void;
+}
+
+/** A write of some letters that answers them with their spans, and also says which they are written again for, if they are. */
+const saying = (text: Y.Text, [{ covers, act, ...write }, original, length]: [Putting, Y.ID | undefined, number]): TextWrite => {
+  const yjs = yjsOf(text);
+  if (original === undefined) return { ...write, act: () => [{ ids: writtenBy(yjs, act), covers }] };
+  return { ...write, bytes: write.bytes + ENTRY, act: () => [{ ids: writtenAgain(yjs, [act, { length, original }]), covers }] };
+};
 
 const spanInserted = (text: Y.Text, span: Span): TextWrite => {
   const { at, letters, marks } = span;
@@ -157,10 +166,10 @@ export const restyled = (text: Y.Text, [start, pairs]: [number, readonly Pair[]]
   return [
     ...joined(spans).map(({ at, letters, marks }): TextWrite => {
       const attributes = attributesOf(marks);
-      return { bytes: 2 * BARE + bytesOf(attributes), act: () => { text.format(at, widthOf(letters), attributes); } };
+      return { bytes: 2 * BARE + bytesOf(attributes), act: puttingNothing(() => { text.format(at, widthOf(letters), attributes); }) };
     }),
     ...places.flatMap(([at, pair]) =>
-      changedIn(pair).map(([was, now]): TextWrite => ({ bytes: bytesOfSpanned(now), uncut: largestIn(pair), act: () => { markerAt(text, at).forEach((marker) => { setAttrs(marker, [was, now]); }); } })),
+      changedIn(pair).map(([was, now]): TextWrite => ({ bytes: bytesOfSpanned(now), uncut: largestIn(pair), act: puttingNothing(() => { markerAt(text, at).forEach((marker) => { setAttrs(marker, [was, now]); }); }) })),
     ),
   ];
 };
