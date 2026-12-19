@@ -1,6 +1,6 @@
 import type { LiveAuthor } from "@agentpages/protocol";
 import type { MarkType, Node } from "prosemirror-model";
-import { type Cover, isRecord, type SpanMark, type SpanName } from "../model/schema.js";
+import { type Cover, type DocSchema, isRecord, type SpanMark, type SpanName } from "../model/schema.js";
 import { coversOf, type Spanned, spansOn } from "../model/spans.js";
 
 /** The node that begins at a place of a document. */
@@ -19,9 +19,8 @@ export interface AuthoredSuggestion extends Author {
 
 /** A mark in the schema of a node, which may be an editor's own copy of the schema. */
 export const markOf = (node: Node, name: SpanMark): MarkType => {
-  const type = node.type.schema.marks[name];
-  if (type === undefined) throw new TypeError(name);
-  return type;
+  const own: DocSchema = node.type.schema;
+  return own.marks[name];
 };
 
 /** Whether a span is of a suggestion. */
