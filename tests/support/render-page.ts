@@ -1,4 +1,5 @@
 import { type Clip, type OpenPage, takePicture, type Watch, type WatchedPage, watchPage } from "@agentpages/renderer";
+import type { Inspection } from "@agentpages/protocol";
 import type { Rendered, RenderJob } from "@agentpages/server";
 import { Readable } from "node:stream";
 import { vi } from "vitest";
@@ -38,7 +39,7 @@ export const watched = (): Watched => {
 export interface Taking {
   /** Every call the page got, oldest first. */
   calls: string[];
-  picture: Promise<Rendered>;
+  picture: Promise<Rendered | undefined>;
   /** What the picture is of, when it is not of all that is shown. */
   clips: Clip[];
   emit: Watched["emit"];
@@ -46,8 +47,11 @@ export interface Taking {
   taken: () => boolean;
 }
 
-/** Takes a picture of a page, some of whose answers a test chooses. */
-export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<RenderJob, "y" | "block">> = {}): Taking => {
+/** What a view says of its parts: nothing, when it has none. */
+export const saying = (inspection?: Inspection): OpenPage["inspect"] => () => Promise.resolve(inspection);
+
+/** Takes a picture of a page, some of whose answers a test chooses, or of a block or some parts of it. */
+export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<RenderJob, "y" | "block" | "inspect">> = {}): Taking => {
   const { watch, emit } = watched();
   const calls: string[] = [];
   const clips: Clip[] = [];
@@ -58,6 +62,7 @@ export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<RenderJ
   const picture = takePicture(
     {
       loaded: () => noting("loaded", page.loaded ?? (() => Promise.resolve())),
+      inspect: (asked) => noting(`inspect ${asked.join(" ")}`, () => (page.inspect ?? saying())(asked)),
       scrollTo: (top) => noting(`scrollTo ${top}`, () => Promise.resolve()),
       measure: () => noting("measure", page.measure ?? (() => Promise.resolve({ width: 800, height: 2000 }))),
       showBlock: (id) => noting(`showBlock ${id}`, () => page.showBlock?.(id) ?? Promise.resolve(null)),

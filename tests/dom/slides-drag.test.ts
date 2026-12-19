@@ -147,7 +147,7 @@ test("[DECK-64] an element that is not selected is taken alone, and with Shift b
 const HELD: Record<string, [look: string, after: Record<string, string>]> = {
   "from the right and the bottom": ["position:absolute;right:1620px;bottom:880px;width:300px;height:200px", { left: "10px", top: "20px", right: "auto", bottom: "auto", width: "300px", height: "200px" }],
   "at both sides": ["position:absolute;left:100px;right:100px;top:50px;height:200px", { left: "110px", top: "70px", right: "auto", width: "0px", height: "200px" }],
-  "with a margin": ["position:absolute;left:100px;top:50px;width:300px;height:200px;margin-left:30px;margin-top:40px", { left: "80px", top: "30px", width: "300px", height: "200px", "margin-left": "30px", "margin-top": "40px" }],
+  "with a margin": ["position:absolute;left:100px;top:50px;width:300px;height:200px;margin-left:30px;margin-top:40px", { left: "110px", top: "70px", width: "300px", height: "200px", "margin-left": "30px", "margin-top": "40px" }],
 };
 
 test.each(Object.entries(HELD))("[DECK-64] an element that is held %s goes as far as it is dragged", async (_how, [look, after]) => {

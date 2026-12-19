@@ -25,20 +25,23 @@ const hostOf = (element: Element): HTMLElement | undefined => {
 };
 
 const canvasOf = (element: Element): { width: number; height: number } => {
-  const screen = element.closest<HTMLElement>(".screen");
+  const screen = element.closest<HTMLElement>(".screen, .inspected");
   return { width: Number(screen?.style.getPropertyValue("--slide-width")), height: Number(screen?.style.getPropertyValue("--slide-height")) };
 };
+
+/** The parts of a drawing have no box of their own. */
+const hasBox = (element: Element): element is HTMLElement | SVGElement => element instanceof HTMLElement || (element instanceof SVGElement && Object.hasOwn(element.dataset, "element"));
 
 /** What is pinned is where it says, in whatever it is in. All else begins where that does and has no size. */
 const areaOf = (element: Element | null, host: HTMLElement): Area => {
   if (element === null) return NOTHING;
   if (element.localName === "section") return { ...NOTHING, ...canvasOf(host) };
-  const said = element instanceof HTMLElement ? laid.get(element.dataset.element ?? "") : undefined;
+  const said = hasBox(element) ? laid.get(element.dataset.element ?? "") : undefined;
   if (said !== undefined) return said;
   const around = areaOf(element.parentElement, host);
-  if (!(element instanceof HTMLElement)) return { ...around, width: 0, height: 0 };
-  const { left, top, width, height } = element.style;
-  return { left: around.left + px(left), top: around.top + px(top), width: px(width), height: px(height) };
+  if (!hasBox(element)) return { ...around, width: 0, height: 0 };
+  const { left, top, width, height, marginLeft, marginTop } = element.style;
+  return { left: around.left + px(left) + px(marginLeft), top: around.top + px(top) + px(marginTop), width: px(width), height: px(height) };
 };
 
 /** The strip shows its lines one under the other, each 90 px high with 10 px between. */
@@ -68,7 +71,7 @@ function longest(this: HTMLElement): number {
 }
 
 const roomOf = (element: Element): { width: number; height: number } => {
-  if (element.matches(".box")) return room.stage;
+  if (element.matches(".box, .inspected")) return room.stage;
   if (element.matches(".canvas")) return room.canvas;
   if (element instanceof HTMLElement && element.matches(".words")) return wordsOn(element);
   if (element.matches(".thumb")) return room.thumb;
