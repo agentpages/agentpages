@@ -19,6 +19,7 @@ export default defineConfig({
     exclude: ["**/node_modules/**", "**/dist/**", "reports/**", "browser/**"],
     expect: { requireAssertions: true, poll: { timeout: 10_000 } },
     testTimeout: 60_000,
+    setupFiles: ["scripts/mutation/dry-run.ts"],
     projects: [
       { extends: true, test: { name: "node", exclude: [domTests] } },
       { extends: true, test: { name: "dom", include: [domTests], environment: "jsdom", setupFiles: ["tests/support/screen.ts"] } },

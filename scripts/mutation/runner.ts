@@ -4,14 +4,12 @@ import type { Worker } from "node:worker_threads";
 import { commonTokens, declareFactoryPlugin, type Injector, type PluginContext, PluginKind, tokens } from "@stryker-mutator/api/plugin";
 import { type DryRunOptions, type DryRunResult, DryRunStatus, type ErrorMutantRunResult, type MutantRunOptions, type MutantRunResult, MutantRunStatus, type TestRunner } from "@stryker-mutator/api/test-runner";
 import { strykerPlugins as vitestPlugins } from "@stryker-mutator/vitest-runner";
-import { FOLDER, learn, leaveUnfinished, mutantName, type Outcome, remembered } from "./memory.ts";
+import { learn, leaveUnfinished, mutantName, type Outcome, remembered, TESTS } from "./memory.ts";
 import { fileOf, isTimed, likeliestFirst, noticedBefore, type Timed, timeOf } from "./order.ts";
 import { inputsOf, isOnChangedLine, readScope, stillCovers } from "./scope.ts";
 
 type VitestFactory = (typeof vitestPlugins)[number]["factory"];
 
-/** Only one of Stryker's test runners does the dry run. Here it leaves the others what each test took. */
-const TESTS = path.join(FOLDER, "tests.json");
 
 const timedTests = (): Timed[] => {
   const tests: unknown = JSON.parse(readFileSync(TESTS, "utf8"));

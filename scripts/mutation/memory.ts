@@ -22,6 +22,9 @@ export interface Run {
 }
 
 export const FOLDER = path.resolve(import.meta.dirname, "../../reports/mutation");
+
+/** What each test took in the run without a mutant. Only one of Stryker's test runners does that run, and it leaves this file for the others and for the tests. */
+export const TESTS = path.join(FOLDER, "tests.json");
 const KNOWN = path.join(FOLDER, "known");
 const LEARNED = path.join(FOLDER, "learned");
 const RUNS = "runs";
