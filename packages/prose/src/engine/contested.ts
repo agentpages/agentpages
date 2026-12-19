@@ -47,10 +47,9 @@ const opposedIn = (text: Y.Text, brought: readonly Y.Item[]): Opposed[] => {
 /** Finds what an update decides though the opposite was decided first. Yjs keeps what the letters hold that it took away. */
 export const contestIn = (text: Y.Text, { brought, removed }: Pick<MergeEffect, "brought" | "removed">): Contest => {
   const opposed = opposedIn(text, brought.filter(({ deleted }) => !deleted));
-  if (opposed.length === 0) return { opposed, back: [] };
   const [rootOf, taken] = [rootsOf(yjsOf(text)), new Set(opposed.flatMap(({ ids }) => ids.map(keyOf)))];
   const isBack = (id: Y.ID): boolean => taken.has(keyOf(rootOf(id)));
-  const items = removed.filter((item) => item.parentSub === null && idsOf(item).some(isBack));
+  const items = removed.filter((item) => idsOf(item).some(isBack));
   const markers = new Set<unknown>(items.map(({ content }) => content instanceof Y.ContentType && content.type));
   const attributes = removed.filter(({ parent }) => markers.has(parent));
   for (const item of [...items, ...attributes]) item.keep = true;
@@ -65,12 +64,12 @@ const deletesOf = (ids: readonly Y.ID[]): Y.Transaction["deleteSet"] => {
   for (const [client, own] of clients) {
     encoder.writeClient(client);
     encoder.writeLen(own.length);
-    for (const { clock } of own.toSorted((one, other) => one.clock - other.clock)) {
+    for (const { clock } of own) {
       encoder.writeDsClock(clock);
       encoder.writeDsLen(1);
     }
   }
-  return Y.decodeUpdate(encoder.toUint8Array()).ds;
+  return Y.mergeDeleteSets([Y.decodeUpdate(encoder.toUint8Array()).ds]);
 };
 
 /** A change as Yjs's undo keeps it, which only Yjs can make. */
@@ -85,7 +84,7 @@ const someChange = (): Y.UndoManager["undoStack"] => {
 export const contestSettled = (text: Y.Text, contest: Contest): string[] => {
   if (contest.opposed.length === 0) return [];
   for (const { now, ids } of contest.opposed) allWritten(yjsOf(text), [cutOut(yjsOf(text), { span: now, ids, over: now.over }), AT_ONCE]);
-  const manager = new Y.UndoManager(text, { trackedOrigins: new Set() });
+  const manager = new Y.UndoManager(text);
   const undone = { deletions: deletesOf(contest.back), insertions: Y.createDeleteSet() };
   for (const change of someChange()) manager.undoStack.push(Object.assign(change, undone));
   manager.undo();

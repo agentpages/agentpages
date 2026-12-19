@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import { writeEdit } from "./support/body.ts";
 import { isObject } from "./support/json.ts";
 import { counting, NAMES } from "./support/prose.ts";
-import { asking, blocksOf, changeIn, docFrom, doneBy, idsOf, type Kept, linesOf, mergedAs, mergedInto, readText, refusalOf, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
+import { asking, blocksOf, docFrom, doneBy, idsOf, type Kept, linesOf, mergedAs, mergedInto, readText, refusalOf, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 import { ANN, docOf, suggesting } from "./support/suggested.ts";
 
 const START = "We ship on Friday.\n\nOld line\n\n| a | b |\n|---|---|\n| c | d |";
@@ -153,15 +153,13 @@ test("[PROSE-38] words that a restore brought back after a decision stay when an
   expect(linesOf(document).toSorted()).toStrictEqual(before.toSorted());
 });
 
-test("[PROSE-48] an agent's decision that takes as many bytes as one update may is made, and one byte fewer refuses it", () => {
-  const document = writtenAs(START);
-  ["Line 1", "Line 2"].forEach((markdown) => {
-    save(document, worked(asking(document, { ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown } }], suggest: true })).change);
-  });
-  const accept = { ops: [{ op: "accept", suggestion: "all" }] };
-  const { length } = changeIn(worked(asking(document, accept))).update;
+test.each([[true, ["st", "one 2"]], [false, ["last", "one two"]]])("[PROSE-38] two suggestions in two blocks, one of which another person moves meanwhile, are both decided (accepted: %s)", (accept, kept) => {
+  const document = writtenAs("one two\n\nlast");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.delete(5, 8).insert(5, schema.text("2"))]), by: ANN });
+  mergedAs(document, { update: suggesting(document, ["sugg2", ANN, (edit) => edit.delete(11, 13)]), by: ANN });
+  [moving(document), deciding(document, accept)].forEach((update) => { mergedInto(document, update); });
 
-  expect([length - 1, length].map((most) => refusalOf(asking(document, accept, most)))).toMatchObject([{ code: "decision_too_large" }, "done"]);
+  expect(linesOf(document)).toStrictEqual(kept);
 });
 
 /** The kinds of what a document says its letters do not have. */

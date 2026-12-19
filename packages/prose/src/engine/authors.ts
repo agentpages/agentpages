@@ -19,8 +19,6 @@ export interface Attributed {
 /** The entries among some values that are of suggestions. */
 const suggestionsIn = (values: readonly unknown[]): Span[] => values.filter((value) => isRecord(value) && value.by !== undefined).map(spanIn);
 
-const isOpen = ({ over }: Span): boolean => over === null;
-
 /** Whether two entries are of one suggestion of one author. */
 const isOfSame = ({ fields: one }: Span, { fields: other }: Span): boolean => one.s === other.s && one.by === other.by && one.name === other.name;
 
@@ -41,16 +39,15 @@ const anyIn = (struct: Y.Item | Y.GC | Y.Skip): unknown[] => (struct instanceof 
 
 /** What an update proposes in another's name than its writer's, or adds to another's suggestion. */
 export const namedIn = (yjs: Y.Doc, { update, by }: LiveBrought): Attributed[] => {
-  const brought = suggestionsIn(freshIn(yjs, update).flatMap(anyIn)).filter(isOpen);
-  if (brought.length === 0) return [];
+  const brought = suggestionsIn(freshIn(yjs, update).flatMap(anyIn));
   const all = ofSame(yjs, brought);
-  const [held, isOwn] = [all.filter(isOpen), isNamed(by, all)];
-  const others = new Set(held.filter(({ fields }) => fields.by !== by.id).map(({ fields }): unknown => fields.s));
+  const isOwn = isNamed(by, all);
+  const others = new Set(all.filter(({ fields }) => fields.by !== by.id).map(({ fields }): unknown => fields.s));
   const named = brought.filter((span) => !isOwn(span) || others.has(span.fields.s));
   if (named.length === 0) return [];
   const homes = homesIn(textOf(yjs));
   return named.map((span) => {
-    const same = held.filter((other) => isSameCover(other, span));
+    const same = all.filter((other) => isSameCover(other, span));
     return { span, homes, isKnown: all.some((other) => isOfSame(other, span)), isSaid: isWithin(same.flatMap(({ runs }) => runs)) };
   });
 };
@@ -86,5 +83,4 @@ const isLetterIn =
 export const astrayIn = (text: Y.Text, named: readonly Attributed[]): Astray[] =>
   named
     .map((each) => ({ each, ids: unsaidIn(text, each) }))
-    .filter(({ ids }) => ids.length > 0)
     .map(({ each: { span, isKnown }, ids }) => ({ span, ids, isRestated: isKnown || !ids.some(isLetterIn(text)) }));

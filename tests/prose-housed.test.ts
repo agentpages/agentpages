@@ -1,7 +1,9 @@
 import { proseModel, spansOf, TEXT, threadsHeld, yjsOf } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { asking, docFrom, doneBy, editedIn, idsOf, type Kept, linesOf, mergedInto, readText, refusalOf, save, worked, writtenAs } from "./support/prose-live.ts";
+import { writeEdit } from "./support/body.ts";
+import { asking, docFrom, doneBy, editedIn, idsOf, type Kept, linesOf, mergedInto, personAt, readText, refusalOf, save, worked, writtenAs } from "./support/prose-live.ts";
+import { docOf } from "./support/suggested.ts";
 import { commentedOn, threadsOf } from "./support/threads.ts";
 
 /** A document in which the markers of its first two blocks both have a thread, as when two people split and join at once. */
@@ -78,4 +80,14 @@ test("[PROSE-9] a hash that an agent read holds after someone comments on words 
   commentedOn(document, ["t1", { find: "two" }]);
 
   expect(refusalOf(asking(document, { ops: [{ op: "delete", target: { blocks: [id] }, ifHash: hash, detach: ["t1"] }] }))).toBe("done");
+});
+
+test("[PROSE-34] [PROSE-35] of two markers with one thread, when someone splits the block of the first, the second has it no more", () => {
+  const document = twiceHoused();
+  const person = personAt(document);
+  writeEdit(person.text, docOf(person.text).split(2));
+  person.save();
+  const [first = "", second = ""] = idsOf(document);
+
+  expect(refusalOf(asking(document, { ops: [{ op: "delete", target: { blocks: [first, second] }, force: true }] }))).toMatchObject({ code: "anchors_affected" });
 });
