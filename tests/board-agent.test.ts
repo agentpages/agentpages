@@ -123,7 +123,7 @@ test("[BOARD-6] [BOARD-15] count and nesting limits name the offending op", () =
   const board = startBoard(sticky("a"));
   const { model } = createBoardDocument({ maxElements: 1 });
   expect(refusalOf(model.edit(board, withOps([put(sticky("b"))])))).toStrictEqual({
-    error: "LimitExceeded", code: "limit", opIndex: 0, message: "ops[0] insert elements: elements would hold 2 and may hold 1: 1 too many.",
+    error: "LimitExceeded", code: "limit", opIndex: 0, message: "ops[0] insert elements: elements would hold 2 and may hold 1: delete 1, or add as many fewer.",
   });
   const deep = Array.from({ length: 64 }).reduce<NewBoardElement>((child) => ({ kind: "group", holds: [child] }), sticky("bottom"));
   expect(refusalOf(board.of.model.edit(board, withOps([put(deep)])))).toMatchObject({ code: "limit", opIndex: 0, message: saying(/bottom.*64 deep/u) });

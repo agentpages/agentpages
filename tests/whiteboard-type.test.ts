@@ -15,7 +15,7 @@ test("[TYPES-1] the type has the one collection of a board", () => {
   const { typeId, title, description, guides, ...others } = whiteboardType(HTML);
 
   expect({ typeId, title, others }).toStrictEqual({ typeId: "whiteboard", title: "Whiteboard", others: { collections: { board: { live: "board" } }, exports: {}, content: { html: HTML } } });
-  expect(`${description} ${String(guides.board)}`).toMatch(/board.*`main`.*`board`.*`pages_render`/su);
+  expect({ description, topics: Object.keys(guides) }).toStrictEqual({ description: expect.stringMatching(/notes, diagrams and drawings/u) as unknown, topics: ["drawing", "editing"] });
 });
 
 test("[LIVE-15] a Store without the model of a board does not take the type", async () => {
