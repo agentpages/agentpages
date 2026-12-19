@@ -49,7 +49,7 @@ test("[THING-4] a delete takes the hash of each thing that it removes, as it is 
   const { a, g } = readingOf(sheet).hashes;
 
   expect([refused(sheet, remove({})), refused(sheet, remove({ ifHash: [a] }))]).toStrictEqual(
-    Array.from({ length: 2 }, () => invalid("guard_missing", "A delete takes the hash of each thing as ifHash, in the order of ids, or force: true.")),
+    Array.from({ length: 2 }, () => invalid("guard_missing", "A delete takes the hash of each thing as ifHash, in the order of ids: the 8 digits after its id where it is read. Or force: true, for what you just made.")),
   );
   expect(refused(sheet, remove({ ifHash: [a, "00000000"] }))).toStrictEqual({ error: "Conflict", code: "guard_mismatch", message: `g changed since it was read: its hash is ${String(g)}, not 00000000. Read it again.` });
   agentDoes(sheet, remove({ ifHash: [a, g] }), { op: "delete", root: "elements", ids: ["d"], force: true });
@@ -129,7 +129,7 @@ test("[THING-12] a sheet holds as many elements as its host lets it, and one tha
   const [more, less] = [personPuts(sheet, { "n/kind": "text", "n/place": { order: "V" } }), personPuts(sheet, { "a/gone": true })];
   const smaller = sheetsOf(4).model;
 
-  expect(refused(sheet, insert(...texts(2)))).toStrictEqual({ error: "LimitExceeded", code: "limit", message: "elements would hold 42 and may hold 40: 2 too many." });
+  expect(refused(sheet, insert(...texts(2)))).toStrictEqual({ error: "LimitExceeded", code: "limit", message: "elements would hold 42 and may hold 40: delete 2, or add as many fewer." });
   expect(refused(sheet, { op: "delete", root: "elements", ids: ["a"], force: true }, insert(...texts(1)))).toBe("done");
   expect(refusalOf(SHEETS.model.merge(sheet, more))).toMatchObject({ code: "limit" });
   expect([less, personPuts(sheet, { "a/color": "#112233" })].map((update) => refusalOf(smaller.merge(sheet, update)))).toStrictEqual(["done", "done"]);

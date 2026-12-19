@@ -1786,6 +1786,9 @@ export const MIME_TYPE_PATTERN: RegExp;
 export const MOST_BOARD_OPS = 100;
 
 // @public
+export const MOST_BOARD_TEXT = 4e3;
+
+// @public
 export const MOST_COORDINATE = 1e6;
 
 // @public

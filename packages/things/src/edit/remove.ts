@@ -6,7 +6,7 @@ import { EditRefused } from "./refusal.js";
 
 const mustMatch = (tree: Tree, [standings, { ifHash, force = false }]: [readonly Standing[], OpOf<"delete">]): void => {
   if (force) return;
-  if (ifHash?.length !== standings.length) throw new EditRefused("guard_missing", "A delete takes the hash of each thing as ifHash, in the order of ids, or force: true.");
+  if (ifHash?.length !== standings.length) throw new EditRefused("guard_missing", "A delete takes the hash of each thing as ifHash, in the order of ids: the 8 digits after its id where it is read. Or force: true, for what you just made.");
   for (const [index, standing] of standings.entries()) {
     const now = hashOfThing(tree, standing.thing);
     if (now !== ifHash[index]) throw new EditRefused("guard_mismatch", `${standing.thing.id} changed since it was read: its hash is ${now}, not ${String(ifHash[index])}. Read it again.`);
