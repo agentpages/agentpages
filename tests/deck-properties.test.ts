@@ -12,7 +12,6 @@ const EXTENTS = { legal: ["auto", "fit-content", "480px", "50%"], illegal: ["-48
 const EDGES = { legal: ["none", "2px solid #1a7fc2", "0px dashed var(--ink)", "1.5px dotted transparent"], illegal: ["2px solid", "2px double #1a7fc2", "-2px solid #1a7fc2", "solid 2px #1a7fc2", "none none"] };
 const COLOURS = { legal: ["#1a7fc2", "#1a7fc280", "var(--accent-2)", "transparent"], illegal: ["#1A7FC2", "#fff", "#1a7fc28", "red", "rgba(0,0,0,0.5)", "var(accent)", "var(--a b)", "var(--)", `var(--${"a".repeat(65)})`] };
 const ACROSS = { legal: ["normal", "flex-start", "center", "flex-end", "stretch", "baseline", "start", "end"], illegal: ["middle", "left", ""] };
-
 const LAYER = "linear-gradient(#1a7fc2, #0d2f3a)";
 
 const VALUES: Record<string, { legal: unknown[]; illegal: unknown[] }> = {
@@ -117,6 +116,7 @@ const VALUES: Record<string, { legal: unknown[]; illegal: unknown[] }> = {
   "text-decoration-color": COLOURS,
   "text-decoration-thickness": { legal: ["auto", "4px"], illegal: ["-4px", "thick"] },
   "white-space": { legal: ["normal", "nowrap", "pre", "pre-wrap"], illegal: ["pre-line"] },
+  "text-wrap": { legal: ["wrap", "balance"], illegal: ["pretty", "nowrap"] },
   "writing-mode": { legal: ["horizontal-tb", "vertical-rl", "vertical-lr"], illegal: ["sideways-rl"] },
 };
 
