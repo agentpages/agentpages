@@ -238,3 +238,12 @@ test("[PROSE-34] a link on two letters, one after the other, is not on the lette
 
   expect(docIn(text).child(0).children.map(({ text: letters, marks }) => [letters, marks.length])).toStrictEqual([["a", 1], ["b", 0], ["c", 1]]);
 });
+
+test("[PROSE-13] [PROSE-19] an editor that gives letters without a marker an id writes their marker", () => {
+  const text = new Y.Doc().getText(TEXT);
+  text.insert(0, "hello");
+  stepsWritten(text, [[new Transform(schema.node("doc", null, blocksIn(text))).setNodeAttribute(0, "id", "a0")], { most: Infinity }]);
+
+
+  expect(runsIn(text).map(({ marker }) => marker?.get("id"))).toStrictEqual(["a0"]);
+});
