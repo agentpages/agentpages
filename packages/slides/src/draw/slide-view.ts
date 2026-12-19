@@ -1,5 +1,5 @@
 import { type Slide, themeCss } from "@agentpages/deck";
-import { type Area, make } from "@agentpages/parts";
+import { type Area, make, type Point } from "@agentpages/parts";
 import { BASE_CSS } from "./base-css.js";
 import { classesOf } from "./blocks.js";
 import { drawElements } from "./elements.js";
@@ -35,6 +35,16 @@ export class SlideView {
     this.#root.addEventListener("load", () => {
       this.settle();
     }, true);
+  }
+
+  /** What the slide is drawn in. */
+  get section(): HTMLElement {
+    return this.#section;
+  }
+
+  /** What is painted of the slide at a spot of the window, the upper first. Nothing at one that is off the slide. */
+  paintedAt({ x, y }: Point): Element[] {
+    return this.#root.elementsFromPoint(x, y).filter((element) => this.#section.contains(element));
   }
 
   /** Draws a slide, unless it is drawn already. `fit` draws the rest of it. */

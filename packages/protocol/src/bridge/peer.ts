@@ -26,7 +26,7 @@ export type Served =
   | { error: JsonRpcFailed["error"] };
 
 export interface PeerHandlers {
-  request(message: { method: string; params: unknown }): Promise<Served>;
+  request(message: { id: JsonRpcId; method: string; params: unknown }): Promise<Served>;
   notification(message: { method: string; params: unknown }): void;
 }
 
@@ -63,7 +63,7 @@ const replyOf = (answer: Exclude<JsonRpcMessage, { method: string }>): Reply =>
   "result" in answer ? { kind: "result", result: answer.result } : { kind: "error", error: answer.error };
 
 const serve = async ({ post, close }: Line, [handlers, { id, method, params }]: [PeerHandlers, JsonRpcRequest]): Promise<void> => {
-  const { last, ...answer }: Served & { last?: true } = await handlers.request({ method, params });
+  const { last, ...answer }: Served & { last?: true } = await handlers.request({ id, method, params });
   post({ jsonrpc: JSONRPC_VERSION, id, ...answer });
   if (last === true) close();
 };

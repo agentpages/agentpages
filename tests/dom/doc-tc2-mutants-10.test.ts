@@ -44,7 +44,7 @@ const buildHarness = (docs: Document[], { access = "write", echo = false }: { ac
     ...baseState,
     follow: (_spec: unknown, target: Follower) => {
       follower = target;
-      target.reset(docs);
+      target.reset(docs, 0);
       target.current(true);
       return () => {};
     },

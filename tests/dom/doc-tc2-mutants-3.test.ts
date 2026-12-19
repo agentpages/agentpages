@@ -50,7 +50,7 @@ const createState = (docs: Document[], bag: { commits: Op[][]; followers: Map<st
   get: unused,
   list: unused,
   commit: ({ ops }) => { bag.commits.push([...ops]); return Promise.resolve(OK); },
-  follow: (_spec, to: Follower) => { to.reset(docs); to.current(true); return () => {}; },
+  follow: (_spec, to: Follower) => { to.reset(docs, 0); to.current(true); return () => {}; },
   live: ({ id }) => ({ follow: (to) => { bag.followers.set(id, to); return () => {}; }, merge: () => Promise.resolve(OK), history: unused, at: unused }),
 });
 

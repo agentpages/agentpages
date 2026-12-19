@@ -16,6 +16,7 @@ import { FilesListResult } from '@agentpages/protocol';
 import { FramesOpenResult } from '@agentpages/protocol';
 import { HostCapability } from '@agentpages/protocol';
 import { JsonObject } from '@agentpages/protocol';
+import { Methods } from '@agentpages/protocol';
 import { Op } from '@agentpages/protocol';
 import { PagesDownloadParams } from '@agentpages/protocol';
 import { PagesDownloadResult } from '@agentpages/protocol';
@@ -78,7 +79,7 @@ export interface ClientPorts {
 }
 
 // @public
-export const connect: (ports: ClientPorts) => Promise<Client>;
+export const connect: (ports: ClientPorts, handlers?: ViewHandlers) => Promise<Client>;
 
 // @public
 export interface Download extends Omit<PagesDownloadResult, "blob"> {
@@ -128,7 +129,7 @@ export interface Files {
 export interface Follower {
     apply(commit: Commit, isOwn: boolean): void;
     current(current: boolean): void;
-    reset(documents: Document_2[]): void;
+    reset(documents: Document_2[], seq: number): void;
 }
 
 // @public (undocumented)
@@ -208,6 +209,12 @@ export interface Threads {
     compose(chosen: CommentsCompose): void;
     select(threadId: string): void;
     watch(listener: (threads: ViewThreads) => void): Cancel;
+}
+
+// @public
+export interface ViewHandlers {
+    // (undocumented)
+    inspect?: (params: Methods["agentpages/view/inspect"]["params"]) => Promise<Methods["agentpages/view/inspect"]["result"]>;
 }
 
 // (No @packageDocumentation comment for this package)

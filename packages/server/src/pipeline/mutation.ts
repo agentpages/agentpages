@@ -110,7 +110,7 @@ const unlessRepeated =
 export interface StagedMutation<P, T, M, R, Who extends Principal = Agent> extends Spec<P, T, M, Who> {
   remembers: (params: P, target: T) => Remembered;
   memory: Memory<P, T, M, Who>;
-  answer: (made: M) => R;
+  answer: (made: M) => Promise<R>;
 }
 
 const once = <P extends { opId: string }, T, M, Who extends Principal>(
@@ -154,7 +154,7 @@ export const stagedMutation = <P extends { opId: string }, T, M, R, Who extends 
         schemas,
         spec: { ...change, target: withOpId(change.target) },
         inside: once(change.memory, change),
-        after: (made) => Promise.resolve(ok(change.answer(made))),
+        after: async (made) => ok(await change.answer(made)),
         changes: true,
       },
       call,

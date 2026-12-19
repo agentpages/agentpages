@@ -1,6 +1,5 @@
-import { RENDER_DEFAULTS, type RenderInput, type RenderResult, type RenderTools, TOOL_SCHEMAS, viewportProblem } from "@agentpages/protocol";
+import { type Inspection, MAX_DIAGNOSTICS, RENDER_DEFAULTS, type RenderInput, type RenderResult, type RenderTools, TOOL_SCHEMAS, viewportProblem } from "@agentpages/protocol";
 import type { Agent } from "../access/principal.js";
-import { tabWith } from "../documents/text.js";
 import type { Page } from "../pages/records.js";
 import { readablePage } from "../pages/target.js";
 import { type Handler, ok, type Outcome, type Refusal, refuse, slowQuery } from "../pipeline/index.js";
@@ -8,9 +7,10 @@ import type { Picture, Renderer, RenderJob } from "../ports/renderer.js";
 import { pageScope } from "../state/keys.js";
 import { seqOf } from "../state/records.js";
 import { anew, type Queue } from "./queue.js";
+import { NO_PARTS, shownIn } from "./shown.js";
 
 /** What renders pages, and the queue that a render waits in. */
-interface Rendering {
+export interface Rendering {
   renderer: Renderer;
   queue: Queue;
 }
@@ -38,20 +38,44 @@ export const pictureOf = async (renderer: Renderer, job: RenderJob): Promise<Out
   return rendered.kind === "picture" ? ok(rendered.picture) : refuse(REFUSALS[rendered.kind]);
 };
 
-const resultOf = ({ job, seq }: Beginning, { data, size, ...shown }: Picture): Outcome<RenderResult> => {
+const absent = (part: string, { parts }: Inspection): Refusal => ({
+  error: "NotFound",
+  message: parts.length === 0 ? `The page has no part ${part}, nor any other.` : `The page has no part ${part}. Its parts are ${parts.join(", ")}.`,
+});
+
+/** Why the part that the render is of is not in the picture, if it is not. */
+const partMissing = ({ job: { inspect = [] } }: Beginning, { inspection }: Picture): Refusal | undefined => {
+  const [part] = inspect;
+  if (part === undefined) return undefined;
+  if (inspection === undefined) return NO_PARTS;
+  return inspection.reports.length === 0 ? absent(part, inspection) : undefined;
+};
+
+/** What went wrong in the page, and then what looks wrong on the part that the picture is of. */
+const diagnosed = ({ diagnostics, diagnosticsTruncated, inspection }: Picture): Pick<RenderResult, "diagnostics" | "diagnosticsTruncated"> => {
+  const reports = inspection?.reports ?? [];
+  const all = [...diagnostics, ...reports.flatMap(({ findings }) => findings)];
+  return { diagnostics: all.slice(0, MAX_DIAGNOSTICS), diagnosticsTruncated: diagnosticsTruncated || all.length > MAX_DIAGNOSTICS || reports.some(({ truncated }) => truncated) };
+};
+
+const resultOf = (beginning: Beginning, picture: Picture): Outcome<RenderResult> => {
+  const missing = partMissing(beginning, picture);
+  if (missing !== undefined) return refuse(missing);
+  const { data, size, settled, page, inspection } = picture;
   const mimeType = "image/png";
-  return { ...ok({ version: job.version, seq, image: { mimeType, ...size }, ...shown }), image: { mimeType, data } };
+  return { ...ok({ version: beginning.job.version, seq: inspection?.seq ?? beginning.seq, settled, image: { mimeType, ...size }, page, ...diagnosed(picture) }), image: { mimeType, data } };
 };
 
 const pagesRender = ({ renderer, queue }: Rendering): Handler<RenderInput, RenderResult, Agent> =>
   slowQuery<RenderInput, Page, Beginning, RenderResult, Agent>(TOOL_SCHEMAS.pages_render, {
     target: readablePage(),
     limits: ({ viewport = RENDER_DEFAULTS.viewport }) => viewportProblem({ viewport, limits: renderer.limits }),
-    run: async ({ deps, params, target: page }, tx) => {
-      const { pageId, url, version } = page.info;
-      const seq = await seqOf(tx, pageScope(pageId));
-      const part = params.block && (await tabWith(tx, { deps, page, block: params.block.id }));
-      return ok({ job: { ...RENDER_DEFAULTS, ...params, url, version, ...(part !== undefined && { part }) }, seq });
+    run: async (context, tx) => {
+      const { params: { part: _, ...params }, target: { info } } = context;
+      const shown = await shownIn(tx, context);
+      if (!shown.ok) return shown;
+      const seq = await seqOf(tx, pageScope(info.pageId));
+      return ok({ job: { ...RENDER_DEFAULTS, ...params, url: info.url, version: info.version, ...shown.value }, seq });
     },
     after: (_asked, again) =>
       queue.take(

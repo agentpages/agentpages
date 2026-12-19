@@ -5,12 +5,12 @@ import { type DocToolHandlers, docToolsOf } from "../documents/operations.js";
 
 export type EditingToolHandlers = DocToolHandlers & DeckToolHandlers & BoardToolHandlers;
 
-/** What makes the files of documents, and who edits decks. */
+/** What renders pages and makes the files of documents, and who edits decks. */
 type EditingMaking = Parameters<typeof docToolsOf>[1] & { decks?: DeckEditor | undefined };
 
 /** The tools that edit live documents, of those whose models the Store advertises. */
 export const editingTools = (capability: Capability, { decks, ...making }: EditingMaking): Partial<EditingToolHandlers> => ({
   ...docToolsOf(capability, making),
-  ...deckToolsOf(capability, decks),
+  ...deckToolsOf(capability, { editor: decks, rendering: making.renderer && { renderer: making.renderer, queue: making.queue } }),
   ...boardToolsOf(capability),
 });

@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { idOf, PageIdSchema } from "../common/inputs.js";
-import { CountSchema, type Raw, told } from "../common/schemas.js";
+import { CountSchema, IdSchema, type Raw, told } from "../common/schemas.js";
 import type { RenderTools } from "./tools.js";
 import type { RenderCrop } from "./types.js";
 
@@ -13,6 +13,7 @@ const CropSchema: Raw<RenderCrop> = v.object({ x: ShareSchema, y: ShareSchema, w
 export const RENDER_TOOL_PARAMS: { readonly [T in keyof RenderTools]: Raw<RenderTools[T]["params"]> } = {
   pages_render: v.object({
     pageId: PageIdSchema,
+    part: v.exactOptional(IdSchema),
     viewport: v.exactOptional(v.object({ width: SideSchema, height: SideSchema })),
     theme: v.exactOptional(v.picklist(["light", "dark"])),
     y: v.exactOptional(CountSchema),
