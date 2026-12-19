@@ -56,3 +56,10 @@ test("[PROSE-36] [PROSE-41] words that nobody can compare come back with their t
 
   expect(linesOf(document)).toStrictEqual([expect.stringMatching(/^<comment thread="t1"><ins s="(?!sugg1)\w{5}" by="Ben">ab<\/ins><\/comment>one two$/u)]);
 });
+
+test("[PROSE-36] words that someone else writes again while the proposed ones stand stay proposed by their author", () => {
+  const { document, first } = suggestedIn();
+  mergedAs(document, { update: copying(document, ["ab", first]), by: BEN });
+
+  expect(linesOf(document)).toStrictEqual(['<ins s="sugg1" by="Ann">ab</ins>one two']);
+});
