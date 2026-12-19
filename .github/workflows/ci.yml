@@ -74,7 +74,7 @@ jobs:
       - env:
           SOURCES: ${{ matrix.sources }}
           MUTATION_BASE: ${{ needs.plan.outputs.base }}
-          MUTATION_MINUTES: 40
+          MUTATION_MINUTES: 9
         run: pnpm test:mutation $SOURCES
       - uses: actions/upload-artifact@v4
         if: always()

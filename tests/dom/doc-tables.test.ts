@@ -4,7 +4,7 @@ import { editing, type Editor, others, paste, press, type } from "../support/doc
 import { caretAfter, cellsBetween, click, editingTable, readBack } from "../support/doc-tables.ts";
 import { markerOf } from "../support/prose-live.ts";
 
-/** Puts the caret after some words, and chooses from a menu of the table. */
+/** Puts the caret after some words, and chooses from the menus of the table. */
 const choose = (editor: Editor, { after, names }: { after: string; names: string[] }): void => {
   caretAfter(editor, after);
   for (const name of names) click(editor, name);
