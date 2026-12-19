@@ -48,7 +48,6 @@ const IDLE: Readonly<Record<string, RegExp>> = {
   "word-wrap": /./u,
   "word-break": /^(?:normal|break-word)$/iu,
   hyphens: /^(?:manual|none)$/iu,
-  "text-wrap": /^wrap$/iu,
   "font-stretch": NORMAL,
   "font-variant": NORMAL,
   "text-decoration-style": /^solid$/iu,
