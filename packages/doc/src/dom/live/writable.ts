@@ -1,12 +1,12 @@
 import { canDecide, complete, decisionWritten, isTyping, stepsWritten, type TooLarge, tooLargeOf } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
-import type { PluginKey, Transaction } from "prosemirror-state";
+import { PluginKey, type Transaction } from "prosemirror-state";
 import { Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
 import { changeIn } from "../review/state.js";
 
 /** What says of a transaction that the editor completes with it what the person did. */
-export const COMPLETING = "completing";
+export const COMPLETING: PluginKey = new PluginKey();
 
 /** What is too large to be written: a row of a table, a block that moves, or a decision on suggestions. */
 type Stopped = TooLarge | "decision";
