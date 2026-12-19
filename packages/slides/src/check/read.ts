@@ -68,7 +68,8 @@ const lettersIn = (line: Area, size: number): Area => {
 /** From this font size in px, words are set to be looked at as much as to be read. */
 export const HUGE_SIZE = 150;
 
-const isBlended = (element: Element | null): boolean => element !== null && (getComputedStyle(element).mixBlendMode !== "normal" || isBlended(element.parentElement));
+/** Whether an element, or what it is in, blends with what is behind it. */
+export const isBlended = (element: Element | null): boolean => element !== null && (getComputedStyle(element).mixBlendMode !== "normal" || isBlended(element.parentElement));
 
 /** Whether some words are there to be looked at and not to be read: they blend with what is behind them, or are huge and faint. */
 const isDecoration = ({ element, size, ink }: WordRun): boolean => isBlended(element) || (size >= HUGE_SIZE && ink !== undefined && ink.alpha <= 0.5);

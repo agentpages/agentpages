@@ -266,12 +266,12 @@ A model of a live collection may turn its documents into files and back. These m
 
 | Id | Method | Params | Result |
 |---|---|---|---|
-| `[FILES-12]` | `agentpages/pages/export` | `{ opId, fileId, name, format, part? }` | `{ file: FileInfo, losses: string[] }` |
+| `[FILES-12]` | `agentpages/pages/export` | `{ opId, fileId, name, format, part?, notes? }` | `{ file: FileInfo, losses: string[] }` |
 | `[FILES-13]` | `agentpages/doc/import` | `{ opId, fileId, id, name? }` | `{ seq: number, revision: number, notices: string[] }` |
-| `[FILES-18]` | `agentpages/pages/download` | `{ format, part? }` | `{ blob, mimeType, losses: string[] }` |
+| `[FILES-18]` | `agentpages/pages/download` | `{ format, part?, notes? }` | `{ blob, mimeType, losses: string[] }` |
 
-- A Store has all three exactly when it advertises `files` and `state` with the model `prose`. `[FILES-14]`
-- `export` saves as the file `fileId`, under the rules of `put`, the file the model makes of `part` of the page as it is now, with the `mimeType` that the type declares for `format`. A part of a document is a tab, `main` without `part`. `losses` says, in words for a person, what the file could not carry. `pdf` is a format of every page, where the Store advertises `render` (section 5.5). Any other `format` that is not a key of the `exports` of the page's type, or that its model does not make, returns `InvalidParams`. `[FILES-15]`
+- A Store has `export` and `download` exactly when it advertises `files` and `state`, and `import` when its `state` has the model `prose` too. `[FILES-14]`
+- `export` saves as the file `fileId`, under the rules of `put`, the file the model makes of `part` of the page as it is now, with the `mimeType` that the type declares for `format`. A part of a document is a tab, `main` without `part`. `losses` says, in words for a person, what the file could not carry. Where the Store advertises `render` (section 5.5), `pdf` is a format of every page, and `png` of a page whose view lays it out (VIEW-21): a ZIP of a PNG of each sheet. `notes: true` asks for a `pdf` with what is written beside the parts. Any other `format`, `png` of a page that its view does not lay out, or `notes` with a format other than `pdf`, returns `InvalidParams`. `[FILES-15]`
 - `download` answers with the bytes that `export` would save, and changes nothing. It needs read access, which is checked again when its turn comes (RENDER-26): the file is of the page as it is then. A file larger than `maxFileBytes` returns `LimitExceeded`. `[FILES-19]`
 - A file holds only what the viewer who asks for it sees of the part: no comments, no earlier or deleted text, no other part, and not who wrote what. A mention is `@` and the name that the viewer sees, the owner's too, or `@someone` where they see none. `[FILES-20]`
 - The model `prose` makes `md`, Markdown with tables, tasks and footnotes, where each chip is its label, and `docx`, a Word file, whose times are when the text last changed. The same page gives the same bytes. `[FILES-16]`
@@ -285,12 +285,29 @@ These go from the host to the view. A page that shows documents one at a time, s
 |---|---|---|---|
 | `[VIEW-1]` | `agentpages/view/reveal` | `{ collection, id }` | `{}` |
 | `[VIEW-10]` | `agentpages/view/inspect` | `{ parts }` | `Inspection` |
+| `[VIEW-20]` | `agentpages/view/print` | `ViewPrintParams` | `Printout` |
 
 - The element that shows a document carries the attribute `data-agentpages-doc="<collection>/<id>"`. `[VIEW-2]`
 - A view answers `reveal` only once that element is present and visible. If it cannot show the document, it answers `NotFound`. `[VIEW-3]`
 - A host's request to a view has a JSON-RPC `id` that is an id of section 2.1. A view's error carries it as `requestId`. `[VIEW-8]`
 - A host that gets no answer to `reveal` within `requestTimeoutMs` treats it as failed. `[VIEW-9]`
 - `inspect` names parts of the page by id, such as slides, at most 100. The view shows each of them alone, as large as it fits, says what looks wrong on it, and keeps the last one on screen. `reports` has a `PartReport` (section 5.5) for each part that is there, in the order asked for, and `parts` the ids of the first 100 parts there are. Each part is drawn as one commit to the `page` scope left it, and `seq` is the `seq` of that commit, or 0 when there is none. `[VIEW-11]`
+- `print` lays the page out for a file: one part a sheet, each sheet of the same size, one under the other from the top left corner, and nothing else. Without `part` these are the parts that a person is shown, in order. A part that is named is laid out whatever it is, and alone. `notes` adds what is written beside the parts. The view answers once all of it is drawn, as one commit left it. `[VIEW-21]`
+
+```ts
+/** What to lay a page out for. */
+type ViewPrintParams = { as: "pdf"; part?: string; notes?: true } | { as: "png"; part?: string };
+
+interface Printout {
+  seq: number;                                  // as in an Inspection
+  parts: string[];                              // the ids of the first 100 parts there are
+  sheets: string[];                             // the ids of the parts that are laid out, in order
+  sheet: { width: number; height: number };     // the size of every sheet, in px
+  losses: string[];                             // what the file does not show, each in words for a person
+}
+```
+
+There are at most 1,000 `sheets`, each with sides of 1 to 4,096 px, and at most 20 `losses` of at most 1,000 characters.
 
 ### 4.6 Errors
 
@@ -1167,7 +1184,7 @@ interface TypeContent {
 }
 ```
 
-`guides` teach an agent to fill a page of this type, each text one topic, so that an agent loads only what its task needs. `topics` names them. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`. A model makes those of its live collection in the Store (section 4.4). `pdf` is kept for a PDF of any page.
+`guides` teach an agent to fill a page of this type, each text one topic, so that an agent loads only what its task needs. `topics` names them. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`. A model makes those of its live collection in the Store (section 4.4). `pdf` and `png` are kept for files of any page (section 4.4).
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
@@ -1186,7 +1203,7 @@ interface TypeContent {
 - Documents already stored are not checked again when a page moves to another type version. `[TYPES-11]`
 - A collection is live under one model in every version of a type or in none. `types_publish` that changes this returns `InvalidParams`. A version that leaves the collection out does not change it: its documents stay live. `[TYPES-12]`
 - `state.models` names the models a Store has. A `live` that is none of them returns `InvalidParams`. `[LIVE-15]`
-- A key of `exports` is an id, as in section 2.1, other than `pdf`. Any other key returns `InvalidParams`. `[TYPES-13]`
+- A key of `exports` is an id, as in section 2.1, other than `pdf` and `png`. Any other key returns `InvalidParams`. `[TYPES-13]`
 - A `schema` that is not valid JSON Schema 2020-12, or that refers to anything outside itself, returns `InvalidParams`. `[TYPES-14]`
 - A `schema` larger than `maxSchemaBytes`, as UTF-8 JSON without whitespace, returns `LimitExceeded`. `[TYPES-15]`
 - A key of `guides` is a topic. `topics` are the keys, ascending by code point. `[TYPES-17]`
@@ -1406,6 +1423,16 @@ A person who may write the page changes the deck in the same view:
 - `contrast`: the colours of some words and of what is behind their middle have a contrast ratio of WCAG under `least`: 4.5, or 3 from 44 px. On a gradient, the colour that they stand out from best counts. Over a picture, or under a filter or a blend, nothing can be said and nothing is. `[DECK-85]`
 - `small_text`: words are under 24 px as they are drawn, in a drawing that is scaled too. Superscripts and subscripts are not counted. `[DECK-86]`
 - `empty`: a text has no words, and no fill, border or picture that would make it decoration. `[DECK-87]`
+
+**A file of a deck.** Whoever may read a deck may have a file of it, with `export` or `download` (section 4.4): a PDF, with its notes or without, or the PNG of each slide. The Store prints or pictures the sheets that the view lays out for `print` (section 4.5). A `part` is a slide.
+
+- A sheet is a slide at the size of the deck, after its last step and with nothing that moves. The slides that are `skipped` have none, unless one is named. `[DECK-91]`
+- A PDF has one page for each sheet, of the same size. Its words are text that can be selected and found, in fonts that the file holds. A link works, and one to `#` and the id of a slide goes to its page. `[DECK-92]`
+- With `notes`, the notes of a slide follow it, on as many pages of the same size as they take. `[DECK-93]`
+- A video is its poster, or its first picture when it has none. `[DECK-94]`
+- `losses` names the slides that were left out, that have notes the file lacks, a video, another page, steps or a transition, and in a PNG those with links. `[DECK-95]`
+- In a ZIP the pictures are named by their place in it, `001.png` and on. `[DECK-96]`
+- A deck with no slide to show has no file: `InvalidParams`. A slide that is not there returns `NotFound`, which names those there are. `[DECK-97]`
 
 ## 7. Reliability
 

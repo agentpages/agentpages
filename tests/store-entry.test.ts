@@ -75,7 +75,7 @@ test("[TOOLS-3] the Store lists a tool exactly when it advertises the features t
   const { state, files } = ADVERTISED;
   const always = [...PAGE_TOOLS, ...COMMENT_TOOLS, ...TYPE_TOOLS];
 
-  expect(new Set(world().tools)).toStrictEqual(new Set([...always, ...STATE_TOOLS, ...FILE_TOOLS]));
+  expect(new Set(world().tools)).toStrictEqual(new Set([...always, ...STATE_TOOLS, ...FILE_TOOLS, "pages_export"]));
   expect(new Set(tools({}))).toStrictEqual(new Set(always));
   expect(new Set(tools({ state }))).toStrictEqual(new Set([...always, ...STATE_TOOLS]));
   expect(new Set(tools({ files }))).toStrictEqual(new Set([...always, ...FILE_TOOLS]));
@@ -109,7 +109,7 @@ test("[REL-30] a repeat with the same params gets its first result before the li
   expect(others.map((answer) => errorOf(answer))).toStrictEqual(["LimitExceeded", "LimitExceeded"]);
 });
 
-const TO_THE_VIEW = ["agentpages/view/reveal","agentpages/state/committed"];
+const TO_THE_VIEW = ["agentpages/view/reveal", "agentpages/view/inspect", "agentpages/view/print", "agentpages/state/committed"];
 
 test("[SERVER-7] a tool, host operation or view method the Store does not have is the JSON-RPC method not found", async () => {
   const target = world();
