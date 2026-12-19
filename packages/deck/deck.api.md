@@ -251,7 +251,7 @@ export const idsEver: (input: {
 export { idsWithin }
 
 // @public
-export const INHERITED: readonly ["color", "font-family", "font-size", "font-weight", "font-style", "font-variant-numeric", "line-height", "letter-spacing", "text-align", "text-transform", "text-shadow", "white-space", "writing-mode"];
+export const INHERITED: readonly ["color", "font-family", "font-size", "font-weight", "font-style", "font-variant-numeric", "line-height", "letter-spacing", "text-align", "text-transform", "text-shadow", "white-space", "text-wrap", "writing-mode"];
 
 // @public (undocumented)
 export type InheritedName = (typeof INHERITED)[number];
