@@ -38,4 +38,5 @@ export interface Client {
 export interface ViewHandlers {
   print?: (params: Methods["agentpages/view/print"]["params"]) => Promise<Methods["agentpages/view/print"]["result"]>;
   inspect?: (params: Methods["agentpages/view/inspect"]["params"]) => Promise<Methods["agentpages/view/inspect"]["result"]>;
+  export?: (params: Methods["agentpages/view/export"]["params"]) => Promise<Methods["agentpages/view/export"]["result"]>;
 }

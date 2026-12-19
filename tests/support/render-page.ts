@@ -1,5 +1,5 @@
 import { type Clip, type OpenPage, takePicture, type Task, type Watch, type WatchedPage, watchPage } from "@agentpages/renderer";
-import type { Inspection, Printout } from "@agentpages/protocol";
+import type { Inspection, Printout, ViewExportResult } from "@agentpages/protocol";
 import type { Rendered } from "@agentpages/server";
 import { Readable } from "node:stream";
 import { vi } from "vitest";
@@ -51,7 +51,7 @@ export interface Taking {
 export const saying = <T>(answer?: T) => (): Promise<T | undefined> => Promise.resolve(answer);
 
 /** Takes a picture of a page, some of whose answers a test chooses, or of a block or some parts of it, or prints it. */
-export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<Task, "y" | "block" | "inspect" | "print">> = {}): Taking => {
+export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<Task, "y" | "block" | "inspect" | "print" | "export">> = {}): Taking => {
   const { watch, emit } = watched();
   const calls: string[] = [];
   const clips: Clip[] = [];
@@ -64,6 +64,7 @@ export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<Task, "
       loaded: () => noting("loaded", page.loaded ?? (() => Promise.resolve())),
       inspect: (asked) => noting(`inspect ${asked.join(" ")}`, () => (page.inspect ?? saying<Inspection>())(asked)),
       print: (asked) => noting(`print ${String(asked.part)}`, () => (page.print ?? saying<Printout>())(asked)),
+      export: (asked) => noting(`export ${asked.format} ${String(asked.part)}`, () => (page.export ?? saying<ViewExportResult>())(asked)),
       scrollTo: (top) => noting(`scrollTo ${top}`, () => Promise.resolve()),
       measure: () => noting("measure", page.measure ?? (() => Promise.resolve({ width: 800, height: 2000 }))),
       showBlock: (id) => noting(`showBlock ${id}`, () => page.showBlock?.(id) ?? Promise.resolve(null)),

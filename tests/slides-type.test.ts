@@ -1,5 +1,5 @@
 import type { StoredWords } from "@agentpages/deck";
-import { DECK, type Op, SLIDE, WORDS } from "@agentpages/protocol";
+import { DECK, DECK_EXPORTS, type Op, SLIDE, WORDS } from "@agentpages/protocol";
 import { slidesType } from "@agentpages/slides";
 import { expect, test } from "vitest";
 import { call, errorOf, HTML, inTurn, PAGE, world } from "./support/store.ts";
@@ -21,10 +21,10 @@ test("[TYPES-1] [TYPES-9] a Store with the models of a deck takes the type, a de
   expect(await inTurn([...REFUSED.entries()], ([at, data]) => errorFor({ op: "put", collection: "data", id: "e1", data }, at + 20))).toStrictEqual(REFUSED.map(() => "InvalidParams"));
 });
 
-test("[TYPES-1] [PAGES-23] the type has the collections of a deck, and a view that may fill the screen", () => {
+test("[TYPES-1] [PAGES-23] [DECK-108] the type has the collections of a deck, the PowerPoint file its view makes, and a view that may fill the screen", () => {
   const { typeId, title, description, collections, exports, content } = slidesType(HTML);
 
-  expect({ typeId, title, exports, content }).toStrictEqual({ typeId: "slides", title: "Slides", exports: {}, content: { html: HTML, permissions: { fullscreen: {} } } });
+  expect({ typeId, title, exports, content }).toStrictEqual({ typeId: "slides", title: "Slides", exports: DECK_EXPORTS, content: { html: HTML, permissions: { fullscreen: {} } } });
   expect(Object.keys(collections)).toStrictEqual(["deck", "slides", "words", "data"]);
   expect([collections.deck, collections.slides, collections.words]).toStrictEqual([{ live: DECK }, { live: SLIDE }, { live: WORDS }]);
   expect(description).toContain("slides");

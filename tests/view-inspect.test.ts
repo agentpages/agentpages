@@ -99,3 +99,24 @@ test("[VIEW-20] a host asks a view to lay its page out once it is initialized", 
   expect(asked).toStrictEqual({ jsonrpc: "2.0", id: idOf(asked), method: PRINT, params: { as: "png", part: "s1" } });
   expect(await printing).toStrictEqual(PRINTOUT);
 });
+
+const EXPORT = "agentpages/view/export";
+
+test("[VIEW-5] [VIEW-6] a view answers export with the file it made, and refuses what is not a format and a part", async () => {
+  const made = { blob: "UEsDBA==", losses: ["Element opacity: slide 1 (s1)."] };
+  const [able, unable] = [await connected(undefined, { export: () => Promise.resolve(made) }), await connected()];
+
+  expect(await able.host.ask(EXPORT, { format: "pptx", part: "s1" })).toMatchObject({ result: made });
+  expect(await able.host.ask(EXPORT, { format: "a b" })).toMatchObject({ error: { code: ERRORS.InvalidParams.code, message: "format and part must be ids." } });
+  expect(await unable.host.ask(EXPORT, { format: "pptx" })).toMatchObject({ error: { code: METHOD_NOT_FOUND } });
+});
+
+test("[VIEW-5] a host asks a view to make a file once it is initialized", async () => {
+  const { mounted, view } = subject();
+  const exporting = mounted.export({ format: "pptx" });
+  const asked = await firstAsked(view);
+  await view.send({ jsonrpc: "2.0", id: idOf(asked), result: { blob: "UEsDBA==", losses: [] } });
+
+  expect(asked).toStrictEqual({ jsonrpc: "2.0", id: idOf(asked), method: EXPORT, params: { format: "pptx" } });
+  expect(await exporting).toStrictEqual({ blob: "UEsDBA==", losses: [] });
+});

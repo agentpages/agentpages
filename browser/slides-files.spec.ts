@@ -152,6 +152,18 @@ test("[DECK-96] [DECK-95] [VIEW-21] the PNG of every slide of a show come in a Z
   expect(losses).toEqual(["Left out, as in a show: slide 2 (s2).", "Links do not open in a picture: slide 1 (s1)."]);
 });
 
+test("[VIEW-6] [DECK-108] an agent exports a deck as PowerPoint, which its view makes, with a text box for each text and what it lacks by slide", async ({ command }) => {
+  const { pageId } = await publishDeck(command, { html: `<section><h1 style="opacity:0.5">Faded</h1></section><section><p>Plain</p></section>` });
+  const { bytes, mimeType, losses } = await madeOf(command, { pageId, format: "pptx" });
+  const { files } = await JSZip.loadAsync(bytes);
+  const first = await files["ppt/slides/slide1.xml"]?.async("string");
+
+  expect(mimeType).toBe("application/vnd.openxmlformats-officedocument.presentationml.presentation");
+  expect(Object.keys(files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/u.test(name))).toHaveLength(2);
+  expect(first).toContain("<a:t>Faded</a:t>");
+  expect(losses).toEqual(["Element opacity: slide 1 (s1)."]);
+});
+
 test("[DECK-91] [DECK-97] a slide that is named has a file of its own, skipped or not, and one that is not there has none", async ({ command }) => {
   const { pageId } = await publishDeck(command, { html: COLOURS, ...SKIPPING });
   const pdf = await madeOf(command, { pageId, part: "s2" });
@@ -175,7 +187,7 @@ test("[DECK-91] [DECK-92] a deck that a model made is whole in a PDF: each slide
   expect(pages.every(({ size, words }) => size.join("x") === "1440x810" && words.length > 20 && !words.includes("\u{FFFD}"))).toBe(true);
 });
 
-test("[FILES-15] [FILES-19] [DECK-93] [DECK-96] someone who may only read a deck downloads it as a PDF, a PDF with its notes, and the PNG of each slide", async ({ command, browser }) => {
+test("[FILES-15] [FILES-19] [DECK-93] [DECK-96] [DECK-108] someone who may only read a deck downloads it as a PDF, a PDF with its notes, the PNG of each slide and PowerPoint", async ({ command, browser }) => {
   const deck = await publishDeck(command, { html: REPORT, ...SKIPPING });
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -187,10 +199,12 @@ test("[FILES-15] [FILES-19] [DECK-93] [DECK-96] someone who may only read a deck
     const [download] = await Promise.all([page.waitForEvent("download"), view.getByRole("button", { name: title, exact: true }).click()]);
     return [download.suggestedFilename(), await readFile(await download.path())];
   };
-  const [pdf, notes, png] = [await save("PDF"), await save("PDF with notes"), await save("PNG")];
+  const [pdf, notes, png, pptx] = [await save("PDF"), await save("PDF with notes"), await save("PNG"), await save("PowerPoint")];
   await context.close();
+  const pptxFiles = Object.keys((await JSZip.loadAsync(pptx[1])).files);
 
-  expect([pdf[0], notes[0], png[0]]).toStrictEqual(["Slides.pdf", "Slides.pdf", "Slides.zip"]);
+  expect([pdf[0], notes[0], png[0], pptx[0]]).toStrictEqual(["Slides.pdf", "Slides.pdf", "Slides.zip", "Slides.pptx"]);
+  expect(pptxFiles.filter((name) => /^ppt\/slides\/slide\d+\.xml$/u.test(name))).toHaveLength(3);
   expect([pagesOf(pdf[1]).length, pagesOf(notes[1]).length]).toStrictEqual([2, 3]);
   expect(pagesOf(notes[1])[1]?.words).toBe("Notes to slide 1Say hello first.");
   expect(Object.keys((await JSZip.loadAsync(png[1])).files)).toStrictEqual(["001.png", "002.png"]);

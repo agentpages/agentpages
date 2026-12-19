@@ -12,6 +12,8 @@ import { Renderer } from '@agentpages/server';
 import { RenderJob } from '@agentpages/server';
 import { Server } from 'node:http';
 import { Socket } from 'node:net';
+import { ViewExportParams } from '@agentpages/protocol';
+import { ViewExportResult } from '@agentpages/protocol';
 import { ViewPrintParams } from '@agentpages/protocol';
 
 // @public
@@ -65,6 +67,7 @@ export const OPENING_MARK = "data-opening";
 // @public
 export interface OpenPage {
     capture(clip?: Clip): Promise<Pick<Picture, "data" | "size">>;
+    export(asked: ViewExportParams): Promise<ViewExportResult | undefined>;
     inspect(parts: string[]): Promise<Inspection | undefined>;
     loaded(): Promise<unknown>;
     measure(): Promise<{
@@ -119,6 +122,7 @@ export const takePicture: (page: OpenPage, input: Taking) => Promise<Taken | und
 // @public
 export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y" | "block" | "inspect"> {
     address: string;
+    export?: ViewExportParams;
     print?: true | ViewPrintParams;
     // (undocumented)
     settleTimeoutMs: number;

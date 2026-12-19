@@ -1,4 +1,4 @@
-import type { Answer, Cancel, Capability, HostRequest, Inspection, PageInfo, Port, Printout, Timers, ViewerAccess, ViewPrintParams, ViewRequest } from "@agentpages/protocol";
+import type { Answer, Cancel, Capability, HostRequest, Inspection, PageInfo, Port, Printout, Timers, ViewerAccess, ViewExportParams, ViewExportResult, ViewPrintParams, ViewRequest } from "@agentpages/protocol";
 
 /** The way to the Store, for one viewer. Neither function rejects: a transport failure is `Unavailable`. */
 export interface StoreLink {
@@ -75,6 +75,8 @@ export interface Mounted {
   inspect(parts: string[]): Promise<Inspection | undefined>;
   /** Asks the view to lay the page out for a file, as `inspect` asks it for a report. The view shows nothing else from then on. */
   print(asked: ViewPrintParams): Promise<Printout | undefined>;
+  /** Asks the view to make a file of the page in a format of its type, as `inspect` asks it for a report. */
+  export(asked: ViewExportParams): Promise<ViewExportResult | undefined>;
   /**
    * Stops asking the Store, sends `ui/resource-teardown` to a view that is initialized and responsive, waits for its
    * answer at most `requestTimeoutMs`, then stops listening. A second call does nothing more.
