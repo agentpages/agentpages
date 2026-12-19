@@ -116,6 +116,8 @@ export const BodySchema: Raw<string> = told(v.pipe(v.string(), v.regex(BODY_PATT
 
 export const CountSchema: Raw<number> = told(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_COUNT)), "a whole number from 0");
 
+export const OrdinalSchema: Raw<number> = told(v.pipe(CountSchema, v.minValue(1)), "a whole number from 1");
+
 export const LimitSchema: Raw<number> = told(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_LIMIT)), `a whole number from 1 to ${MAX_LIMIT}`);
 
 export const EmptySchema: Raw<Empty> = v.pipe(JsonObjectSchema, v.object({}));
@@ -126,3 +128,8 @@ export const pagingEntries: { cursor: Optional<string>; limit: Optional<number> 
 };
 
 export const PagingSchema: Raw<Paging> = v.pipe(JsonObjectSchema, v.object(pagingEntries));
+
+const isOn: Optional<boolean> = v.exactOptional(v.boolean());
+
+/** The styles of words that are on or off, but for the first, with which a tool says what `false` does. */
+export const MARK_FIELDS: Record<"italic" | "underline" | "strike" | "code", Optional<boolean>> = { italic: isOn, underline: isOn, strike: isOn, code: isOn };

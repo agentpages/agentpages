@@ -15,7 +15,7 @@ export const CAPABILITY: Omit<Capability, "version" | "render"> = {
     maxThreadEntries: 100,
     maxRequestBytes: 16_777_216,
   },
-  state: { maxDocumentBytes: 262_144, maxUpdateBytes: 262_144, maxLiveBytes: 33_554_432, maxOpsPerCommit: 100, liveChanges: true, models: [...ADAPTERS.models.keys()] },
+  state: { maxDocumentBytes: 262_144, maxUpdateBytes: 262_144, maxLiveBytes: 33_554_432, maxOpsPerCommit: 2000, liveChanges: true, models: [...ADAPTERS.models.keys()] },
   identity: {},
   files: { maxFileBytes: 10_485_760 },
   presence: { maxDataBytes: 1024, maxViews: 100 },

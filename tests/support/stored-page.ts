@@ -4,7 +4,7 @@ import { expect } from "vitest";
 import { counter } from "./bridge.ts";
 import { ADVERTISED, call, inTurn, op, PAGE, publishing, share, type World, world } from "./store.ts";
 
-interface StoredFile {
+export interface StoredFile {
   id: string;
   mimeType: string;
   text: string;

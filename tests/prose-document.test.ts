@@ -20,7 +20,7 @@ test("[PROSE-14] blocks are valid in any order and at any depth", () => {
 });
 
 test("[PROSE-12] a block that does not say what it is, is a paragraph", () => {
-  expect({ ...schema.nodes.textblock.create().attrs }).toStrictEqual({ id: null, depth: 0, kind: "paragraph", level: 1, checked: false, start: null, language: "", align: null });
+  expect({ ...schema.nodes.textblock.create().attrs }).toStrictEqual({ id: null, depth: 0, kind: "paragraph", level: 1, checked: false, start: null, language: "", align: null, look: null });
   expect({ ...schema.nodes.pending.create().attrs }).toStrictEqual({ id: null, depth: 0, intent: "" });
 });
 
@@ -82,7 +82,7 @@ test("[PROSE-12] the end of a link is not in it", () => {
 test("[PROSE-7] the hash is eight digits of everything in a block, but its id", () => {
   const hash = hashOf([block({ id: "a" })]);
 
-  expect(hash).toBe("482b7838");
+  expect(hash).toBe("f3dfe9a8");
   expect(hashOf([block({ id: "b" })])).toBe(hash);
   expect(hashOf([block({ depth: 1 })])).not.toBe(hash);
   expect(hashOf([block({ kind: "quote" })])).not.toBe(hash);

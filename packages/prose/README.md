@@ -89,7 +89,7 @@ Code in the languages of `VISUAL_LANGUAGES` is drawn by an editor; [check.ts](sr
 
 ## The engine
 
-`proseModel` is the `Model` of live documents named `prose`. [The spec](../../spec/agentpages.md#61-the-prose-model) says what its bytes are: one Yjs text, in which a marker ends each block ([flat.ts](src/model/flat.ts)). A split inserts a marker and a join deletes one, for an agent as for a person, so neither copies a letter. A move to another place must: Yjs moves no letters. What one person types at the end of a block stays in it while another adds a block after it, and what one types where another removes a block begins the block after.
+`proseModel` is the `Model` of live documents named `prose`. `proseOf` makes others of the same format: each says what of it it has no use for, and what an agent asks of it. The words of a slide are one, in [`@agentpages/deck`](../deck/README.md). [The spec](../../spec/agentpages.md#61-the-prose-model) says what its bytes are: one Yjs text, in which a marker ends each block ([flat.ts](src/model/flat.ts)). A split inserts a marker and a join deletes one, for an agent as for a person, so neither copies a letter. A move to another place must: Yjs moves no letters. What one person types at the end of a block stays in it while another adds a block after it, and what one types where another removes a block begins the block after.
 
 - **The reader never writes.** What it cannot read is an error. The editor's binding reads with the same code.
 - **Blocks are matched by id.** So an edit of one block leaves every other alone, and a block that is reworded keeps the letters that stay.

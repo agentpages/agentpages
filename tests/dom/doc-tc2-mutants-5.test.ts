@@ -81,7 +81,7 @@ const createLive = (id: string, bag: LiveBag): LiveHandle => ({
       bag.merges.push({ id, finish: () => { resolve(COMMIT_OK); } });
     }),
   history: () => Promise.resolve({ ok: true, value: { revisions: bag.options.revisions ?? [] } }),
-  at: (rev) => Promise.resolve({ ok: true, value: bag.options.states?.[rev] ?? null }),
+  at: (rev = 0) => Promise.resolve({ ok: true, value: bag.options.states?.[rev] ?? null }),
 });
 
 const mountRig = (options: RigOptions = {}): Rig => {

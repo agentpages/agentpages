@@ -29,6 +29,8 @@ export interface Follower {
 export interface Following {
   scope: Scope;
   collections: [string, ...string[]];
+  /** Whether the list brings the state of each live document (LIVE-14). */
+  states?: boolean;
 }
 
 /** What a page gives `follow` to keep its copy of a live document equal to the Store's. What a callback throws is reported, and changes nothing. */
@@ -49,8 +51,8 @@ export interface LiveHandle {
   merge(update: Uint8Array): Promise<CallResult<Commit>>;
   /** The revisions of the document, newest first. */
   history(paging: Paging): Promise<CallResult<StateHistoryResult>>;
-  /** The state a revision left the document in. */
-  at(revision: number): Promise<CallResult<Uint8Array | null>>;
+  /** The state a revision left the document in, or the one it has now. */
+  at(revision?: number): Promise<CallResult<Uint8Array | null>>;
 }
 
 export interface State {

@@ -19,10 +19,12 @@ To change one, use \`doc_edit\` alone: \`ops: [{ "op": "replace", "target": { "f
 
 \`types_guide\` of \`doc\` teaches more: \`editing\` before you change or move whole blocks or sections, \`tables\` before you change a table, \`styling\` before you set colours, alignment or fonts, or write a footnote or a toggle, \`chips\` before you write a date, a mention or a dropdown, \`tabs\` before you make a tab or a file of one, \`visuals\` before you show a picture, a chart, a drawing, a formula, a diagram or another page, \`comments\` before you answer people.`;
 
+const DECKS = `Make a deck when people want slides: publish it the same way with \`"typeId": "slides"\`, then write all its slides in one \`deck_edit\` with \`ops: [{ "op": "insert", "at": { "deck": true }, "side": "end", "content": { "html": "<section>…</section>" } }]\`. To change one, name slides and elements by the ids that \`deck_read\` and \`deck_edit\` return.`;
+
 const BOARDS = `Make a whiteboard of what is better drawn than written, such as a diagram, a map or notes to sort: publish it the same way with \`"typeId": "whiteboard"\`, then draw it in one \`board_edit\` with \`ops: [{ "op": "insert", "elements": […], "arrange": { "as": "flow" } }]\`. To change one, name elements by the ids that \`board_read\` and \`board_edit\` return.
 
 \`types_guide\` of \`whiteboard\` teaches more: \`drawing\` before you draw a flow chart, a mind map or notes, \`editing\` before you change, delete or read what people did.`;
 
 /** What a server tells an agent before it calls any tool. */
 export const instructionsOf = (tools: readonly ToolName[]): string =>
-  [EVERY_CALL, ...(tools.includes("doc_edit") ? [DOCUMENTS] : []), ...(tools.includes("board_edit") ? [BOARDS] : [])].join("\n\n");
+  [EVERY_CALL, ...(tools.includes("doc_edit") ? [DOCUMENTS] : []), ...(tools.includes("deck_edit") ? [DECKS] : []), ...(tools.includes("board_edit") ? [BOARDS] : [])].join("\n\n");

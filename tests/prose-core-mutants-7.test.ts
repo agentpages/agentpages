@@ -101,12 +101,12 @@ test("[PROSE-19] [LIVE-18] single-change budget checks exact inclusive limit and
 
   const yAtLimit = yDocOf(doc.children);
   const beforeAt = Y.getState(yAtLimit.store, yAtLimit.clientID);
-  stepsWritten(yAtLimit.getText(TEXT), [[tr1, tr2], { most: 1012 }]);
+  stepsWritten(yAtLimit.getText(TEXT), [[tr1, tr2], { most: 1064 }]);
   expect(Y.getState(yAtLimit.store, yAtLimit.clientID)).toBeGreaterThan(beforeAt);
 
   const yBelowLimit = yDocOf(doc.children);
   const beforeBelow = Y.getState(yBelowLimit.store, yBelowLimit.clientID);
-  stepsWritten(yBelowLimit.getText(TEXT), [[tr1, tr2], { most: 1011 }]);
+  stepsWritten(yBelowLimit.getText(TEXT), [[tr1, tr2], { most: 1063 }]);
   expect(Y.getState(yBelowLimit.store, yBelowLimit.clientID)).toBe(beforeBelow);
 
   const mixed = new Transform(doc).insert(1, schema.text("z")).insert(doc.content.size + 1, textBlock("p2", "new"));
@@ -136,8 +136,8 @@ test("[LIVE-18] [PROSE-46] mixed paragraph and table edits write the table by fi
   const yExact = yDocOf([baseTable]);
   const dTable = schema.node("doc", null, [baseTable]);
   const trRow = new Transform(dTable).replaceWith(0, dTable.content.size, smallTable);
-  expect(tooLargeOf(yExact.getText(TEXT), [[trRow], 709])).toBeUndefined();
-  expect(tooLargeOf(yExact.getText(TEXT), [[trRow], 708])).toBe("row");
+  expect(tooLargeOf(yExact.getText(TEXT), [[trRow], 735])).toBeUndefined();
+  expect(tooLargeOf(yExact.getText(TEXT), [[trRow], 734])).toBe("row");
 });
 
 test("[DOC-15] [PROSE-19] oneLine strips atom placeholder letters from parsed code block languages", () => {
