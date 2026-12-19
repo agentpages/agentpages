@@ -61,6 +61,14 @@ test("[PROSE-35] what is written in the place of a thread's last words and the w
   expect(threadsOf(document)).toStrictEqual({ t1: "one " });
 });
 
+test("[PROSE-35] letters that stay where words are written anew as Markdown keep the thread on them", () => {
+  const document = writtenAs("one two three");
+  commentedOn(document, ["t1", { find: "two" }]);
+  editedIn(document, { op: "replace", target: { find: "two three" }, content: { markdown: "**two** 3" } });
+
+  expect(threadsOf(document)).toStrictEqual({ t1: "two" });
+});
+
 test("[PROSE-35] a block written anew keeps the threads on the words that stay, and on what is new among them", () => {
   const document = writtenAs("one two three");
   const [only = ""] = idsOf(document);
