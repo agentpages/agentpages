@@ -75,7 +75,7 @@ test("[RENDER-30] a render asks the view of its page for the parts to show", asy
 test("[VIEW-20] a render asks the view of its page to lay it out for a file", async () => {
   const { print } = await rendered();
   const { say, posted } = frameView();
-  const printing = print({ part: "s1" });
+  const printing = print({ as: "pdf" });
   say({ jsonrpc: "2.0", id: 1, method: UI_INITIALIZE, params: { protocolVersion: MCP_APPS_VERSION, appInfo: { name: "page", version: "1" }, appCapabilities: {} } });
   say({ jsonrpc: "2.0", method: UI_INITIALIZED });
   await settle();
@@ -83,6 +83,6 @@ test("[VIEW-20] a render asks the view of its page to lay it out for a file", as
   const printout = { seq: 0, parts: [], sheets: [], sheet: { width: 1, height: 1 }, losses: [] };
   say({ jsonrpc: "2.0", id: asked?.id, result: printout });
 
-  expect(asked).toMatchObject({ params: { part: "s1" } });
+  expect(asked).toMatchObject({ params: { as: "pdf" } });
   expect(await printing).toStrictEqual(printout);
 });

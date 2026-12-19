@@ -9,7 +9,12 @@ import type { Printout, ViewMethods, ViewPrintParams } from "./methods.js";
 
 const PartsSchema: Raw<string[]> = v.pipe(v.array(IdSchema), v.maxLength(MAX_INSPECTED));
 
-const PrintSchema: Raw<ViewPrintParams> = v.pipe(NoArraySchema, v.object({ part: v.exactOptional(IdSchema) }));
+const part = v.exactOptional(IdSchema);
+
+const PrintSchema: Raw<ViewPrintParams> = v.pipe(NoArraySchema, v.variant("as", [
+  v.object({ as: v.literal("pdf"), part, notes: v.exactOptional(v.literal(true)) }),
+  v.object({ as: v.literal("png"), part }),
+]));
 
 const SideSchema = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_SHEET_SIDE));
 

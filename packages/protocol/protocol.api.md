@@ -2317,7 +2317,7 @@ export interface PagesDeleteParams {
 }
 
 // @public
-export type PagesDownloadParams = Pick<PagesExportParams, "format" | "part">;
+export type PagesDownloadParams = Pick<PagesExportParams, "format" | "part" | "notes">;
 
 // @public (undocumented)
 export interface PagesDownloadResult extends Pick<PagesExportResult, "losses"> {
@@ -2332,6 +2332,7 @@ export interface PagesExportParams {
     format: string;
     // (undocumented)
     name: string;
+    notes?: true;
     // (undocumented)
     opId: string;
     part?: string;
@@ -2529,6 +2530,9 @@ export const PEOPLE = "people";
 
 // @public (undocumented)
 export const PING = "ping";
+
+// @public (undocumented)
+export const PNG_FORMAT = "png";
 
 // @public
 export interface Port {
@@ -3264,10 +3268,14 @@ export interface ViewportCheck {
 export const viewportProblem: (input: ViewportCheck) => Problem | undefined;
 
 // @public
-export interface ViewPrintParams {
-    // (undocumented)
+export type ViewPrintParams = {
+    as: "pdf";
     part?: string;
-}
+    notes?: true;
+} | {
+    as: "png";
+    part?: string;
+};
 
 // @public
 export interface ViewRequest {

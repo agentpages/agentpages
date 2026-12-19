@@ -2,6 +2,7 @@ export { browserPorts } from "./browser/ports.js";
 export { connect } from "./connect/connect.js";
 export type { Client, ClientPorts, ViewHandlers } from "./connect/types.js";
 export type { Download, Files } from "./files/files.js";
+export { reasonOf, saveDownload } from "./files/save.js";
 export type { FrameChannel, Frames } from "./frames/frames.js";
 export type { Identity } from "./identity/identity.js";
 export type { Presence, PresenceOf } from "./presence/presence.js";

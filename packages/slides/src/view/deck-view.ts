@@ -6,6 +6,7 @@ import { editDeck } from "../edit/editor.js";
 import { DeckFeed, type DeckNow } from "../live/feed.js";
 import { Printer } from "../print/printer.js";
 import { Holder } from "../still/held.js";
+import { downloadsOf } from "./downloads.js";
 import { Screen } from "./screen.js";
 
 export interface DeckViewPorts {
@@ -31,6 +32,7 @@ export const mountDeckView = (parent: Element, { state, files, timers, random, c
   const holder = new Holder();
   const [inspector, printer] = [new Inspector({ pictures, holder }), new Printer({ pictures: createPictures(files, dataOf), holder })];
   parent.append(make("div", { attributes: { class: "deck" }, children: [screen.element, status.element, inspector.element, printer.element] }));
+  if (files !== undefined) screen.bar.element.append(downloadsOf(files, (words) => { screen.say(words); }));
   const feed = new DeckFeed({ state, timers, random, retryMs }, status.following<DeckNow>({
     show: (now) => {
       screen.show(now);

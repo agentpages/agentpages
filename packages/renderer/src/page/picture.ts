@@ -20,6 +20,8 @@ export interface OpenPage {
   measure(): Promise<{ width: unknown; height: unknown }>;
   /** A PNG of what the browser shows or of a part of it, or a PDF of the page. */
   capture(clip?: Clip): Promise<Pick<Picture, "data" | "size">>;
+  /** A ZIP of a PNG of each sheet that the view laid out. */
+  picture(printout: Printout): Promise<Pick<Picture, "data" | "size">>;
 }
 
 type Place = Pick<Task, "y" | "block">;
@@ -70,7 +72,10 @@ interface Taking extends Omit<Task, "address" | "theme"> {
 
 type Taken = Extract<Rendered, { kind: "picture" | "no-block" }>;
 
-const take = async (page: OpenPage, { viewport, y, block }: Pick<Taking, "viewport" | "y" | "block">): Promise<Pick<Picture, "data" | "size"> | null> => {
+const isPictured = (print: Task["print"], printout: Printout | undefined): printout is Printout => print !== true && print?.as === "png" && printout !== undefined;
+
+const take = async (page: OpenPage, { viewport, y, block, print, printout }: Pick<Taking, "viewport" | "y" | "block" | "print"> & Pick<Settled, "printout">): Promise<Pick<Picture, "data" | "size"> | null> => {
+  if (isPictured(print, printout)) return page.picture(printout);
   if (block === undefined) {
     await page.scrollTo(y);
     return page.capture();
@@ -91,7 +96,7 @@ const shown = (page: OpenPage, { watch: { quiet }, inspect, print, ...place }: O
 export const takePicture = async (page: OpenPage, { settleTimeoutMs, viewport, ...asked }: Taking): Promise<Taken | undefined> => {
   const outcome = await Promise.race([shown(page, asked), late(settleTimeoutMs)]);
   if (asked.inspect !== undefined && !outcome.settled) return undefined;
-  const taken = await take(page, { viewport, ...asked });
+  const taken = await take(page, { viewport, ...asked, ...(outcome.printout && { printout: outcome.printout }) });
   if (taken === null) return { kind: "no-block" };
   const { width, height } = await page.measure();
   return { kind: "picture", picture: { ...taken, ...outcome, page: { width: countOf(width), height: countOf(height) }, ...asked.watch.collected() } };

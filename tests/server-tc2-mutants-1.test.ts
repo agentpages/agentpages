@@ -197,7 +197,7 @@ test("[FILES-15] [FILES-19] export handles empty tabs, lists pdf when printing, 
   const overPdf = outcomeOf(await ask(overDoc.target, { method: DOWNLOAD, params: PDF, url: overDoc.url }));
 
   expect(emptyExport).toMatchObject({ file: { id: "empty", mimeType: "text/markdown" } });
-  expect(unsupported).toMatchObject({ error: "InvalidParams", message: "format: this page is not saved as txt. There are: md, docx, pdf." });
+  expect(unsupported).toMatchObject({ error: "InvalidParams", message: "format: this page is not saved as txt. There are: md, docx, pdf, png." });
   expect(exactPdf).toMatchObject({ mimeType: "application/pdf" });
   expect(overPdf).toMatchObject({
     error: "LimitExceeded",
@@ -255,13 +255,12 @@ test("[DOC-89] [FILES-17] doc_import trims only the last extension, caps tab nam
   expect(tabs).toMatchObject({ text: `@main Tab 1\n@t2 Plan.v2\n@t3 ${"a".repeat(100)}\n@t4 Next` });
 });
 
-test("[FILES-14] [FILES-15] convert view methods are registered only when both files and prose state are advertised", async () => {
+const asking = (method: string) => ({ method, params: { opId: op(1), fileId: "x", name: "x.md", format: "md", id: "t2" }, url: "https://pages.test/p/a/b", principal: { kind: "anonymous" as const }, requestId: HOST_REQUEST });
+
+test("[FILES-14] [FILES-15] export is a view method exactly when files and state are advertised, and import when prose is too", async () => {
   const noProse = world({ config: { capability: { ...ADVERTISED, files: { maxFileBytes: 1024 } } } });
   const noFiles = world({ ports: { models: new Map([[PROSE, proseModel]]) }, config: { capability: capabilityWithoutFiles } });
-  const params = { opId: op(1), fileId: "x", name: "x.md", format: "md" };
-  const fromNoProse = await noProse.view({ method: "agentpages/pages/export", params, url: "https://pages.test/p/a/b", principal: { kind: "anonymous" }, requestId: HOST_REQUEST });
-  const fromNoFiles = await noFiles.view({ method: "agentpages/pages/export", params, url: "https://pages.test/p/a/b", principal: { kind: "anonymous" }, requestId: HOST_REQUEST });
+  const answers = [await noProse.view(asking("agentpages/pages/export")), await noProse.view(asking("agentpages/doc/import")), await noFiles.view(asking("agentpages/pages/export"))];
 
-  expect(fromNoProse).toMatchObject({ kind: "unknown-method" });
-  expect(fromNoFiles).toMatchObject({ kind: "unknown-method" });
+  expect(answers.map(({ kind }) => kind)).toStrictEqual(["failure", "unknown-method", "unknown-method"]);
 });

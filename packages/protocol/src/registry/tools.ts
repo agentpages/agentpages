@@ -43,7 +43,7 @@ export const TOOLS: { readonly [T in ToolName]: ToolInfo<T> } = {
   types_guide: { requires: [], mutates: false },
   doc_edit: { requires: ["state"], models: [PROSE], mutates: true },
   doc_read: { requires: ["state"], models: [PROSE], mutates: false },
-  pages_export: { requires: ["state", "files"], models: [PROSE], mutates: true },
+  pages_export: { requires: ["state", "files"], mutates: true },
   doc_import: { requires: ["state", "files"], models: [PROSE], mutates: true },
   deck_edit: { requires: ["state"], models: [DECK, SLIDE], mutates: true },
   deck_read: { requires: ["state"], models: [DECK, SLIDE], mutates: false },

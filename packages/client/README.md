@@ -46,7 +46,7 @@ await live.merge(update);
 
 ## Files
 
-`files.put` and `files.get` take and give a `Uint8Array`. The client turns it into the `blob` of the wire. `files.export` saves a file that the Store makes of the page, and `files.download` hands it to the caller instead, also for a viewer who may only read.
+`files.put` and `files.get` take and give a `Uint8Array`. The client turns it into the `blob` of the wire. `files.export` saves a file that the Store makes of the page, and `files.download` hands it to the caller instead, also for a viewer who may only read. `saveDownload` gives that file to the person under a name, and `reasonOf` says why a call failed.
 
 ## Frames
 

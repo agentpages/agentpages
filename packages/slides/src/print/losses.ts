@@ -1,5 +1,5 @@
-import type { SlideElement } from "@agentpages/deck";
-import { MAX_LOSS_LENGTH } from "@agentpages/protocol";
+import type { ElementContent, SlideElement, SlideWords } from "@agentpages/deck";
+import { MAX_LOSS_LENGTH, type ViewPrintParams } from "@agentpages/protocol";
 import type { StillSlide } from "../still/held.js";
 
 /** The most slides that a loss names. */
@@ -8,6 +8,16 @@ const NAMED = 20;
 const allIn = (elements: readonly SlideElement[]): SlideElement[] => elements.flatMap((one) => [one, ...allIn(one.children)]);
 
 const some = (is: (one: SlideElement) => boolean) => ({ slide }: StillSlide): boolean => allIn(slide.elements).some(is);
+
+const isLinked = ({ words }: { words: readonly SlideWords[] }): boolean => words.some(({ href }) => href !== undefined);
+
+const leadsOn = (content: ElementContent): boolean => {
+  if ("words" in content) return isLinked(content);
+  if ("items" in content) return content.items.some(isLinked);
+  return "rows" in content && content.rows.flat().some(isLinked);
+};
+
+const hasLink = ({ contents }: StillSlide): boolean => [...contents.values()].some(leadsOn);
 
 /** What no file shows, and which slides have it. */
 const ALWAYS: readonly [says: string, isOn: (slide: StillSlide) => boolean][] = [
@@ -33,8 +43,12 @@ const lossOf = (says: string, slides: readonly StillSlide[]): string[] => {
 };
 
 /** What a file does not show of the slides on its sheets, and of those that it leaves out. */
-export const lossesOf = ({ sheets, left }: { sheets: readonly StillSlide[]; left: readonly StillSlide[] }): string[] => [
-  ...lossOf("Left out, as in a show", left),
-  ...lossOf("Notes are left out", sheets.filter(({ notes }) => notes.length > 0)),
-  ...ALWAYS.flatMap(([says, isOn]) => lossOf(says, sheets.filter(isOn))),
-];
+export const lossesOf = (print: ViewPrintParams, { sheets, left }: { sheets: readonly StillSlide[]; left: readonly StillSlide[] }): string[] => {
+  const { notes: hasNotes } = { notes: false, ...print };
+  return [
+    ...lossOf("Left out, as in a show", left),
+    ...lossOf("Notes are left out", hasNotes ? [] : sheets.filter(({ notes }) => notes.length > 0)),
+    ...ALWAYS.flatMap(([says, isOn]) => lossOf(says, sheets.filter(isOn))),
+    ...lossOf("Links do not open in a picture", print.as === "png" ? sheets.filter(hasLink) : []),
+  ];
+};
