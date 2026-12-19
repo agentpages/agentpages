@@ -20,9 +20,9 @@ const placeNamed = (doc: Node, places: DocPlaces): Commented => {
   const [blocks, cellAt] = [places.blocks, cellIn(places)];
   if (!isOnePlace(places)) throw new Refused("wrong_target", { message: "A comment is on words, or on one block or one cell: name its `row` and its `col`." });
   const block = blockNamed(blocksOf(doc), String(blocks[0]));
-  if (cellAt === undefined) return { pos: block.pos };
-  const { cell } = cellsNamed(doc, { table: idOf(block.node), ...cellAt });
-  return { pos: block.pos + 1 + (cell?.at ?? 0) };
+  const { slots } = cellAt === undefined ? { slots: [] } : cellsNamed(doc, { table: idOf(block.node), ...cellAt });
+  for (const { at } of slots) return { pos: block.pos + 1 + (at ?? 0) };
+  return { pos: block.pos };
 };
 
 /** What an anchor names: words an agent quotes, a block or a cell, or the letters a viewer chose. */
