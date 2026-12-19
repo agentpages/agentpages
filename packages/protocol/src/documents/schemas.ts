@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { OpIdSchema, PageIdSchema } from "../common/inputs.js";
 import { QUOTE_PATTERN } from "../common/patterns.js";
-import { closed, CountSchema, described, IdSchema, oneOf, type Raw, TimestampSchema, told } from "../common/schemas.js";
+import { closed, CountSchema, described, IdSchema, MARK_FIELDS, oneOf, type Raw, TimestampSchema, told } from "../common/schemas.js";
 import { sealed } from "../common/seal.js";
 import type { Schema } from "../common/validate.js";
 import { listedOps } from "./listed-ops.js";
@@ -112,10 +112,7 @@ const look = {
 
 const styles = {
   bold: v.exactOptional(described(v.boolean(), "Set with `true`, and taken away with `false`.")),
-  italic: v.exactOptional(v.boolean()),
-  underline: v.exactOptional(v.boolean()),
-  strike: v.exactOptional(v.boolean()),
-  code: v.exactOptional(v.boolean()),
+  ...MARK_FIELDS,
   highlight: v.exactOptional(ColorSchema),
   color: v.exactOptional(described(ColorSchema, "Of words, and in a `set` of cells.")),
   link: v.exactOptional(described(told(v.union([v.string(), v.literal(false)]), "an address, # and the id of a heading, or false"), "An address, or `#` and the id of a heading.")),

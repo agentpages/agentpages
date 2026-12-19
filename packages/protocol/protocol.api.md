@@ -509,6 +509,263 @@ export const createPeer: (ports: PeerPorts, handlers: PeerHandlers) => Peer;
 // @public
 export const CURSOR_PATTERN: RegExp;
 
+// @public
+export const DATA = "data";
+
+// @public
+export const DECK = "deck";
+
+// @public
+export interface DeckCells {
+    // (undocumented)
+    col?: number;
+    // (undocumented)
+    element: string;
+    // (undocumented)
+    row?: number;
+}
+
+// @public
+export type DeckContent = {
+    html: string;
+} | {
+    text: string;
+};
+
+// @public (undocumented)
+export interface DeckEdited {
+    // (undocumented)
+    notices: string[];
+    text: string;
+    writes: DeckWrite[];
+}
+
+// @public
+export interface DeckEditor {
+    changes(decks: {
+        was: HeldDeck;
+        now: HeldDeck;
+    }): string;
+    edit(held: HeldDeck, ops: readonly DeckOp[]): LiveVerdict<DeckEdited>;
+    // (undocumented)
+    read(held: HeldDeck, view: DeckShown): LiveVerdict<string>;
+}
+
+// @public (undocumented)
+export interface DeckEditParams {
+    // (undocumented)
+    opId: string;
+    // (undocumented)
+    ops: DeckOp[];
+    // (undocumented)
+    pageId: string;
+}
+
+// @public (undocumented)
+export interface DeckEditResult {
+    // (undocumented)
+    notices: string[];
+    seq: number;
+    text: string;
+}
+
+// @public
+export interface DeckFill {
+    // (undocumented)
+    id?: string;
+    // (undocumented)
+    layout: string;
+    notes?: string;
+    // (undocumented)
+    words?: Record<string, string>;
+}
+
+// @public
+export type DeckInserted = DeckContent | {
+    slides: DeckFill[];
+} | {
+    section: {
+        title: string;
+        slides?: string[];
+        id?: string;
+    };
+};
+
+// @public
+export type DeckOp = {
+    op: "insert";
+    at: DeckPlace | DeckCells | DeckQuote;
+    side: DeckSide;
+    content: DeckInserted;
+} | {
+    op: "replace";
+    target: DeckWritten;
+    content: DeckContent;
+    ifHash?: string | string[];
+    force?: boolean;
+} | {
+    op: "delete";
+    target: DeckThings | DeckCells | DeckQuote;
+    ifHash?: string | string[];
+    force?: boolean;
+} | {
+    op: "move";
+    target: DeckThings;
+    to: DeckPlace;
+    side: DeckSide;
+} | {
+    op: "copy";
+    target: DeckThings;
+    to: DeckPlace;
+    side: DeckSide;
+} | {
+    op: "set";
+    target: DeckSettable;
+    style?: Record<string, string | null>;
+    attrs?: Record<string, unknown>;
+} | {
+    op: "format";
+    target: DeckWorded;
+    bold?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    strike?: boolean;
+    code?: boolean;
+    highlight?: string | false;
+    color?: string | false;
+    link?: string | false;
+};
+
+// @public
+export type DeckPlace = {
+    deck: true;
+} | {
+    section: string;
+} | {
+    slide: string;
+} | {
+    element: string;
+};
+
+// @public
+export interface DeckQuote {
+    // (undocumented)
+    find: string;
+    // (undocumented)
+    nth?: number;
+    // (undocumented)
+    within?: string;
+}
+
+// @public (undocumented)
+export interface DeckReadParams {
+    // (undocumented)
+    pageId: string;
+    // (undocumented)
+    view: DeckView;
+}
+
+// @public (undocumented)
+export interface DeckReadResult {
+    seq: number;
+    // (undocumented)
+    text: string;
+}
+
+// @public
+export type DeckSettable = DeckThings | DeckCells | DeckQuote | DeckWhere | {
+    deck: true;
+} | {
+    theme: true;
+};
+
+// @public
+export type DeckShown = Exclude<DeckView, {
+    kind: "since";
+}>;
+
+// @public (undocumented)
+export type DeckSide = "before" | "after" | "start" | "end";
+
+// @public
+export type DeckThings = {
+    section: string;
+} | {
+    slide: string;
+} | {
+    slides: string[];
+} | {
+    element: string;
+} | {
+    elements: string[];
+};
+
+// @public (undocumented)
+export interface DeckTools {
+    // (undocumented)
+    deck_edit: {
+        params: DeckEditParams;
+        result: DeckEditResult;
+    };
+    // (undocumented)
+    deck_read: {
+        params: DeckReadParams;
+        result: DeckReadResult;
+    };
+}
+
+// @public
+export type DeckView = {
+    kind: "outline";
+} | {
+    kind: "slide";
+    id: string;
+} | {
+    kind: "element";
+    id: string;
+} | {
+    kind: "search";
+    text: string;
+} | {
+    kind: "since";
+    seq: number;
+} | {
+    kind: "theme";
+};
+
+// @public
+export type DeckWhere = {
+    where: {
+        kind?: string;
+        class?: string;
+        slide?: string;
+        section?: string;
+    };
+};
+
+// @public
+export type DeckWorded = DeckQuote | DeckCells | {
+    elements: string[];
+};
+
+// @public
+export type DeckWrite = {
+    op: "edit";
+    collection: string;
+    id: string;
+    edit: unknown;
+} | {
+    op: "put";
+    collection: string;
+    id: string;
+    data: Record<string, unknown>;
+};
+
+// @public
+export type DeckWritten = {
+    slide: string;
+} | DeckCells | DeckQuote;
+
 // @public (undocumented)
 export const DEFAULT_LIMIT = 100;
 
@@ -919,6 +1176,7 @@ interface Document_2 {
     id: string;
     // (undocumented)
     revision: number;
+    state?: string;
     // (undocumented)
     updatedAt: string;
     // (undocumented)
@@ -1252,6 +1510,15 @@ export interface HeadsParams extends Presented {
 // @public
 export interface HeadsResult extends Heads {
     here?: Here;
+}
+
+// @public
+export interface HeldDeck {
+    data: ReadonlyMap<string, Record<string, unknown>>;
+    deck: LiveDocument;
+    files: ReadonlySet<string>;
+    slides: ReadonlyMap<string, LiveDocument>;
+    words: ReadonlyMap<string, LiveDocument>;
 }
 
 // @public
@@ -1738,6 +2005,8 @@ export interface McpUiPermissions {
     camera?: Empty;
     // (undocumented)
     clipboardWrite?: Empty;
+    // (undocumented)
+    fullscreen?: Empty;
     // (undocumented)
     geolocation?: Empty;
     // (undocumented)
@@ -2401,6 +2670,12 @@ export type Settled = {
 };
 
 // @public
+export const SLIDE = "slide";
+
+// @public
+export const SLIDES = "slides";
+
+// @public
 export const SOURCE_PATTERN: RegExp;
 
 // @public (undocumented)
@@ -2505,6 +2780,8 @@ export interface StateListParams {
     limit?: number;
     // (undocumented)
     scope: Scope;
+    // (undocumented)
+    states?: boolean;
 }
 
 // @public (undocumented)
@@ -2609,7 +2886,7 @@ export interface ToolError {
 
 // @public (undocumented)
 export interface ToolInfo<T extends ToolName> {
-    readonly model?: string;
+    readonly models?: readonly string[];
     // (undocumented)
     readonly mutates: Mutates<Tools[T]["params"]>;
     readonly requires: readonly Feature[];
@@ -2636,8 +2913,10 @@ export type ToolNameOf<M extends string> = M extends `${typeof METHOD_PREFIX}${i
 // @public (undocumented)
 export const TOOLS: { readonly [T in ToolName]: ToolInfo<T>; };
 
+// Warning: (ae-forgotten-export) The symbol "LiveTools" needs to be exported by the entry point index.d.ts
+//
 // @public
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, ToolsOf<ConvertMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools, BoardTools {}
+export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, ToolsOf<ConvertMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, LiveTools {}
 
 // @public
 export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extends Exchange ? {
@@ -2877,6 +3156,9 @@ export interface WindowPort {
 
 // @public
 export const windowPort: (input: WindowPort) => Port;
+
+// @public
+export const WORDS = "words";
 
 // @public
 export const WRITTEN_PATTERN: RegExp;

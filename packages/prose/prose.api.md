@@ -12,8 +12,11 @@ import { DocOp } from '@agentpages/protocol';
 import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
 import { Fragment } from 'prosemirror-model';
+import { LiveFiles } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
+import { LiveVerdict } from '@agentpages/protocol';
 import { MAIN } from '@agentpages/protocol';
+import { Mark } from 'prosemirror-model';
 import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
@@ -142,8 +145,13 @@ export interface Difference {
 // @public
 export const differenceOf: (was: Fragment, now: Fragment) => Difference | null;
 
+// Warning: (ae-forgotten-export) The symbol "NodeName" needs to be exported by the entry point index.d.ts
+//
 // @public
-export type DocSchema = Schema<BlockName | TablePart | AtomName | "doc" | "text", MarkName>;
+export type DocSchema = Schema<NodeName, MarkName>;
+
+// @public
+export const documentIn: (yjs: Y.Doc) => Node_2;
 
 // @public
 export const drawingOf: (source: string) => {
@@ -181,6 +189,9 @@ export const escaped: (text: string) => string;
 
 // @public
 export const FILE = "file:";
+
+// @public
+export const filled: (grid: Grid) => Grid;
 
 // @public
 export const freshId: (taken: Set<unknown>, random: Random) => string;
@@ -231,6 +242,21 @@ export const hashOf: (nodes: readonly Node_2[]) => string;
 export const hasMarker: (node: Node_2) => boolean;
 
 // @public
+export interface Hunk {
+    // (undocumented)
+    come: number;
+    // (undocumented)
+    gone: number;
+    // (undocumented)
+    now: number;
+    // (undocumented)
+    was: number;
+}
+
+// @public
+export const hunksBetween: (was: readonly string[], now: readonly string[]) => Hunk[];
+
+// @public
 export const insertBlocks: (text: Y.Text, input: [number, readonly Node_2[]]) => void;
 
 // @public (undocumented)
@@ -279,6 +305,9 @@ export const labelsOf: (element: XmlElement) => Label[];
 export const lettersIn: (text: string) => string[];
 
 // @public
+export const likestIn: (texts: readonly string[], quote: string) => number[];
+
+// @public
 export interface Lines {
     // (undocumented)
     at: number;
@@ -293,6 +322,9 @@ export const LINK_PATTERN: RegExp;
 
 // @public
 export const LOOK = "look";
+
+// @public
+export type LookMarkName = "script" | "look";
 
 // @public
 export const LOOSE = "";
@@ -321,7 +353,22 @@ export const parseMarkdown: (markdown: string) => Written;
 export const printMarkdown: (blocks: readonly Node_2[]) => string;
 
 // @public
+export interface ProseEdited {
+    // (undocumented)
+    answer: unknown;
+    // (undocumented)
+    files?: string[];
+    // (undocumented)
+    now: Node_2;
+    // (undocumented)
+    write: (yjs: Y.Doc) => void;
+}
+
+// @public
 export const proseModel: LiveModel;
+
+// @public
+export const proseOf: (input: ProseUse) => LiveModel;
 
 // @public
 export interface ProseRefusal {
@@ -335,6 +382,34 @@ export interface ProseRefusal {
     // (undocumented)
     message: string;
     opIndex?: number;
+}
+
+// @public
+export interface ProseUse {
+    // (undocumented)
+    edit: (was: Node_2, asked: {
+        edit: unknown;
+        random: Random;
+    }) => LiveVerdict<ProseEdited>;
+    // (undocumented)
+    files?: LiveFiles;
+    // (undocumented)
+    read: (now: Node_2, asked: {
+        view: unknown;
+        parts: readonly Uint8Array[];
+    }) => LiveVerdict<unknown>;
+    // (undocumented)
+    strayIn: StrayIn;
+}
+
+// @public
+export const quoteIn: (texts: readonly string[], quote: string) => QuotePlace[];
+
+// Warning: (ae-forgotten-export) The symbol "QuoteSpan" needs to be exported by the entry point index.d.ts
+//
+// @public
+export interface QuotePlace extends QuoteSpan {
+    at: number;
 }
 
 // @public
@@ -371,6 +446,12 @@ export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard
 export const repairIds: (edit: Transform, random: Random) => void;
 
 // @public
+export const rewritten: (doc: Node_2, input: {
+    blocks: readonly Node_2[];
+    random: Random;
+}) => Node_2;
+
+// @public
 export interface Run {
     // (undocumented)
     marker: Y.Map<unknown> | null;
@@ -390,7 +471,7 @@ export const runsIn: (text: Y.Text) => Run[];
 export const sayRedone: (text: Y.Text, redone: Redone) => void;
 
 // @public
-export const schema: DocSchema;
+export const schema: Schema<NodeName, MarkName | LookMarkName>;
 
 // @public (undocumented)
 export const slotAt: (input: Grid, place: GridPlace) => GridSlot | undefined;
@@ -406,6 +487,9 @@ export const startOf: (nodes: readonly Node_2[]) => number;
 
 // @public
 export const stepsWritten: (text: Y.Text, input: [readonly Transform[], Writing]) => boolean;
+
+// @public
+export type StrayIn = (read: Mark | Node_2) => string | undefined;
 
 // @public
 export const SVG_ATTRIBUTES: readonly string[];
@@ -475,6 +559,9 @@ export interface Written {
     // (undocumented)
     notices: string[];
 }
+
+// @public
+export const writtenAndSaid: (yjs: Y.Doc, input: [Node_2, Node_2]) => void;
 
 // @public (undocumented)
 export type XmlChild = XmlElement | XmlText;

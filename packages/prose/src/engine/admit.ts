@@ -7,7 +7,7 @@ import { isComplete, textOf } from "./fold.js";
 import { tooLargeIn } from "./large.js";
 import { isOutOfPlace } from "./order.js";
 import { type MergeEffect, touchedBy } from "./touched.js";
-import { unreadIn } from "./unread.js";
+import { type StrayIn, unreadIn } from "./unread.js";
 
 /** Whether an item is where a document holds what it is: letters, atoms, marks and markers in the text, and the rest in a marker, in the look, among the spans or among what is written again. */
 const isPlaced =
@@ -45,16 +45,16 @@ const faultIn = (yjs: Y.Doc, { brought, removed }: MergeEffect): string | undefi
 };
 
 /** Whether an update marks letters that the document does not have. */
-const strayIn = (yjs: Y.Doc, { brought }: MergeEffect): string | undefined =>
+const unheldIn = (yjs: Y.Doc, { brought }: MergeEffect): string | undefined =>
   brought.some((item) => !item.deleted && isOfNone(yjs)(item)) ? "The update is not one of a document: it marks letters that the document does not have." : undefined;
 
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
 
 /** Merges an update. Returns what that leaves to mend, or why the document cannot have it, which is then spoiled. */
-export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Broken> =>
+export const arrived = (yjs: Y.Doc, { update, strayIn }: { update: Uint8Array; strayIn: StrayIn }): LiveVerdict<Broken> =>
   yjs.transact((transaction) => {
     Y.applyUpdate(yjs, update);
     const touched = touchedBy(transaction);
-    const fault = faultIn(yjs, touched) ?? unreadIn(yjs, touched) ?? strayIn(yjs, touched) ?? (touched.markers.size > 0 ? tooLargeIn(textOf(yjs)) : undefined);
+    const fault = faultIn(yjs, touched) ?? unreadIn(yjs, { ...touched, strayIn }) ?? unheldIn(yjs, touched) ?? (touched.markers.size > 0 ? tooLargeIn(textOf(yjs)) : undefined);
     return fault === undefined ? { ok: true, value: brokenBy(yjs, touched) } : malformed(fault);
   });

@@ -148,7 +148,7 @@ interface Revision {
 | Id | Method | Params | Result |
 |---|---|---|---|
 | `[STATE-1]` | `agentpages/state/get` | `{ scope, collection, id, revision? }` | `{ document: Document \| null, state?: string }` |
-| `[STATE-2]` | `agentpages/state/list` | `{ scope, collection, cursor?, limit? }` | `{ documents: Document[], seq: number, nextCursor?: string }` |
+| `[STATE-2]` | `agentpages/state/list` | `{ scope, collection, cursor?, limit?, states? }` | `{ documents: Document[], seq: number, nextCursor?: string }` |
 | `[STATE-3]` | `agentpages/state/commit` | `{ scope, opId, ops: Op[] }` | `{ commit: Commit }` |
 | `[STATE-4]` | `agentpages/state/commits` | `{ scope, since, limit? }` | `{ commits: Commit[], seq: number }` |
 | `[LIVE-1]` | `agentpages/state/history` | `{ scope, collection, id, cursor?, limit? }` | `{ revisions: Revision[], nextCursor?: string }` |
@@ -196,7 +196,7 @@ A commit can arrive more than once or out of order, and one before the last may 
 
 A type can declare a collection live, under a model (section 6). The rules below apply to that collection in the `page` scope. A live document holds a state instead of JSON: clients send updates, and the updates of several people merge. The model says what the bytes of a state and of an update mean.
 
-- The `data` of a live document is `{}`. `get` returns its state as `state`, and no other method returns it. `get` of a deleted document returns `document: null` and its `state`. `update` and `state` are base64. `[LIVE-2]`
+- The `data` of a live document is `{}`. `get` returns its state as `state`, `list` with `states: true` returns that of each document as the `state` of the document, and nothing else returns it. `get` of a deleted document returns `document: null` and its `state`. `update` and `state` are base64. `[LIVE-2]`
 - A `merge` merges `update` into the document, which it creates if there is none. Updates that merge in another order leave the same state. `[LIVE-3]`
 - A `put` into a live collection, and a `merge` or a `restore` into any other, returns `InvalidParams`. `[LIVE-4]`
 - A `merge` whose `update` the model cannot read, or that builds on an update the document does not hold, returns `InvalidParams`. `[LIVE-5]`
@@ -209,8 +209,9 @@ A type can declare a collection live, under a model (section 6). The rules below
 - An `update` of more than `maxUpdateBytes` bytes returns `LimitExceeded`. A view that has more to save saves it in several updates, oldest first, and writes a change that would be larger as several. `[LIVE-12]`
 - A view cuts a change only where the document is whole on its own after each update, and one undo takes all of them back. After each update of a move, or of its undo or redo, every letter that moves is in the document. A part that cannot be cut, and may be larger than `maxUpdateBytes`, is not written: the view tells the person, who goes on writing. `[LIVE-18]`
 - A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. A Store may take the bytes it keeps of a document since its last state for the size of the state. It measures the state before it refuses. `[LIVE-13]`
-- A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. `[LIVE-14]`
+- A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). One that follows all documents of a collection lists them with their states instead, so that it needs no request for each. It ignores every `Change` up to the revision it got and merges the `update` of each later one. `[LIVE-14]`
 - A model may say under which names an update writes. A `merge` that brings something new under a name that another caller wrote under first in that document returns `InvalidParams` with the `code` `writer_taken`, and so nobody writes as someone else. A caller is who an `opId` belongs to (REL-29). `[LIVE-16]`
+- A page of a `list` with `states: true` has at least one document if any is left, and ends before the document whose state would take the states of the page beyond `maxLiveBytes` bytes. `[LIVE-19]`
 
 ### 4.3 Identity
 
@@ -470,6 +471,7 @@ interface McpUiPermissions {
   microphone?: {};
   geolocation?: {};
   clipboardWrite?: {};
+  fullscreen?: {};
 }
 ```
 
@@ -500,6 +502,8 @@ interface McpUiPermissions {
 - Each version of `kind: "html"` is an MCP resource at `ui://agentpages/{pageId}/{version}` with MIME type `text/html;profile=mcp-app` and its `csp` and `permissions` under `_meta.ui`. `[PAGES-16]`
 
 A host treats a version's `csp` and `permissions` as MCP Apps specifies. A host MAY leave out of a view's policy any `csp` source it does not accept.
+
+- `fullscreen` is the one permission that MCP Apps does not name: the view asks to fill the screen. A host that allows it adds `fullscreen` to the `allow` of the frame. A view works without it. `[PAGES-23]`
 
 ### 5.3 State and files
 
@@ -915,6 +919,176 @@ The properties are those of section 6.3, but `from` and `to` name an element by 
 - `findings` lists what the agent may want to mend among what the edit touched: two elements that overlap, words that do not fit, with the size that would hold them, a line that crosses an element it is not bound to, and an element far from all others. `shown` is the first 20 and `more` counts the rest. A finding never refuses an edit. `[BOARD-7]`
 - A read of the board has one line for each element that is there, in the order they are painted, with its id, hash, kind and box. `[BOARD-8]`
 
+### 5.9 Decks
+
+A deck is a page of a type whose collection `deck` is live under the model `deck` and whose collections `slides` and `words` are live under the models `slide` and `words` (section 6.5). An agent reads and writes slides as HTML and CSS, and edits them by op.
+
+```ts
+type DeckPlace =
+  | { deck: true }
+  | { section: string }
+  | { slide: string }
+  | { element: string };
+
+type DeckSide = "before" | "after" | "start" | "end";
+
+type DeckThings =
+  | { section: string }
+  | { slide: string }
+  | { slides: string[] }
+  | { element: string }
+  | { elements: string[] };
+
+type DeckWhere = {
+  where: { kind?: string; class?: string; slide?: string; section?: string };
+};
+
+interface DeckQuote {
+  find: string;
+  nth?: number;
+  within?: string;
+}
+
+interface DeckCells {
+  element: string;
+  row?: number;
+  col?: number;
+}
+
+type DeckSettable =
+  | DeckThings
+  | DeckCells
+  | DeckQuote
+  | DeckWhere
+  | { deck: true }
+  | { theme: true };
+
+type DeckWritten = { slide: string } | DeckCells | DeckQuote;
+
+type DeckWorded = DeckQuote | DeckCells | { elements: string[] };
+
+type DeckContent = { html: string } | { text: string };
+
+interface DeckFill {
+  layout: string;
+  words?: Record<string, string>;
+  notes?: string;
+  id?: string;
+}
+
+type DeckInserted =
+  | DeckContent
+  | { slides: DeckFill[] }
+  | { section: { title: string; slides?: string[]; id?: string } };
+
+type DeckOp =
+  | { op: "insert"; at: DeckPlace | DeckCells | DeckQuote; side: DeckSide; content: DeckInserted }
+  | { op: "replace"; target: DeckWritten; content: DeckContent; ifHash?: string | string[]; force?: boolean }
+  | { op: "delete"; target: DeckThings | DeckCells | DeckQuote; ifHash?: string | string[]; force?: boolean }
+  | { op: "move"; target: DeckThings; to: DeckPlace; side: DeckSide }
+  | { op: "copy"; target: DeckThings; to: DeckPlace; side: DeckSide }
+  | { op: "set"; target: DeckSettable; style?: Record<string, string | null>; attrs?: Record<string, unknown> }
+  | { op: "format"; target: DeckWorded; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; code?: boolean; highlight?: string | false; color?: string | false; link?: string | false };
+
+type DeckView =
+  | { kind: "outline" }
+  | { kind: "slide"; id: string }
+  | { kind: "element"; id: string }
+  | { kind: "search"; text: string }
+  | { kind: "since"; seq: number }
+  | { kind: "theme" };
+```
+
+| Id | Tool | Input | Output |
+|---|---|---|---|
+| `[DECK-31]` | `deck_edit` | `{ opId, pageId, ops: DeckOp[] }` | `{ seq: number, text: string, notices: string[] }` |
+| `[DECK-32]` | `deck_read` | `{ pageId, view: DeckView }` | `{ seq: number, text: string }` |
+
+| Op | Does |
+|---|---|
+| `insert` | Adds slides, a section, elements to a slide, or words beside others |
+| `replace` | Writes a slide, an element, a cell or quoted words anew |
+| `delete` | Removes slides or elements, with what they hold, a section without its slides, or quoted words |
+| `move` | Reorders or regroups slides, sections or elements |
+| `copy` | Adds slides or elements like others, with ids of their own |
+| `set` | Changes the properties it names and no others |
+| `format` | Styles words |
+
+- A Store lists both tools exactly when `state.models` has `deck` and `slide`. `[DECK-1]`
+- An edit has at least one op. It is one commit of all its ops or none, over as many slides as they name. Every target is the one in the deck as it was before the first op, or one that an earlier op of the edit names. `[DECK-2]`
+- On a page that is no deck they return `InvalidParams`, which says what to call instead. A deck nobody has written yet has no slides. `[DECK-33]`
+- The sides `before` and `after` of a slide or an element are beside it, and `start` and `end` are in it. `{ deck: true }` has only `start` and `end`. HTML that goes beside a slide, in a section or in the deck is slides, and any other is elements. What goes beside a slide is in the section of that slide. `[DECK-34]`
+- A `<section>` and an element may bring an `id` that nothing in the deck has or had. Without one they get one. `[DECK-35]`
+- A `replace` keeps what it can: an element that has the `id` and the kind of one that was there is that one, and changes only in what differs. Of a `replace` of one element, the first of its kind that brings no `id` is that element. The first `<section>` of a `replace` of a slide is that slide, and the others follow it. `[DECK-36]`
+- Elements go to another slide with a `move` and keep their ids, unless that slide had an id before: then a notice says which is new. `[DECK-37]`
+- Rough: what someone else writes to an element on the slide that it left, not knowing that it moved, does not follow it, but for what it holds (section 6.6). The notice of THING-5 tells them.
+- A `set` of a slide or an element takes properties of section 6.5 as `style`, one by one and no shorthand. `background-color` is `background`. Its `attrs` are the attributes there, `class`, the names of styles with a space between, and of a slide `skipped` and `notes`, which are HTML as in an `<aside>`. A `set` of the deck takes `title`, `size` and `cover` as `attrs`, of a section `title`, and of the theme `colors`, `fonts`, `kinds`, `styles` and `layouts`, each by name. `null` removes what it is set to. Notes that a `set` writes over are in a notice. `[DECK-38]`
+- A `set` of the theme changes every slide that shares what it names, in one commit and one document. So one `restore` of `main` in `deck` takes it back. A restyle goes there, and not to each slide. `[DECK-48]`
+- An edit after which something names a colour or a font that the theme does not have returns `token_none`, unless it named it before. The message says who names it. `[DECK-49]`
+- A notice says which slides and elements have a value of their own where the theme changed, and so stay as they were, and which had a style that is gone, layouts too. `[DECK-50]`
+- A layout is the HTML of one `<section>`, by its name in the theme. It is read as a slide when it is set, and kept with the styles it names. An element with an `id` is one to fill, its `id` is its name, and none of them is in another. Setting or removing a layout changes no slide. `[DECK-51]`
+- A deck whose theme has no layouts has those of every Store: `title`, `section`, `title-body`, `two-columns`, `picture-caption`, `quote`, `big-number` and `closing`. One that is used adds the styles that it names and the theme does not have. When a deck gets its first layouts, a notice says that these are not there any more. `[DECK-52]`
+- An `insert` of `{ slides }`, of which there is at least one, makes a slide of each layout it names. `words` says by name what goes in an element, as HTML. One picture, video, chart, drawing, shape or frame alone takes the place of the element, with its classes and its look under its own. An element that gets nothing is left out, and a notice names it. The slide has ids of its own, and nothing of it leads back to the layout. `[DECK-53]`
+- A fault in `words` or `notes` is said with the place in that text. A name that the layout does not have is refused with those it has. `[DECK-54]`
+- An `insert` of `{ section }` adds a section and moves the slides it names into it, in their order. A section is not in another. A `delete` of one takes no hash: its slides stay where they are. `[DECK-55]`
+- `find` is words of one text, as `doc_edit` has it (PROSE-6): of an element, an item, a cell or a paragraph of notes. `within` is a slide or an element. It is of the words before the first op, or else of those that an earlier op of the edit wrote. `text` in place of words changes only the letters that differ, so that those have the look they had. `html` is words in a line, read where they stand. `<li>` beside words of an item adds items. A `delete` of all the words of an item or of a paragraph of notes takes that away, and the items in it come up to its place. One of all the words of an element is refused: delete the element. `[DECK-56]`
+- An `element` that is a table with `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. They have the numbers they had before the first op, or when an earlier op wrote the table anew. A place that a merged cell takes names that cell. A `replace` is of one cell, and a `delete` of one empties it. A `replace` or a `delete` takes the hash of the table as `ifHash`, unless the cells are empty. `[DECK-57]`
+- `<tr>` is inserted `before` or `after` a row or a column, or as rows at the `start` or `end` of a table. Beside a row it is whole rows. Beside a column it is a `<tr>` for every row the table has at that op, with only the new cells. Cells that do not fill the table are refused. A merged cell on both sides of what comes takes it in, and one gets narrower by a row or a column that goes. `[DECK-60]`
+- `format` styles words, all of an element or of cells or those quoted: a style that is `true` or has a value is put on, one that is `false` goes, and any other stays. `[DECK-58]`
+- A `set` of words or of cells takes a `style` whose values are read as those of HTML are, and no `attrs`. `[DECK-59]`
+- `where` is every element of the deck that has all it names: a kind, a style, a slide that it is on, a section that its slide is in. `[DECK-39]`
+- The `text` of an edit says what is new or changed: `@<id> <hash>` with a few words for each slide and, on a slide that was there, for each element, and `@gone <id>` for what is gone. `@order` has the ids of all slides when their order changed, `@deck` what the deck is, `@section` a section that is new or changed, and `@theme` says that the theme changed. The view `since` says the same of all that changed after a `seq`. `[DECK-40]`
+- `since` beyond the log returns `ResyncRequired`, as `state/commits` does. `[DECK-41]`
+- `outline` has a line for each section and each slide, and one with the layouts and the names in each. `slide` and `element` have the line of what they show and of each element right in it, then the HTML. `search` finds words, whatever their case and spacing, and `theme` is the `<style>` of what the slides share, then the HTML of each layout of the deck. `seq` is the last commit that was read. `[DECK-42]`
+- `notices` says in words what an edit did that the agent may not expect. `[DECK-43]`
+- An edit after which the deck is as it was is refused. `[DECK-44]`
+- In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are. VER-1 is of every other field. `[DECK-45]`
+- Not in this version, and refused by name with what to do instead: the op `restore`, the target `notes`, the content `markdown`, and the views `layout` and `at`. `[DECK-46]`
+- An agent writes HTML and CSS: elements, a `<style>` of rules, and shorthands. The Store resolves them into the properties of section 6.5 and keeps no stylesheet. What cannot be stored is refused: the message names it, where in the HTML it is, and what may stand there. `[DECK-3]`
+- A look that elements share, by a class or by what they are, becomes a style of the theme. An element stores only what differs from its styles. `[DECK-4]`
+- New slides never change a style that the deck has. A style of the same name and the same look is that style. One of another look gets a free name, and a notice says which. A rule for `section` is for the slides sent with it, and a notice says so and names the `set` of the theme that is for all. Only a `set` of the theme changes what the deck shares. `[DECK-5]`
+- A read of a slide is HTML that gives the same slide when it is written again. Every element in it has its `id`, its classes, and the properties in which it differs from them. `[DECK-6]`
+- A `replace` or a `delete` of a slide or an element that an earlier op of the edit did not make takes its hash as `ifHash`, or `force: true`. The hash is of the deck as it was before the first op, and covers all that is in the slide or the element. Every other op merges with what others do, and takes none. `[DECK-7]`
+- An op that cannot be made is refused with one of these as its `code`. The message names the op and the field, what was received and what is allowed, and for HTML the line and the column of each fault. `[DECK-8]`
+
+| Code | Error | Meaning |
+|---|---|---|
+| `target_none` | `Conflict` | Nothing there has the id, or fits the `where`. |
+| `guard_missing` | `InvalidParams` | The op needs an `ifHash` for each of its targets. |
+| `guard_mismatch` | `Conflict` | A hash does not match what is there now. |
+| `find_none`, `find_repeats`, `not_inline` | as in section 5.7 | The same of the words of a deck. |
+| `overlap` | `InvalidParams` | An earlier op of the edit changed the words that are quoted. |
+| `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
+| `id_taken` | `InvalidParams` | Something has or had the id. |
+| `parent_cycle` | `InvalidParams` | An element would go into itself. |
+| `parent_unfit` | `InvalidParams` | An element would go into one that holds none. |
+| `kind_unknown` | `InvalidParams` | There is no such kind. |
+| `style_unknown`, `style_value` | `InvalidParams` | There is no such property or style, or it takes no such value. |
+| `attribute_unknown`, `attribute_value`, `attribute_missing` | `InvalidParams` | The same of an attribute, or it must be there. |
+| `op_form` | `InvalidParams` | What the op brings does not go with its target. |
+| `no_change` | `InvalidParams` | The deck is already what the ops make it. |
+| `limit` | `LimitExceeded` | A slide, the deck or the theme would hold too much. |
+| `limit`, `tag_unknown`, `text_loose`, `css_form`, `at_rule`, `selector_unknown`, `token_none`, `words_box`, `cell_box`, `place_unknown`, `file_none`, `drawing_form`, `chart_form` | `InvalidParams` | The HTML cannot be kept. With several faults the code is that of the first. |
+
+**The HTML of a slide.** Each slide is a `<section>`. The rules of every `<style>` apply by the order, the specificity and the inheritance of CSS, and so do its variables, units and sums. What a tag looks like is what a browser shows, but every margin and padding is 0, a size includes its padding and its border, a drawing is not cut at its box, and a border of cells is one.
+
+| HTML | Becomes |
+|---|---|
+| `<h1>` to `<h3>`, `<p>`, `<ul>`, `<ol>`, `<pre>`, `<table>` | a `text` with that `tag` |
+| `<div>` and its like, with only words in it | a `text` with no `tag` |
+| `<div>` and its like, with more in it | a `group` |
+| `<img>`, `<video>`, `<shape>`, `<line>`, `<chart>`, `<svg>`, `<frame>` | a `picture`, `video`, `shape`, `line`, `chart`, `drawing`, `frame` |
+| an `<aside>` right in the slide, with no attributes | the notes, a paragraph for each `<p>` |
+| words between two elements | a `text` of their own |
+| a picture in a `background` | a `picture` pinned behind what the element holds |
+| `:root`, with colours and fonts as variables | the colours and fonts of the theme |
+
+Rough: a picture behind a box may sit up to half a pixel off when its height is not whole. At the rounded corners of the box, its colour may show through the edge of the picture.
+
+Elements stand in the order in which CSS paints them. One that is pinned in an element that is not positioned stands where CSS measures it from. The rows of a `<chart>` follow its attributes, which are one line of JSON, and an empty line.
+
+A refusal names all faults at once, up to a hundred. A Store refuses as `limit` HTML of more than 200,000 letters, of more than 2,000 elements or of elements more than 24 deep. It may refuse other HTML that takes far more work than thirty full slides, and then says what most of the work is for.
+
 ## 6. Types
 
 A type is an editor that many pages share. Its page is ordinary HTML that reads and writes state through section 4. Its schemas say what that state may contain, so a person using the editor and an agent using Store tools work on the same validated data.
@@ -1005,6 +1179,8 @@ interface TypeContent {
 |---|---|
 | `link`, once for a letter | `href` |
 
+The words of a slide are written so too (section 6.5), and have what a document has not: the marks `script`, with a `position` (`super` or `sub`), and `look`, with its `css`; a `look` on a `textblock` or a `cell`; and `header`, which is `true`, and `classes` on a `cell`. A `merge` that brings one of these into a document of `prose` returns `InvalidParams`. `[PROSE-60]`
+
 ### 6.2 Things
 
 A live document can hold things: what has an id, a kind and a place, such as the elements of a board. A state and an update are those of Yjs 13, as in section 6.1, and every root is a `Map` whose entries hold one JSON value each. Those of a thing have the keys `id/property`.
@@ -1068,6 +1244,102 @@ The values of each are those of `BoardProperties` in section 5.8. `thin`, `mediu
 - Words that do not fit a sticky or a shape are shown smaller, down to 10. Nothing is written for it. `[BOARD-22]`
 - A view writes a change of more than `maxUpdateBytes` as several updates (LIVE-12), and no pen stroke needs more than one. `[BOARD-23]`
 - A view shows where each other viewer points, what they have selected and which element they type in, from presence. `[BOARD-24]`
+
+### 6.5 The models of a deck
+
+`deck` is the model of what the slides of a deck share, `slide` the model of one slide, and `words` that of what one element says. The collection `deck` holds one document, `main`, and the collection `slides` one for each slide, whose id is that of the slide. A state and an update are those of Yjs 13, as in section 6.1. Every root of `deck` and `slide` is a `Map` whose entries hold one JSON value each.
+
+| Model | Root | Key | Holds |
+|---|---|---|---|
+| `deck` | `deck` | `title`, `size`, `cover` | The title, `16:9` (1920 × 1080 px) or `4:3` (1440 × 1080 px), and the id of the slide that stands for the deck |
+| | `tokens` | a name | `{ color }` or `{ font }`, which a property names as `var(--name)` |
+| | `kinds` | `kind/property` | The look of every element of a kind, such as `h1/font-size` |
+| | `styles` | `id/property` | The styles that elements name, in the order they apply: the `name` and the look of each |
+| | `layouts` | a name | The HTML of a `<section>`, of at most 20,000 characters, that new slides are made from (section 5.9) |
+| | `outline` | `id/property` | The slides, which may be `skipped`, and the sections, each with a `title` |
+| `slide` | `slide` | a property | The look of the slide, its `transition`, `lang` and `dir` |
+| | `elements` | `id/property` | What is on the slide |
+
+**Things.** The roots `styles`, `outline` and `elements` hold things (section 6.2). A section holds slides, and a `group` or a `shape` holds elements. A Store may limit how many elements a slide holds, how many slides and sections a deck, and how many styles a theme, as THING-12 says.
+
+**Looks.** A look is a set of properties named as in CSS. Each value has one form, which is CSS too.
+
+| Properties | Values |
+|---|---|
+| `position` | `relative`, in the flow, or `absolute` |
+| `left` `top` `right` `bottom` `width` `height` `max-width` `min-height` | px or %; `auto`, `fit-content` or `none` where CSS has it |
+| `z-index` | a whole number, for an element in the flow |
+| `margin-top` and the other three, `padding-top` and the other three | px |
+| `display` `flex-direction` `row-gap` `column-gap` `justify-content` `align-items` `align-self` `flex-grow` `flex-shrink` `flex-basis` `grid-template-columns` `grid-column` | as in CSS; `display` is `block`, `flex` or `grid` |
+| `background` | a colour, or gradients, each with a place and a size, and then a colour |
+| `border-top` and the other three | a width, `solid`, `dashed` or `dotted`, and a colour |
+| `border-top-left-radius` and the other three | px or % |
+| `box-shadow` `opacity` `filter` `transform` `mix-blend-mode` | one shadow; 0 to 1; `blur()`; `rotate()`; a mode |
+| `object-fit` `object-position` | how a picture fills its box |
+| `color` `font-family` `font-size` `font-weight` `font-style` `font-variant-numeric` `line-height` `letter-spacing` `text-align` `text-transform` `text-shadow` `text-decoration` `text-decoration-color` `text-decoration-thickness` `white-space` `writing-mode` | as in CSS; `text-shadow` is one shadow |
+| `vertical-align` | of a cell of a table |
+
+- A length is in px of the canvas, a colour is hex in lowercase or `var(--name)`, and a shorthand is no property: each side and each corner is one of its own, so two people who change two of them both keep theirs. `[DECK-21]`
+- An element has a look of its own over the styles it names. An entry `class/<id of a style>`, which is `true`, names one, so two people can each add one. Styles apply in the order of the theme, the look of its kind before them. `[DECK-22]`
+- Two styles of one `name` read with different names: a later one has `-2`, or the next free number, after its own. `[DECK-23]`
+
+**Elements.** Every element may have `step`, from 1, the click it appears at, `enter` (`fade`, `rise` or `pop`), `locked`, `lang` and `dir`. An attribute that is not of its kind is refused as THING-10 says. `[DECK-24]`
+
+| Kind | Attributes |
+|---|---|
+| `text` | `tag`: `h1`, `h2`, `h3`, `p`, `ul`, `ol`, `pre` or `table` |
+| `group` | none |
+| `picture` | `file`, `alt`, `crop-top` and the other three, in % of the picture |
+| `video` | `file`, `poster`, `alt`, `sound`, `loop`, `start` (`click` or `auto`) |
+| `shape` | `shape` (`rect`, `rounded`, `ellipse`, `diamond`, `triangle`, `arrow`, `star` or `callout`), `alt` |
+| `line` | `from` and `to`, each `{ element, side? }` or `{ x, y }`, `route` (`straight`, `elbow` or `curve`), `head` (`none`, `start`, `end` or `both`), `alt`. Its `border-top` draws it |
+| `chart` | `mark` (`bar`, `line`, `area` or `point`), `x`, `y`, `title`, `stacked`, `range`, `colors`, `labels`, `axis`, `unit`, `highlight`, `alt` |
+| `drawing` | `alt` |
+| `frame` | `page`, the `pageId` of another page, `alt` |
+
+**Words.** A document of `words` is text, with the states and updates of section 6.1 and all that holds for them there, but only what this table has. `[DECK-102]`
+
+| What | Has |
+|---|---|
+| `textblock` | `kind` `paragraph`, `bullet` or `ordered`; `depth` from 0 to 8; `look` |
+| `table` | `depth` 0 and `header` `false`, for each cell says whether it is a head |
+| `cell` | `colspan`, `rowspan`, `header`, `look`, and `classes`, the ids of its styles with a space between |
+| Marks | `bold`, `italic`, `underline`, `strike`, `code`, `script`, `link`, `look` |
+
+- A `look` is CSS: properties of the table of looks above, each once, as `name:value`, ascending by code unit, with `;` between. `[DECK-103]`
+- The `tag` of a text says how its words are read. Of a `table` they are the rows, of a `ul` or an `ol` each block is an item, and of any other tag all blocks are one text, with a line break between two. Words of a `table` that are in no row are a row each. `[DECK-104]`
+
+### 6.6 The type of slides
+
+A page of the type `slides` is a deck. Its collections are `deck`, `slides` and `words`, live under the models of section 6.5, and `data`. What an element says is the document of `words` with its id, and the notes of a slide are the one with the id of the slide, a paragraph each. The rows of a chart are the document of `data` with its id, `{ csv }`, and the source of a drawing is `{ svg }`.
+
+- Nothing in a deck, be it a slide, a section, a style or an element, gets the id that another of them has or had. `[DECK-99]`
+- What makes elements writes what they hold in the same commit, and no document of `words` or `data` but theirs. So of two who add to one slide at once both keep all that they added. `[DECK-100]`
+- A delete leaves what an element holds where it is, so an undo brings the element back with it, as it was last written. `[DECK-101]`
+- Two who write in one element at once both keep what they wrote: whoever makes an element say something else writes only what differs. `[DECK-105]`
+- Rough: of two who write the rows of one chart or the source of one drawing at once, one stands, whole.
+
+- The view draws a slide from its documents alone, at the size of the deck, and then scales it to the room there is. So a slide looks the same on the stage, in a show, in the strip of slides and in a picture of `pages_render`. `[DECK-25]`
+- Nothing of a slide runs, is loaded from an address, or has an effect on the view around it. A drawing keeps only what a drawing may have. A `frame` shows its `alt` in place of the page. `[DECK-26]`
+- A line ends at the boxes of the elements it names, as they are laid out. It is not drawn while one of them is not there. `[DECK-27]`
+- A view shows a commit as one change, over however many slides. It stays at the slide that a person is at, or at the one that takes its place when that is deleted. `[DECK-28]`
+- A view shows the first slide as soon as it has what that slide holds, and the others once it has all of the deck. Nothing can be changed before that. `[DECK-106]`
+- A view that could not read a document reads the deck anew after `syncIntervalMs`, and shows what it had until then. `[DECK-29]`
+- A show passes over the slides that are `skipped`. After the last one it shows that it ended, and goes on from there to leave. `[DECK-30]`
+
+A person who may write the page changes the deck in the same view:
+
+- Who may only read gets nothing to change the deck by, and neither does a picture of `pages_render`. `[DECK-61]`
+- What a person does until they let go, be it a drag or a key that is held, is one commit and one step of undo. It writes only the properties that it changes. `[DECK-62]`
+- An undo takes back the last step of this person in this view, over however many documents, of which something is left: what another wrote to the same property since stays. A redo does it again until the person does something else. `[DECK-63]`
+- A pinned element that is dragged gets another `left` and `top`. One in the flow gets another place among those beside it. One that is dragged out of what it stands in becomes pinned on the slide where it is dropped, with the look that it had from there. `[DECK-64]`
+- A resize or a turn of a pinned element leaves what is opposite the handle, or its middle, where it is. What is pinned in a group grows with the group. `[DECK-65]`
+- Grouping and ungrouping leave every element where it shows. `[DECK-66]`
+- An element that is `locked`, or stands in one that is, can be selected and not changed. `[DECK-67]`
+- What others write shows during a drag, which goes on with what is left of what it holds, and ends without a commit when nothing is. `[DECK-68]`
+- When a commit of a person fails for good, the view reads the deck anew, says that the change was not saved, and no longer offers to undo what came before. `[DECK-69]`
+- What a person pastes is checked as what anyone writes. Its elements get new ids, and lines between them stay bound. `[DECK-70]`
+- The slides of a deck are added, moved, duplicated, skipped and deleted in the strip. A new slide looks as the one that it comes after. `[DECK-71]`
 
 ## 7. Reliability
 

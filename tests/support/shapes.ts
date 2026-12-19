@@ -113,6 +113,7 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   format: "string",
   part: "string",
   tab: "string",
+  states: "boolean",
 };
 
 const KEYWORDS: Record<string, string> = {
