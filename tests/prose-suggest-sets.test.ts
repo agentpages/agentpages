@@ -1,15 +1,12 @@
-import { coversIn, proposed, schema } from "@agentpages/prose";
+import { coversIn, schema } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
-import { Transform } from "prosemirror-transform";
+import type { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
-import { decidedOn, shown } from "./support/proposals.ts";
+import { decidedOn, suggestionOf } from "./support/proposals.ts";
 import { counting, docFrom, withIds } from "./support/prose.ts";
-
-const ANN = { s: "aaaaa", id: "v-ann", name: "Ann" };
+import type { Edit } from "./support/suggested.ts";
 
 const DOC = "one\n\ntwo words here\n\nthree";
-
-type Edit = (edit: Transform) => Transform;
 
 const turned = (edit: Transform, [pos, level]: [number, number | null]): Transform =>
   edit.setNodeMarkup(pos, null, { ...edit.doc.nodeAt(pos)?.attrs, kind: level === null ? "paragraph" : "heading", level: level ?? 1 });
@@ -31,19 +28,16 @@ test.each<[string, Edit, string[]]>([
   ["moves a block and rewords another where words go and where they come", (edit) => lastFirst(edit).replaceWith(13, 16, schema.text("2")).insert(25, schema.text("!")), ["one: []", "two2 words here!: []", 'three: [["move",""]]']],
   ["moves a block and rewords another in two places", (edit) => lastFirst(edit).insert(17, schema.text("long ")).insert(32, schema.text("!")), ["one: []", "two long words here!: []", 'three: [["move",""]]']],
 ])("[PROSE-36] [PROSE-38] what an author proposes of a block that %s is what they asked for when accepted and nothing when rejected", (...[, act, expected]) => {
-  const doc = withIds(docFrom(DOC), counting());
-  const asked = act(new Transform(doc));
-  const suggestion = proposed(asked, ANN).edit.doc;
+  const { suggestion, decided, wanted } = suggestionOf(withIds(docFrom(DOC), counting()), act);
 
   expect(proposalsOf(suggestion)).toStrictEqual(expected);
-  expect(shown(decidedOn(suggestion, true))).toBe(shown(asked.doc));
-  expect(decidedOn(suggestion, false).toJSON()).toStrictEqual(doc.toJSON());
+  expect(decided).toStrictEqual(wanted);
 });
 
 test("[PROSE-36] a changed copy of a block that an author puts in beside a move comes without the name of the block it copies", () => {
   const doc = withIds(docFrom(DOC), counting());
-  const asked = lastFirst(new Transform(doc)).insert(doc.content.size, doc.child(0)).insert(doc.content.size + 4, schema.text("!"));
-  const accepted = decidedOn(proposed(asked, ANN).edit.doc, true);
+  const { suggestion } = suggestionOf(doc, (edit) => lastFirst(edit).insert(doc.content.size, doc.child(0)).insert(doc.content.size + 4, schema.text("!")));
+  const accepted = decidedOn(suggestion, true);
 
   expect(accepted.children.map(({ textContent, attrs }) => `${textContent} ${String(attrs.id)}`)).toStrictEqual(["three a2", "one a0", "two words here a1", "one! null"]);
 });

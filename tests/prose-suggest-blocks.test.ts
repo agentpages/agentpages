@@ -2,7 +2,7 @@ import { coversIn, proposed, schema, settled } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
-import { CELL, decidedOn, editedBy, GRID, proposals, shown } from "./support/proposals.ts";
+import { CELL, decidedOn, editedBy, GRID, proposals, suggestionOf } from "./support/proposals.ts";
 import { docFrom, withIds } from "./support/prose.ts";
 import { seeded } from "./support/random.ts";
 import type { Edit } from "./support/suggested.ts";
@@ -94,13 +94,10 @@ test.each<[string, Edit, string[]]>([
     ["textblock f ins", "textblock ff ins", "textblock f del", "textblock ff del"],
   ],
 ])("[PROSE-36] [PROSE-38] a block that someone moves %s is proposed to move after a block that stays or goes, else to go and come, and is moved when accepted and not when rejected", (...[, act, expected]) => {
-  const doc = blocksInCells();
-  const asked = act(new Transform(doc));
-  const suggestion = proposed(asked, ANN).edit.doc;
+  const { suggestion, decided, wanted } = suggestionOf(blocksInCells(), act);
 
   expect(proposals(suggestion)).toStrictEqual(expected);
-  expect(shown(decidedOn(suggestion, true))).toBe(shown(asked.doc));
-  expect(decidedOn(suggestion, false).toJSON()).toStrictEqual(doc.toJSON());
+  expect(decided).toStrictEqual(wanted);
 });
 
 const styledLetters = (doc: Node): string[] => doc.child(0).children.map((letters) => `${letters.textContent}: ${letters.marks.map(({ type }) => type.name).join(" ")}`);

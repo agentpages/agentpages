@@ -1,4 +1,4 @@
-import { coversIn, decided, edit, schema } from "@agentpages/prose";
+import { coversIn, decided, edit, proposed, schema } from "@agentpages/prose";
 import type { DocOp } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
@@ -36,4 +36,11 @@ export const proposals = (doc: Node): string[] => {
     for (const { kind, fields } of node.isInline ? [] : coversIn(node)) all.push(`${node.type.name} ${node.textContent} ${kind}${fields.after === undefined ? "" : ` after ${String(words.get(fields.after))}`}`);
   });
   return all;
+};
+
+/** A suggestion of Ann for an edit of a document, with what it is once accepted and once rejected beside what those should be. */
+export const suggestionOf = (doc: Node, act: (edit: Transform) => Transform): { suggestion: Node; decided: unknown[]; wanted: unknown[] } => {
+  const asked = act(new Transform(doc));
+  const suggestion = proposed(asked, { s: "aaaaa", id: "v-ann", name: "Ann" }).edit.doc;
+  return { suggestion, decided: [shown(decidedOn(suggestion, true)), decidedOn(suggestion, false).toJSON()], wanted: [shown(asked.doc), doc.toJSON()] };
 };
