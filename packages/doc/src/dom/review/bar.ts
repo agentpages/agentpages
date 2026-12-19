@@ -5,7 +5,7 @@ import { make, press } from "../menus/make.js";
 import { countOf, decided } from "./decisions.js";
 import { reviewing, reviewOf } from "./state.js";
 
-type Identify = (() => Promise<Author | undefined>) | undefined;
+type Identify = () => Promise<Author | undefined>;
 
 const button = (label: string, act: () => void): HTMLButtonElement => {
   const made = make("button", { attributes: { type: "button" }, children: [label] });
@@ -18,7 +18,7 @@ const plural = (count: number): string => `${String(count)} ${count === 1 ? "sug
 /** Turns suggesting on or off. The first time, it learns who the person is: one who is not signed in cannot suggest. */
 const toggling = (view: EditorView, { toggle, identify }: { toggle: HTMLButtonElement; identify: Identify }) => async (): Promise<void> => {
   const { author: known, suggesting: isOn } = reviewOf(view.state);
-  const author = known ?? (await identify?.());
+  const author = known ?? (await identify());
   if (author === undefined) {
     toggle.disabled = true;
     toggle.title = "Sign in to suggest";
@@ -27,30 +27,38 @@ const toggling = (view: EditorView, { toggle, identify }: { toggle: HTMLButtonEl
   view.dispatch(reviewing(view.state.tr, { author, suggesting: !isOn }));
 };
 
-/** The bar above the document: whether the person suggests, and what is suggested, to accept or reject at once. */
-const barOf = (view: EditorView, identify: Identify): { element: HTMLElement; update: () => void } => {
-  const all = (accept: boolean) => (): void => { view.dispatch(decided(view.state, { suggestion: "all", accept })); };
+/** The button that turns suggesting on or off, for a host that can say who the person is. */
+const toggleOf = (view: EditorView, identify: Identify): HTMLButtonElement => {
   const toggle = button("Suggesting", () => { void toggling(view, { toggle, identify })(); });
   toggle.title = "Your edits become suggestions that others accept or reject";
-  const count = make("span", { attributes: { "aria-live": "polite" } });
+  return toggle;
+};
+
+/** The bar above the document: whether the person suggests, and what is suggested, to accept or reject at once. */
+const barOf = (view: EditorView, identify: Identify | undefined): { element: HTMLElement; update: () => void } => {
+  const all = (accept: boolean) => (): void => { view.dispatch(decided(view.state, { suggestion: "all", accept })); };
+  const toggles = identify === undefined ? [] : [toggleOf(view, identify)];
+  const count = make("span");
   const decisions = make("span", { children: [count, button("Accept all", all(true)), button("Reject all", all(false))] });
-  const element = make("div", { attributes: { class: "review", role: "toolbar", "aria-label": "Review" }, children: [toggle, decisions] });
+  const element = make("div", { attributes: { class: "review", role: "toolbar", "aria-label": "Review" }, children: [...toggles, decisions] });
   return {
     element,
     update: () => {
       const { suggesting } = reviewOf(view.state);
       const suggestions = countOf(view.state.doc);
-      press(toggle, suggesting);
-      toggle.hidden = identify === undefined || !view.editable;
+      for (const toggle of toggles) {
+        press(toggle, suggesting);
+        toggle.hidden = !view.editable;
+      }
       count.textContent = plural(suggestions);
       decisions.hidden = suggestions === 0 || !view.editable;
-      element.hidden = toggle.hidden && decisions.hidden;
+      element.hidden = toggles.every(({ hidden }) => hidden === true) && decisions.hidden;
       view.dom.classList.toggle("suggesting", suggesting);
     },
   };
 };
 
-export const reviewBar = (identify: Identify): Plugin =>
+export const reviewBar = (identify: Identify | undefined): Plugin =>
   new Plugin({
     view: (view) => {
       const bar = barOf(view, identify);
