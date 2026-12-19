@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import { writeEdit } from "./support/body.ts";
 import { asking, docFrom, doneBy, editedIn, idsOf, type Kept, linesOf, markerOf, mergedInto, merging, personAt, readText, refusalOf, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
 import { seeded } from "./support/random.ts";
+import { runAt } from "./support/runs.ts";
 
 const HERE = "https://a.io";
 
@@ -58,12 +59,6 @@ test.each([{ kind: "heading" }, { alt: "A cat" }])("[PROSE-34] a `set` to what a
 
   expect(refusalOf(merging(document, spanning(document, (spans, client) => { spans.set("a", { kind: "set", s: "sugg1", by: "agent", to, runs: `${client}.3.1` }); })))).toBe("done");
 });
-
-/** The run of the letter or marker at a place of a text. */
-const runAt = (text: Y.Text, at: number): string => {
-  const { client, clock } = Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
-  return `${String(client)}.${String(clock)}.1`;
-};
 
 test("[PROSE-34] a link said of a marker, or a `set` said of letters, is no part of them", () => {
   const document = writtenAs("one");
