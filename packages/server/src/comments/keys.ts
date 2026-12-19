@@ -38,6 +38,6 @@ const SEQ_DIGITS = 16;
 export const seqPart = (seq: number): string => String(seq).padStart(SEQ_DIGITS, "0");
 
 /** The threads of a page in the order they last changed, and those of them that wait for the agent. */
-export const changedPrefix = (pageId: string, waiting: boolean): Key => `${commentsPrefix(pageId)}${waiting ? "a" : "q"}/`;
+export const changedPrefix = (pageId: string, waiting: boolean): Key => `${commentsPrefix(pageId)}${waiting ? "a/" : "q/"}`;
 
 export const changedKey = ({ pageId, seq, waiting }: { pageId: string; seq: number; waiting: boolean }): Key => `${changedPrefix(pageId, waiting)}${seqPart(seq)}`;
