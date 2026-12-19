@@ -55,6 +55,18 @@ test("[PROSE-36] a changed copy of a block that an author puts in beside a move 
 });
 
 
+test("[PROSE-36] a block that an author puts into a table they write, out of its place, is a copy there without its name", () => {
+  const doc = withIds(docFrom(DOC), counting());
+  const { suggestion } = suggestionOf(doc, (edit) => edit.delete(21, 28).insert(0, schema.node("table", null, [schema.node("row", null, [schema.node("cell", null, [doc.child(2)])])])));
+  const ids: unknown[] = [];
+  suggestion.descendants((node) => {
+    ids.push(`${node.textContent} ${String(node.attrs.id)}`);
+    return !node.isTextblock;
+  });
+
+  expect(ids).toStrictEqual(["three eytz4", "three bn58t", "three undefined", "three null", "one a0", "two words here a1", "three a2"]);
+});
+
 test("[PROSE-36] what a document looks like and what its blocks and cells are named change at once in a suggestion", () => {
   const doc = withIds(docFrom(`${DOC}\n\n| a |\n|---|\n| b |`), counting());
   const asked = new Transform(doc).setDocAttribute("font", "serif").setNodeAttribute(0, "id", "x9").setNodeAttribute(30, "column", "c9");
