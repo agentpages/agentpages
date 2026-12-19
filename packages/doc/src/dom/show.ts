@@ -36,7 +36,6 @@ export const createShow = (showing: Showing): Show => {
   });
   const stopped: Bound["stopped"] = (what) => {
     refused = { what, doc: view.state.doc };
-    tell();
   };
   return (body, status) => {
     tell = () => {

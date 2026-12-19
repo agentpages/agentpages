@@ -9,12 +9,19 @@ import { Refused } from "../model/refusal.js";
 import type { Commented } from "../review/comment.js";
 import { lettersAt } from "./letters.js";
 
+/** The row and the column of the cell that some places name, if they name both. */
+const cellIn = ({ row, col }: DocPlaces): { row: number; col: number } | undefined => (row !== undefined && col !== undefined ? { row, col } : undefined);
+
+/** Whether some places name one block, or one cell of it. */
+const isOnePlace = (places: DocPlaces): boolean => places.blocks.length === 1 && (cellIn(places) !== undefined || (places.row ?? places.col) === undefined);
+
 /** The one block or cell that a comment is on. */
-const placeNamed = (doc: Node, { blocks: [id = "", ...more], row, col }: DocPlaces): Commented => {
-  const block = blockNamed(blocksOf(doc), id);
-  if (more.length > 0 || (row === undefined) !== (col === undefined)) throw new Refused("wrong_target", { message: "A comment is on words, or on one block or one cell: name its `row` and its `col`." });
-  if (row === undefined || col === undefined) return { pos: block.pos };
-  const { cell } = cellsNamed(doc, { table: idOf(block.node), row, col });
+const placeNamed = (doc: Node, places: DocPlaces): Commented => {
+  const [blocks, cellAt] = [places.blocks, cellIn(places)];
+  if (!isOnePlace(places)) throw new Refused("wrong_target", { message: "A comment is on words, or on one block or one cell: name its `row` and its `col`." });
+  const block = blockNamed(blocksOf(doc), String(blocks[0]));
+  if (cellAt === undefined) return { pos: block.pos };
+  const { cell } = cellsNamed(doc, { table: idOf(block.node), ...cellAt });
   return { pos: block.pos + 1 + (cell?.at ?? 0) };
 };
 

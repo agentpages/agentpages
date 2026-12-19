@@ -3,7 +3,7 @@ import { LOOSE, nameOf } from "../flat.js";
 import { freshId, type Random } from "../ids.js";
 import { cellKey, rowKey } from "../pieces.js";
 import { isBlank, runOf, withAttrs } from "../places.js";
-import { coversOf, isSameCover } from "../spans.js";
+import { coversOf } from "../spans.js";
 import { filled, type Grid, gridOf, type GridSlot, tableOf, Taken, upTo } from "./grid.js";
 
 /** What a table is made whole with: the rows and cells that a merge brought, by what they are found by, and a source of new ids. */
@@ -34,8 +34,8 @@ const holding = (cell: Node, { before, after }: { before: readonly Node[]; after
 
 /** A cell that is there twice, with the threads of the one that goes. */
 const commentedAs = (cell: Node, twin: Node): Node => {
-  const come = coversOf(twin).filter((cover) => cover.kind === "comment" && !coversOf(cell).some((has) => isSameCover(has, cover)));
-  return come.length === 0 ? cell : withAttrs(cell, { spans: [...coversOf(cell), ...come] });
+  const come = coversOf(twin).filter((cover) => cover.kind === "comment");
+  return withAttrs(cell, { spans: [...coversOf(cell), ...come] });
 };
 
 /** Puts what is left into the last cell of some rows, if there is one. Returns what has no place yet. */

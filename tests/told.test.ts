@@ -21,6 +21,7 @@ const FIELDS: Told[] = [
   ["pages_list", { cursor: 7 }, "cursor: must be the nextCursor of the last result of this tool, as it was, not 7."],
   ["state_commit", { ops: [{ op: "merge", collection: "a", id: "a", update: 7 }] }, "ops[0].update: must be base64 in the standard alphabet, with padding, not 7."],
   ["comments_reply", { threadId: 7 }, "threadId: must be the id of a thread, as comments_list returns it: 1 to 128 letters, digits, _ or -, not 7."],
+  ["comments_react", { entryId: 7 }, "entryId: must be the id of an entry of the thread, as comments_list returns it: 1 to 128 letters, digits, _ or -, not 7."],
   ["comments_reply", { body: " \n" }, String.raw`body: must be your reply: text of 1 to 65536 characters, not the text " \n".`],
   ["types_get", { typeId: 7 }, "typeId: must be the typeId of a type, as types_list returns it: 1 to 128 letters, digits, _ or -, not 7."],
   ["pages_get", { pageId: 7 }, "pageId: must be a UUID in lowercase: the pageId of a page as pages_list returns it, not 7."],

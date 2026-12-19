@@ -229,19 +229,22 @@ test("[PROSE-41] a thread on a block goes to what is written in its place, of an
   expect(threadsOf(document)).toStrictEqual({ t1: "one" });
 });
 
-test("[PROSE-41] [PROSE-25] a cell that stands twice after a merge stays once, with the threads of both", () => {
+test.each<[string, string[], Record<string, string>]>([
+  ["the threads of both", ["t1"], { t1: "a", t2: "a" }],
+  ["the thread of the one that goes", [], { t2: "a" }],
+])("[PROSE-41] [PROSE-25] a cell that stands twice after a merge stays once, with %s", (...[, onTwin, threads]) => {
   const document = writtenAs("| a | b |\n|---|---|\n| c | d |");
   const twin = doneBy(document, (text, yjs) => {
     const [column] = runsIn(text).flatMap(({ marker }): unknown[] => [marker?.get("column")].filter((name) => name !== undefined));
     const clock = Y.getState(yjs.store, yjs.clientID);
     text.insertEmbed(2, markerOf({ type: "cell", column }));
     text.insertEmbed(3, markerOf({ type: "textblock", id: "twin1" }));
-    spansOf(yjs).set("twin", { kind: "comment", thread: "t1", runs: `${String(yjs.clientID)}.${String(clock)}.1` });
+    for (const thread of onTwin) spansOf(yjs).set("twin", { kind: "comment", thread, runs: `${String(yjs.clientID)}.${String(clock)}.1` });
   });
   commentedOn(document, ["t2", { blocks: idsOf(document).slice(0, 1), row: 1, col: 1 }]);
   mergedInto(document, twin);
 
-  expect(threadsOf(document)).toStrictEqual({ t1: "a", t2: "a" });
+  expect(threadsOf(document)).toStrictEqual(threads);
 });
 
 test("[PROSE-36] what others type in words that are proposed is no part of the suggestion", () => {
