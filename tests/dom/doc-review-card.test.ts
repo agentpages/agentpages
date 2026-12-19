@@ -47,3 +47,12 @@ test("[DOC-69] words with a thread on them show no card", () => {
 
   expect(cardSays()).toBeNull();
 });
+
+test("[DOC-67] [DOC-68] the bar above the document says how many suggestions there are, and lets a person decide on them only when there are some", () => {
+  const editor = editingMarkdown("We ship");
+  const bar = (): string | null | undefined => editor.element.ownerDocument.querySelector<HTMLElement>("[role=toolbar][aria-label=Review] > span:not([hidden])")?.textContent;
+  const before = bar();
+  suggestedBy(editor, ["Ben", (edit) => edit.insert(8, schema.text(" soon"))]);
+
+  expect([before, bar()]).toStrictEqual([undefined, "1 suggestionAccept allReject all"]);
+});
