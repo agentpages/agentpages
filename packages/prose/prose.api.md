@@ -451,17 +451,11 @@ export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard
 // @public
 export const repairIds: (edit: Transform, random: Random) => void;
 
+// Warning: (ae-forgotten-export) The symbol "Loose" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Marked" needs to be exported by the entry point index.d.ts
+//
 // @public
-export interface Run {
-    // (undocumented)
-    marker: Y.Map<unknown> | null;
-    // Warning: (ae-forgotten-export) The symbol "Op" needs to be exported by the entry point index.d.ts
-    //
-    // (undocumented)
-    ops: Op[];
-    spans?: Spanned;
-    start: number;
-}
+export type Run = Loose | Marked;
 
 // @public
 export const runsIn: (text: Y.Text) => Run[];
