@@ -94,7 +94,7 @@ export const textIn = (sentence: RegExp): string => {
 };
 
 /** The number a sentence of the spec states, such as the 50 of "At most 50 diagnostics". */
-export const numberIn = (sentence: RegExp): number => Number(textIn(sentence));
+export const numberIn = (sentence: RegExp): number => Number(textIn(sentence).replaceAll(",", ""));
 
 /** The spec's example of what a Store advertises, keyed by extension identifier. */
 export const advertised: Record<string, unknown> = jsonExamples.filter(isObject).find((example) => !("method" in example)) ?? {};
