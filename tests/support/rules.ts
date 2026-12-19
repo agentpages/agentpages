@@ -39,11 +39,9 @@ const charactersOf = (alphabet: string): fc.Arbitrary<string> => fc.constantFrom
 
 const isString = (value: unknown): value is string => typeof value === "string";
 
-const madeOf = (alphabet: string) => (text: string): boolean =>
-  Array.from(text).every((character) => alphabet.includes(character));
+const madeOf = (alphabet: string) => (text: string): boolean => Array.from(text).every((character) => alphabet.includes(character));
 
-const textOf = (alphabet: string, length: fc.StringConstraints): fc.Arbitrary<string> =>
-  fc.string({ ...length, unit: charactersOf(alphabet) });
+const textOf = (alphabet: string, length: fc.StringConstraints): fc.Arbitrary<string> => fc.string({ ...length, unit: charactersOf(alphabet) });
 
 interface Edit {
   at: number;
@@ -283,6 +281,8 @@ export const RULES = {
   place: { ...integerRule(-MAX_COUNT, MAX_COUNT), valid: fc.integer() },
   measure: { base: "number", accepts: (value: unknown) => typeof value === "number" && value >= 0 && value <= MAX_COUNT, valid: fc.constantFrom(0, 1, 4.5, 21), near: numbers },
   color: stringRule({ accepts: (text) => text.length === 7 && text.startsWith("#") && madeOf(HEX)(text.slice(1)), valid: hex(6).map((digits) => `#${digits}`), extremes: ["#fff", "#FFFFFF", "ffffff0"] }),
+  sheetSide: integerRule(1, numberIn(/each with sides of 1 to ([\d,]+) px/u)),
+  loss: sized(0, numberIn(/`losses` of at most ([\d,]+) characters/u)),
   coordinate: integerRule(-BOARD_STATED.coordinate, BOARD_STATED.coordinate),
   boardSide: integerRule(1, BOARD_STATED.boardSide),
   columns: integerRule(1, BOARD_STATED.columns),

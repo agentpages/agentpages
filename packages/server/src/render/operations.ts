@@ -38,7 +38,8 @@ export const pictureOf = async (renderer: Renderer, job: RenderJob): Promise<Out
   return rendered.kind === "picture" ? ok(rendered.picture) : refuse(REFUSALS[rendered.kind]);
 };
 
-const absent = (part: string, { parts }: Inspection): Refusal => ({
+/** A part that the page does not have, by what its view says it has. */
+export const absent = (part: string, { parts }: Pick<Inspection, "parts">): Refusal => ({
   error: "NotFound",
   message: parts.length === 0 ? `The page has no part ${part}, nor any other.` : `The page has no part ${part}. Its parts are ${parts.join(", ")}.`,
 });

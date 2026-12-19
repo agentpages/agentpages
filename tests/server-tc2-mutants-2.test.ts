@@ -59,14 +59,18 @@ describe("renderer print option", () => {
     return () => vi.useRealTimers();
   });
 
-  test("[RENDERER-1] [DOC-88] a print render passes print true to the render process", async () => {
+  test.each([
+    { name: "the page passes print true", asked: { print: "page" as const }, told: true },
+    { name: "what the view lays out passes the part", asked: { print: "view" as const, part: "s2" }, told: { part: "s2" } },
+    { name: "all that the view lays out passes no part", asked: { print: "view" as const }, told: {} },
+  ])("[RENDERER-1] [DOC-88] [VIEW-21] a print of $name to the render process", async ({ asked, told }) => {
     const child = fakeProcess();
     const renderer = createRenderer({ limits: LIMITS, address: () => "https://pages.test/print", start: () => child });
-    const rendered = renderer.render({ ...JOB, print: true });
+    const rendered = renderer.render({ ...JOB, ...asked });
     await pass();
     await succeed({ renderer, processes: [child] });
 
-    expect(child.got).toStrictEqual([{ address: "https://pages.test/print", settleTimeoutMs: 10_000, viewport: JOB.viewport, theme: "dark", y: 40, print: true }]);
+    expect(child.got).toStrictEqual([{ address: "https://pages.test/print", settleTimeoutMs: 10_000, viewport: JOB.viewport, theme: "dark", y: 40, print: told }]);
     await expect(rendered).resolves.toMatchObject({ kind: "picture", picture: PICTURE });
   });
 });

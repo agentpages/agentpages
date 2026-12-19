@@ -12,7 +12,7 @@ import { capabilityWith, type StoredPage } from "./stored-page.ts";
 type Denial = Parameters<typeof failed>[0];
 
 /** A view of a page in a real Store, as someone has it who may read or change the page. */
-export interface OpenView extends Pick<Mounted, "inspect"> {
+export interface OpenView extends Pick<Mounted, "inspect" | "print"> {
   element: HTMLElement;
   timers: ManualTimers;
   /** The methods that the Store fails at. A test changes them. */
@@ -147,7 +147,7 @@ export const openStoredView = async (stored: StoredPage, { mount, models, refuse
     kept.timers.advance(ms);
     await settled(underway);
   };
-  return { ...kept, inspect: (parts) => mounted.inspect(parts), answer: late.answer, pass };
+  return { ...kept, inspect: (parts) => mounted.inspect(parts), print: (asked) => mounted.print(asked), answer: late.answer, pass };
 };
 
 /** The one element that a selector finds. */

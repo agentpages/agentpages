@@ -127,6 +127,7 @@ With every remembered request the Store writes a note of when, in the same trans
 | `pipeline` | The steps of a request, shared by every operation, and the sweep |
 | `presence` | `presence_set`, and what a held request knows of the others |
 | `holds` | The requests that wait, and the limit of them |
+| `convert` | Files made of a page |
 | `pages`, `types`, `state`, `identity`, `files`, `comments`, `render` | The operations, and the keys and records of what they store |
 | `documents` | What `doc_edit` and `doc_read` answer, over `live` |
 | `decks` | What `deck_edit` and `deck_read` answer, over the `DeckEditor` |

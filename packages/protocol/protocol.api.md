@@ -2158,7 +2158,16 @@ export const MAX_INSPECTED = 100;
 export const MAX_LIMIT = 100;
 
 // @public
+export const MAX_LOSS_LENGTH = 1e3;
+
+// @public
 export const MAX_PART_SCALE = 4;
+
+// @public
+export const MAX_SHEET_SIDE = 4096;
+
+// @public
+export const MAX_SHEETS = 1e3;
 
 // @public
 export const MCP_APPS_VERSION = "2026-01-26";
@@ -2677,6 +2686,16 @@ export interface Present<T = JsonObject> {
 export interface Presented {
     // (undocumented)
     url: string;
+}
+
+// @public
+export interface Printout extends Pick<Inspection, "seq" | "parts"> {
+    losses: string[];
+    sheet: {
+        width: number;
+        height: number;
+    };
+    sheets: string[];
 }
 
 // @public
@@ -3364,6 +3383,11 @@ export interface ViewMethods {
         result: Inspection;
     };
     // (undocumented)
+    "agentpages/view/print": {
+        params: ViewPrintParams;
+        result: Printout;
+    };
+    // (undocumented)
     "agentpages/view/reveal": {
         params: ViewRevealParams;
         result: Empty;
@@ -3383,6 +3407,12 @@ export interface ViewportCheck {
 
 // @public
 export const viewportProblem: (input: ViewportCheck) => Problem | undefined;
+
+// @public
+export interface ViewPrintParams {
+    // (undocumented)
+    part?: string;
+}
 
 // @public
 export interface ViewRequest {

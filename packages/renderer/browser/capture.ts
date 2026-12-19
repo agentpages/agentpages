@@ -36,7 +36,7 @@ const cornerOf = ({ width, height, scale }: Clip): Clip => ({ x: 0, y: 0, width:
 export const capturing = async (browser: Browser, { page, print, viewport }: { page: Page } & Pick<Task, "print" | "viewport">): Promise<OpenPage["capture"]> => {
   const devtools = await page.context().newCDPSession(page);
   return async (part) => {
-    if (print) return { data: await printed(browser, (await devtools.send("Page.captureSnapshot")).data), size: viewport };
+    if (print !== undefined) return { data: await printed(browser, (await devtools.send("Page.captureSnapshot")).data), size: viewport };
     if (part) await enlarge(page, part);
     const { data } = await devtools.send("Page.captureScreenshot", { format: "png", ...(part && { clip: cornerOf(part) }) });
     return { data, size: sizeOf(Buffer.from(data, "base64")) };

@@ -6,11 +6,13 @@
 
 import { Inspection } from '@agentpages/protocol';
 import { Picture } from '@agentpages/server';
+import { Printout } from '@agentpages/protocol';
 import { Rendered } from '@agentpages/server';
 import { Renderer } from '@agentpages/server';
 import { RenderJob } from '@agentpages/server';
 import { Server } from 'node:http';
 import { Socket } from 'node:net';
+import { ViewPrintParams } from '@agentpages/protocol';
 
 // @public
 export interface Box {
@@ -69,6 +71,7 @@ export interface OpenPage {
         width: unknown;
         height: unknown;
     }>;
+    print(asked: ViewPrintParams): Promise<Printout | undefined>;
     scrollTo(y: number): Promise<unknown>;
     showBlock(id: string): Promise<Box | null>;
 }
@@ -115,7 +118,7 @@ export const takePicture: (page: OpenPage, input: Taking) => Promise<Taken | und
 // @public
 export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y" | "block" | "inspect"> {
     address: string;
-    print?: true;
+    print?: true | ViewPrintParams;
     // (undocumented)
     settleTimeoutMs: number;
 }
