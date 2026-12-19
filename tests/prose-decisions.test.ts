@@ -153,6 +153,15 @@ test("[PROSE-38] words that a restore brought back after a decision stay when an
   expect(linesOf(document).toSorted()).toStrictEqual(before.toSorted());
 });
 
+test.each([[true, ["st", "one 2"]], [false, ["last", "one two"]]])("[PROSE-38] two suggestions in two blocks, one of which another person moves meanwhile, are both decided (accepted: %s)", (accept, kept) => {
+  const document = writtenAs("one two\n\nlast");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.delete(5, 8).insert(5, schema.text("2"))]), by: ANN });
+  mergedAs(document, { update: suggesting(document, ["sugg2", ANN, (edit) => edit.delete(11, 13)]), by: ANN });
+  [moving(document), deciding(document, accept)].forEach((update) => { mergedInto(document, update); });
+
+  expect(linesOf(document)).toStrictEqual(kept);
+});
+
 /** The kinds of what a document says its letters do not have. */
 const overKindsIn = (document: Kept): unknown[] => [...spansOf(docFrom(proseModel.state(document))).values()].filter((entry) => isObject(entry) && entry.over !== undefined).map((entry) => isObject(entry) && entry.kind);
 
