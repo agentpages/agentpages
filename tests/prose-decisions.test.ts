@@ -1,9 +1,10 @@
-import { blocksIn, coversIn, decided, decisionWritten, proposed, proseModel, schema, TEXT } from "@agentpages/prose";
+import { blocksIn, coversIn, decided, decisionWritten, proposed, proseModel, schema, spansOf, TEXT } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import type { DocOp, LiveAuthor, LiveBrought } from "@agentpages/protocol";
 import { describe, expect, test } from "vitest";
 import { writeEdit } from "./support/body.ts";
+import { isObject } from "./support/json.ts";
 import { NAMES } from "./support/prose.ts";
 import { asking, blocksOf, changeIn, docFrom, doneBy, idsOf, type Kept, linesOf, mergedAs, mergedInto, readText, refusalOf, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 import { ANN, docOf, suggesting } from "./support/suggested.ts";
@@ -161,4 +162,16 @@ test("[PROSE-48] an agent's decision that takes as many bytes as one update may 
   const { length } = changeIn(worked(asking(document, accept))).update;
 
   expect([length - 1, length].map((most) => refusalOf(asking(document, accept, most)))).toMatchObject([{ code: "decision_too_large" }, "done"]);
+});
+
+/** The kinds of what a document says its letters do not have. */
+const overKindsIn = (document: Kept): unknown[] => [...spansOf(docFrom(proseModel.state(document))).values()].filter((entry) => isObject(entry) && entry.over !== undefined).map((entry) => isObject(entry) && entry.kind);
+
+test("[PROSE-34] [PROSE-38] a decision that takes away words with a thread says only of the suggestion that they go", () => {
+  const document = writtenAs(START);
+  save(document, worked(proseModel.edit(document, { by: ANN, maxUpdateBytes: MAX_UPDATE_BYTES, edit: { thread: "t1", anchor: { find: "Friday" }, names: NAMES } })).change);
+  save(document, worked(asking(document, { ops: [{ op: "delete", target: { find: " on Friday" } }], suggest: true })).change);
+  mergedInto(document, deciding(document, true));
+
+  expect(overKindsIn(document)).toStrictEqual(["del"]);
 });

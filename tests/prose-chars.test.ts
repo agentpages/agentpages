@@ -1,7 +1,7 @@
-import { blocksIn, type Commented, coversIn, hasMarker, lettersOn, proseModel, schema, TEXT } from "@agentpages/prose";
+import { blocksIn, type Commented, coversIn, hasMarker, lettersOn, proseModel, runsIn, schema, TEXT } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
-import type * as Y from "yjs";
+import * as Y from "yjs";
 import { NAMES } from "./support/prose.ts";
 import { docFrom, doneBy, type Kept, MAX_UPDATE_BYTES, mergedInto, refusalOf, save, worked, writtenAs } from "./support/prose-live.ts";
 import { ANN } from "./support/suggested.ts";
@@ -58,4 +58,18 @@ test("[PROSE-40] letters in the wrong order, of two blocks or cells, a marker wi
 
   expect(tried).toStrictEqual(Array.from(tried, () => ({ error: "InvalidParams", code: "not_inline", message: expect.stringContaining("one block") as unknown })));
   expect(refusalOf(byLetters(document, ["t", [one, one]]))).toMatchObject({ code: "char_gone", message: expect.stringContaining(one) as unknown });
+});
+
+/** How a browser names the marker that ends a table before the last block: by its id. */
+const endOf = (text: Y.Text): string => {
+  const { client, clock } = Y.createRelativePositionFromTypeIndex(text, (runsIn(text).at(-1)?.start ?? 0) - 1).item ?? Y.createID(0, 0);
+  return `${client.toString(36)}.${String(clock)}`;
+};
+
+test("[PROSE-40] a comment twice by the marker that ends a table is on the table", () => {
+  const document = writtenAs("| h1 | h2 |\n|---|---|\n| c1 | c2 |\n\nlast");
+  const end = endOf(shapeOf(document).text);
+  save(document, worked(byLetters(document, ["t1", [end, end]])).change);
+
+  expect(carrying(shapeOf(document).doc, "t1")).toStrictEqual([0]);
 });

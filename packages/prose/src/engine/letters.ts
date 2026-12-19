@@ -17,10 +17,7 @@ interface Place {
 const gone = (printed: string): Refused =>
   new Refused("char_gone", { message: `Letter ${printed} is not in the document any more: someone removed it. Choose the words again.` });
 
-const idOf = (printed: string): Y.ID => {
-  const dot = printed.indexOf(".");
-  return Y.createID(Number.parseInt(printed.slice(0, dot), 36), Number(printed.slice(dot + 1)));
-};
+const idOf = (printed: string): Y.ID => Y.createID(Number.parseInt(printed, 36), Number(printed.slice(printed.indexOf(".") + 1)));
 
 /** Where a letter is in the text, or the one that was written again of it. */
 const placeOf = (yjs: Y.Doc, printed: string): number => {
