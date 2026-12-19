@@ -4,7 +4,7 @@ import type { LiveAuthor } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { isObject } from "./support/json.ts";
-import { blocksOf, doneBy, type Kept, mergedAs, linesOf, refusalOf, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, type Kept, mergedAs, linesOf, refusalOf, writtenAs } from "./support/prose-live.ts";
 import { ANN, BEN, docOf, type Edit, suggesting } from "./support/suggested.ts";
 
 const typing: Edit = (edit) => edit.insert(2, schema.text("xy"));
@@ -61,6 +61,13 @@ test("[PROSE-36] [PROSE-38] someone else decides on a suggestion, and splits and
   ];
 
   expect(acts.map((update) => refusalOf(proseModel.merge(document, { update, by: BEN })))).toStrictEqual(["done", "done"]);
+});
+
+test.each([[true, "one tabwo"], [false, "one two"]])("[PROSE-36] [PROSE-38] what someone else decides of a suggestion holds (accept %s)", (accept, line) => {
+  const document = suggestedIn();
+  mergedAs(document, { update: doneBy(document, (text) => { const edit = docOf(text); decided(edit, { suggestion: "sugg1", accept }); decisionWritten(text, [[edit], {}]); }), by: BEN });
+
+  expect(linesOf(document)).toStrictEqual([line]);
 });
 
 /** What an editor sends that says what someone else proposed of the last letter or marker of a document too. */
@@ -177,4 +184,5 @@ test("[PROSE-36] what someone says again of letters, as their author proposed th
   mergedAs(document, { update: restating(document), by: BEN });
 
   expect(linesOf(document)).toStrictEqual(held);
+  expect(spansOf(docFrom(proseModel.state(document))).has("restated")).toBe(true);
 });
