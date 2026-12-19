@@ -24,7 +24,7 @@ export interface Proposing {
 
 /** Where a place of the edited document is in the suggestion: after what is kept right before it, or before that. */
 export const placeIn = ({ kept }: Pick<Proposing, "kept">, [pos, side]: [number, -1 | 1]): number =>
-  kept.reduce((place, { at, size }) => (at < pos || (at === pos && side === 1) ? place + size : place), pos);
+  kept.reduce((place, { at, size }) => (at > pos || (at === pos && side === -1) ? place : place + size), pos);
 
 const isOwn = (node: Node, by: AuthoredSuggestion): boolean => coversIn(node).some((cover) => cover.kind === "ins" && isBy(by)(cover));
 
