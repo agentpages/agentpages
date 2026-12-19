@@ -1,7 +1,8 @@
+import type { Transaction } from "prosemirror-state";
 import { expect, test } from "vitest";
 import { type Editor, MAX_UPDATE_BYTES, press, told } from "../support/doc-editor.ts";
 import { opened, type Page, read, saved } from "../support/doc-saves.ts";
-import { caretAfter, click } from "../support/doc-tables.ts";
+import { caretAfter, click, posOf } from "../support/doc-tables.ts";
 import { editedIn, type Kept, readText, writtenAs } from "../support/prose-live.ts";
 
 const row = (words: string): string => `| ${words} | x | y |`;
@@ -89,4 +90,31 @@ test("[LIVE-18] a row that is too large by itself is not moved, the person is to
   editor.view.dispatch(editor.view.state.tr.insertText("!"));
   expect([told(editor), await saved(page)]).toMatchObject(["", WHOLE]);
   expect(read(page.store)).toContain("top!");
+});
+
+/** The cell of some words, from where it starts to where it ends. */
+const cellOf = (editor: Editor, words: string): [number, number] => {
+  const at = editor.view.state.doc.resolve(posOf(editor, words));
+  const start = at.before(at.depth - 1);
+  return [start, start + at.node(at.depth - 1).nodeSize];
+};
+
+const cellRemoved = (editor: Editor): Transaction => editor.view.state.tr.delete(...cellOf(editor, "b"));
+
+const cellAdded = (editor: Editor): Transaction => {
+  const [start, end] = cellOf(editor, "b");
+  return editor.view.state.tr.insert(end, editor.view.state.doc.slice(start, end).content);
+};
+
+test.each([
+  { name: "loses a cell", act: cellRemoved },
+  { name: "gains a cell", act: cellAdded },
+])("[LIVE-18] a row that $name while it grows too large is not written, and the person is told", async ({ act }) => {
+  const page = opened(writtenAs("| top | x |\n|---|---|\n| a | b |"));
+  const start = both(page);
+  const { editor } = page;
+  editor.view.dispatch(act(editor).insertText("w".repeat(MAX_UPDATE_BYTES), posOf(editor, "a")));
+
+  expect(told(editor)).toMatch(/too large/u);
+  expect([both(page), (await saved(page)).saves]).toStrictEqual([start, 0]);
 });

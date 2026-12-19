@@ -1,7 +1,6 @@
 import type { DocContent } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
 import { parseMarkdown } from "../../markdown/parse.js";
-import { most } from "../../model/numbers.js";
 import { isKind, isTable, withAttrs } from "../../model/places.js";
 import { Refused } from "../../model/refusal.js";
 import { blocksFrom } from "../content.js";
@@ -14,13 +13,10 @@ const tableIn = (markdown: string): Node | undefined => {
   return only !== undefined && more.length === 0 && isTable(only) ? only : undefined;
 };
 
-const barsIn = (line: string): number => line.split(/(?<!\\)\|/u).length;
-
 /** Lines without a rule as the body of a pipe table. A line without bars is one cell. */
 const ruled = (markdown: string): string => {
   const lines = markdown.trim().split("\n").map((line) => line.trim()).map((line) => (line.startsWith("|") ? line : `| ${line} |`));
-  const width = most(lines.map(barsIn));
-  return [`${"|  ".repeat(width)}|`, `${"|---".repeat(width)}|`, ...lines].join("\n");
+  return ["|  |", "|---|", ...lines].join("\n");
 };
 
 const withoutEnd = (cells: readonly Node[]): Node[] => cells.slice(0, cells.findLastIndex((cell) => cell.textContent !== "") + 1);
