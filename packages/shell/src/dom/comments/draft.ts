@@ -12,8 +12,13 @@ export interface Drafting {
   action: string;
 }
 
+export interface DraftPart extends Part<Draft> {
+  /** Puts the viewer in the box. */
+  focus: () => void;
+}
+
 /** The box a viewer writes in, which sends what they wrote, or sends it to the agent as well. */
-export const createDraft = (make: Make, { shell, target, label, action }: Drafting): Part<Draft> => {
+export const createDraft = (make: Make, { shell, target, label, action }: Drafting): DraftPart => {
   const text = make("textarea", { attributes: { "aria-label": label, placeholder: label, rows: "1" } });
   text.required = true;
   const problem = createLive(make, "alert");
@@ -35,6 +40,9 @@ export const createDraft = (make: Make, { shell, target, label, action }: Drafti
       text.readOnly = draft.sending;
       form.setAttribute("aria-busy", String(draft.sending));
       problem.show(draft.problem);
+    },
+    focus: () => {
+      text.focus();
     },
   };
 };

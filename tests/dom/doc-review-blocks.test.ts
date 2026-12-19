@@ -27,9 +27,11 @@ test.each([
   host.tell({ open: [] });
   editor.view.dispatch(editor.view.state.tr.setSelection(NodeSelection.create(editor.view.state.doc, 0)));
   press(editor, "Ctrl-/");
+  const icon = [...editor.element.ownerDocument.querySelectorAll("button[aria-label='Comment on the block'] path")].map((path) => path.getAttribute("d"));
   click(editor, "Comment on the block");
   await answered(editor);
 
+  expect(icon).toStrictEqual(["M4 4h12v9H9l-4 3v-3H4z"]);
   expect(host.composed).toMatchObject([{ quote, anchor: { chars: [expect.any(String), expect.any(String)] } }]);
 });
 

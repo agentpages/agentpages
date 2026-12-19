@@ -346,7 +346,7 @@ export const lettersOn: (text: Y.Text, input: {
 export const lettersRead: (node: Node_2, input: {
     from: number;
     to: number;
-    names: DocNames;
+    names: Omit<DocNames, "me">;
 }) => string;
 
 // @public
@@ -551,7 +551,7 @@ export type VisualLanguage = (typeof VISUAL_LANGUAGES)[number];
 export const weightOf: (transaction: Y.Transaction) => number;
 
 // @public
-export const wholeRead: (node: Node_2, names: DocNames) => string;
+export const wholeRead: (node: Node_2, names: Omit<DocNames, "me">) => string;
 
 // @public
 export const withLines: (grid: Grid, lines: Lines) => Grid;

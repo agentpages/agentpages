@@ -33,13 +33,13 @@ const chosenOn = (state: EditorState): Commented | undefined => {
   return pos === undefined ? undefined : { pos };
 };
 
-const quoteOf = ({ doc }: EditorState, { on, names }: { on: Commented; names: DocNames }): string =>
+const quoteOf = ({ doc }: EditorState, { on, names }: { on: Commented; names: Omit<DocNames, "me"> }): string =>
   "from" in on ? lettersRead(doc, { ...on, names }) : wholeRead(doc.nodeAt(on.pos) ?? doc, names);
 
 /** The text of an editor, what its chips name, and what to comment on when that is not what is selected. */
 interface Choosing {
   text: Y.Text;
-  names: DocNames;
+  names: Omit<DocNames, "me">;
   on?: Commented | undefined;
 }
 

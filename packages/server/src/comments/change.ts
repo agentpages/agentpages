@@ -34,7 +34,7 @@ const waiting = (thread: Thread, { sent, answered }: { sent: boolean; answered: 
 };
 
 /** Whether a viewer sends what they write to the agent. Only a host operation has `to`. */
-export const isSent = (params: object): boolean => "to" in params && params.to === "agent";
+export const isSent = (params: object): boolean => "to" in params;
 
 /**
  * Section 5.4 of the spec: one more entry, on a thread that is open again. An `opId` that is an entry already is

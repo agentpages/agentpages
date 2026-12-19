@@ -42,6 +42,7 @@ test("[DOC-58] [VIEW-11] a person comments on the cell of the caret, from the me
   host.tell({ open: [] });
   caretAfter(editor, "d");
   click(editor, "Row menu");
+  const icon = [...editor.element.ownerDocument.querySelectorAll("button[aria-label='Comment on the cell'] path")].map((path) => path.getAttribute("d"));
   click(editor, "Comment on the cell");
   press(editor, "Ctrl-Alt-m");
   await answered(editor);
@@ -50,6 +51,7 @@ test("[DOC-58] [VIEW-11] a person comments on the cell of the caret, from the me
   expect(fromMenu?.quote).toBe("d");
   expect(fromMenu?.anchor.chars[0]).toBe(fromMenu?.anchor.chars[1]);
   expect(fromKeys).toStrictEqual(fromMenu);
+  expect(icon).toStrictEqual(["M4 4h12v9H9l-4 3v-3H4z"]);
 });
 
 /** An editor of "We ship", whose person suggests " soon" after that. */

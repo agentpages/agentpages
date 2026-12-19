@@ -170,3 +170,10 @@ export const draftIn = ({ page: shown }: Screen, target: DraftTarget): unknown =
 /** The operations that were not a listing, with their inputs. */
 export const changes = ({ hosts }: ShellSubject): [string, unknown][] =>
   hosts.filter(({ operation }) => operation !== "comments_list").map(({ operation, input }) => [operation, input]);
+
+/** Writes `text` in the draft of `target` and sends it. */
+export const sendDraft = async (subject: ShellSubject, [target, text]: [DraftTarget, string]): Promise<void> => {
+  subject.shell.write(target, text);
+  subject.shell.send(target);
+  await settle();
+};

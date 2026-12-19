@@ -3,7 +3,7 @@ import type { DraftTarget } from "@agentpages/shell";
 import { expect, test } from "vitest";
 import { failed, gate, inTurn, LINK, settle, UNKNOWN } from "./support/host.ts";
 import { isObject } from "./support/json.ts";
-import { changes, draftIn, FIRST, listed, result, SECOND, type ShellSubject, shellSubject, thread } from "./support/shell.ts";
+import { changes, draftIn, FIRST, sendDraft as write, listed, result, SECOND, type ShellSubject, shellSubject, thread } from "./support/shell.ts";
 
 const RETENTION_MS = 3_600_000;
 
@@ -26,11 +26,6 @@ const threadsOf = ({ screen }: ShellSubject): unknown => screen().page?.comments
 
 const opIds = (subject: ShellSubject): unknown[] => changes(subject).map(([, input]) => isObject(input) && input.opId);
 
-const write = async (subject: ShellSubject, [target, text]: [DraftTarget, string]): Promise<void> => {
-  subject.shell.write(target, text);
-  subject.shell.send(target);
-  await settle();
-};
 
 /** A shell that just failed to send a draft. */
 const failedToSend = async (target: DraftTarget, answer = failed("Unavailable")): Promise<ShellSubject> => {

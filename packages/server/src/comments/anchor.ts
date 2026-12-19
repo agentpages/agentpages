@@ -15,8 +15,6 @@ interface Anchoring {
 /** Where a thread is on a document: the words its anchor names carry its mark, put on in the same transaction. */
 type Placed = Pick<Thread, "quote" | "anchor">;
 
-const quoteOf = (answer: unknown): string => (typeof answer === "object" && answer !== null && "quote" in answer ? String(answer.quote) : "");
-
 /** What cannot be sent together. */
 const wrongIn = ({ tab, anchor, quote }: Anchoring): string | undefined => {
   if (anchor === undefined) return tab === undefined ? undefined : "`tab` is where the `anchor` is: send both, or neither.";
@@ -30,11 +28,11 @@ export const placed = async (tx: Tx, context: Context<Anchoring, Page>): Promise
   if (wrong !== undefined) return refuse({ error: "InvalidParams", message: wrong });
   if (anchor === undefined) return ok(quote === undefined ? {} : { quote });
   const limits = context.deps.capability.state;
+  if (limits === undefined) return refuse({ error: "InvalidParams", message: "This Store keeps no documents." });
   const text = await tabOf(tx, { deps: context.deps, page: context.target, tab: tab ?? MAIN });
   if (!text.ok) return text;
-  if (limits === undefined) return refuse({ error: "InvalidParams", message: "This Store keeps no documents." });
   const { named, names } = text.value;
   const made = await edited(tx, { context, limits, named, edit: { thread: context.params.opId, anchor, names } satisfies DocCommenting });
-  return made.ok ? ok({ quote: quoteOf(made.value.answer), anchor: named }) : made;
+  return made.ok ? ok(Object.assign({}, made.value.answer, { anchor: named })) : made;
 };
 

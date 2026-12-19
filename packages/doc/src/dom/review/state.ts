@@ -8,7 +8,7 @@ export interface ThreadPorts {
   compose: (chosen: CommentsCompose) => void;
   select: (threadId: string) => void;
   /** What the chips of the document name now. */
-  names: () => DocNames;
+  names: () => Omit<DocNames, "me">;
   /** What the host last said of the threads. */
   told: () => ViewThreads | undefined;
 }

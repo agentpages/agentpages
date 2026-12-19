@@ -34,18 +34,17 @@ export const createModel = (ports: ShellPorts): Model => {
       ...(page && { page: { ...page, comments: comments.screen() } }),
     };
   };
-  const told = { threads: "" };
+  let told: string | undefined;
   /** Tells the view of the threads on its words when that changed, or when it is another view. */
   const tellView = (embedded: Embedded | undefined, isNew: boolean): void => {
     const threads = comments.inView();
-    if (embedded === undefined || (!isNew && JSON.stringify(threads) === told.threads)) return;
-    told.threads = JSON.stringify(threads);
+    if (embedded === undefined || (!isNew && JSON.stringify(threads) === told)) return;
+    told = JSON.stringify(threads);
     embedded.threads(threads);
   };
   const change = (changed: Partial<State>): void => {
-    const isNew = changed.embedded !== undefined && changed.embedded !== state.embedded;
     Object.assign(state, changed);
-    tellView(state.embedded, isNew);
+    tellView(state.embedded, changed.embedded !== undefined);
     ports.show(screen());
   };
   const comments = createComments(ports, {

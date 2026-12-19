@@ -1,6 +1,6 @@
 import type { Author } from "@agentpages/prose";
 import type { Identity, Threads } from "@agentpages/client";
-import type { DocNames, ViewThreads } from "@agentpages/protocol";
+import type { ViewThreads } from "@agentpages/protocol";
 import type { EditorView } from "prosemirror-view";
 import type { DocSession, DocStatus } from "../../session/types.js";
 import type { Shelf } from "../../shelf/shelf.js";
@@ -38,14 +38,9 @@ interface Reviewed {
   tabs: () => OpenTab;
 }
 
-const namesFor = (shelf: Shelf): DocNames => {
-  const { viewer, ...names } = shelf.names();
-  return { ...names, me: viewer?.id ?? "" };
-};
-
 /** Section 4.8 of the spec: the editor tells the host of the letters a person comments on, and of their tab, once they are saved. */
 const commentingOf = (threads: Threads, { shelf, tabs, heard }: Pick<Reviewed, "shelf" | "tabs"> & { heard: Heard }): ThreadPorts => ({
-  names: () => namesFor(shelf),
+  names: () => shelf.names(),
   told: () => heard.threads,
   compose: (chosen) => {
     const tab = tabs().tab();
@@ -60,7 +55,7 @@ const authorOf = (identity: Identity | undefined): (() => Promise<Author | undef
   identity &&
   (async () => {
     const got = await identity.get();
-    return got.ok && got.value !== null ? { id: got.value.id, ...(got.value.name === undefined ? {} : { name: got.value.name }) } : undefined;
+    return got.ok ? (got.value ?? undefined) : undefined;
   });
 
 /** What the host last said of the threads, for an editor that opens a document after it said it. */

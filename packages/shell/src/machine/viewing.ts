@@ -21,7 +21,7 @@ const ask = async ({ link, url, id, wait }: ShellPorts, { live, versions }: Open
 /** Does what the page says of its threads: they changed, the viewer chose words for a new one, or chose one. */
 const commentsHeard = (comments: Model["comments"], event: Extract<HostEvent, { kind: "comments" | "compose" | "select" }>): void => {
   if (event.kind === "comments") comments.list();
-  else if (event.kind === "compose") comments.compose({ anchor: event.anchor, quote: event.quote, ...(event.tab !== undefined && { tab: event.tab }) });
+  else if (event.kind === "compose") comments.compose(event);
   else comments.select(event.threadId);
 };
 

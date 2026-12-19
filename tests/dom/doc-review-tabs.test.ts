@@ -27,25 +27,47 @@ const reviewing = async (): Promise<Desk> => {
   return { doc, host, person };
 };
 
+/** Comments on the first block of the tab the person is at. */
+const commentOnFirstBlock = async ({ doc, person: { opened } }: Omit<Desk, "host">): Promise<void> => {
+  opened.view.dispatch(opened.view.state.tr.setSelection(NodeSelection.create(opened.view.state.doc, 0)));
+  press(opened, "Ctrl-Alt-m");
+  await doc.rest();
+};
+
 test("[VIEW-11] [COMMENTS-17] a person who comments in a tab tells the host which one it is", async () => {
-  const { doc, host, person } = await reviewing();
-  openTab(person, SECOND);
-  await doc.rest();
-  const { view } = person.opened;
-  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
-  press(person.opened, "Ctrl-Alt-m");
-  await doc.rest();
+  const desk = await reviewing();
+  openTab(desk.person, SECOND);
+  await desk.doc.rest();
+  await commentOnFirstBlock(desk);
+  const { host } = desk;
 
   expect(host.composed).toMatchObject([{ quote: "We ship", tab: SECOND }]);
 });
 
-test("[VIEW-10] a thread that is chosen in another tab opens that tab", async () => {
+test("[VIEW-10] a thread that is newly chosen in another tab opens that tab, and only then", async () => {
   const { doc, host, person } = await reviewing();
   const before = tabShown(person.opened);
   host.tell({ open: ["t9"], selected: "t9", tab: SECOND });
   await doc.rest();
+  const shown = tabShown(person.opened);
+  openTab(person, "main");
+  await doc.rest();
+  host.tell({ open: ["t9", "t10"], selected: "t9", tab: SECOND });
+  host.tell({ open: ["t9"], tab: SECOND });
+  await doc.rest();
 
-  expect([before, tabShown(person.opened)]).toStrictEqual(["Tab 1", "Budget"]);
+  expect([before, shown, tabShown(person.opened)]).toStrictEqual(["Tab 1", "Budget", "Tab 1"]);
+});
+
+test("[VIEW-11] a comment on a chip of a tab quotes the name of the tab", async () => {
+  const host = hostThreads();
+  const { doc, person } = await withTwoTabs({ threads: host.threads });
+  await asAgent(doc, docEdit(7000, atEnd(`See :tab[Budget]{id=${SECOND}}`)));
+  await doc.rest();
+  host.tell({ open: [] });
+  await commentOnFirstBlock({ doc, person });
+
+  expect(host.composed).toMatchObject([{ quote: "See Budget" }]);
 });
 
 test("[DOC-67] a person who suggests still suggests in the next tab they open, and an agent reads whose it is", async () => {
