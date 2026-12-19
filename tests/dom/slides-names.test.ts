@@ -64,7 +64,13 @@ test("[SLIDE-28] the slide, the buttons and the messages have names and roles", 
           path d="M6 4v12l10-6z"
       button type="button" class="leave" title="Leave the show (Esc)" aria-label="Leave the show (Esc)"
         svg viewBox="0 0 20 20" aria-hidden="true"
-          path d="M5 5l10 10M15 5 5 15""
+          path d="M5 5l10 10M15 5 5 15"
+      details class="downloads"
+        summary Download
+        div role="group" aria-label="Download"
+          button type="button" PDF
+          button type="button" PDF with notes
+          button type="button" PNG"
   `);
   expect(partOf(deck, ".said, .status")).toMatchInlineSnapshot(`
     "p class="said" aria-live="polite"

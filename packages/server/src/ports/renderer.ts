@@ -12,15 +12,18 @@ export interface RenderJob extends Required<Omit<RenderInput, "block" | "part">>
   version: number;
   /** The part of the page to open, which the fragment of its address names. */
   part?: string;
-  /** A PDF in place of the picture: of the page as it is, or of the sheets that its view lays out (section 4.5). */
-  print?: "page" | "view";
+  /** A file in place of the picture: a PDF of the page as it is, or a file of the sheets that its view lays out (section 4.5). */
+  print?: "page" | SheetsFile;
 }
+
+/** A file of the sheets that a view lays out: a PDF, with notes or without, or a ZIP of a PNG of each. */
+export type SheetsFile = { as: "pdf"; notes?: true } | { as: "png" };
 
 /** What went wrong in a page, whatever it looks like. */
 export type PageProblem = Exclude<Diagnostic, LayoutFinding>;
 
 export interface Picture {
-  /** The PNG, or the PDF, as base64. */
+  /** The PNG, or the file, as base64. */
   data: string;
   /** The size of the PNG, or of the window that the PDF was printed from. */
   size: { width: number; height: number };

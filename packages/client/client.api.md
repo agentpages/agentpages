@@ -182,6 +182,12 @@ export interface Presence<T extends JsonObject> {
 // @public
 export type PresenceOf = <T extends JsonObject>(read: (data: JsonObject) => T | undefined) => Presence<T>;
 
+// @public
+export const reasonOf: (fault: Fault) => string;
+
+// @public
+export const saveDownload: (input: Download, name: string) => string;
+
 // @public (undocumented)
 export interface State {
     commit(commit: {

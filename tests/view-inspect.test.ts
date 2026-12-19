@@ -79,23 +79,23 @@ test("[VIEW-20] a view answers print with how it laid its page out", async () =>
     },
   });
 
-  expect(await host.ask(PRINT, { part: "s1" })).toMatchObject({ result: PRINTOUT });
-  expect(asked).toStrictEqual([{ part: "s1" }]);
+  expect(await host.ask(PRINT, { as: "pdf", notes: true })).toMatchObject({ result: PRINTOUT });
+  expect(asked).toStrictEqual([{ as: "pdf", notes: true }]);
 });
 
-test("[VIEW-20] a view refuses a part that is no id, and one that lays out nothing knows no such method", async () => {
+test("[VIEW-20] a view refuses what is no file it can make, and one that lays out nothing knows no such method", async () => {
   const [able, unable] = [await connected(undefined, { print: () => Promise.resolve(PRINTOUT) }), await connected()];
 
-  expect(await able.host.ask(PRINT, { part: "s 1" })).toMatchObject({ error: { code: ERRORS.InvalidParams.code, message: "part must be an id, or left out." } });
-  expect(await unable.host.ask(PRINT, {})).toMatchObject({ error: { code: METHOD_NOT_FOUND } });
+  expect(await able.host.ask(PRINT, { as: "pptx" })).toMatchObject({ error: { code: ERRORS.InvalidParams.code, message: "as must be pdf or png, part an id, and notes, for a pdf only, true." } });
+  expect(await unable.host.ask(PRINT, { as: "pdf" })).toMatchObject({ error: { code: METHOD_NOT_FOUND } });
 });
 
 test("[VIEW-20] a host asks a view to lay its page out once it is initialized", async () => {
   const { mounted, view } = subject();
-  const printing = mounted.print({ part: "s1" });
+  const printing = mounted.print({ as: "png", part: "s1" });
   const asked = await firstAsked(view);
   await view.send({ jsonrpc: "2.0", id: idOf(asked), result: PRINTOUT });
 
-  expect(asked).toStrictEqual({ jsonrpc: "2.0", id: idOf(asked), method: PRINT, params: { part: "s1" } });
+  expect(asked).toStrictEqual({ jsonrpc: "2.0", id: idOf(asked), method: PRINT, params: { as: "png", part: "s1" } });
   expect(await printing).toStrictEqual(PRINTOUT);
 });
