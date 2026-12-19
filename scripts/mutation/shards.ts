@@ -49,7 +49,7 @@ const costOf = (scope: Scope, { source, its }: { source: string; its: Outcome[] 
 };
 
 /** What a run takes on the clock for each millisecond of tests, as the large runs that memory holds measured it. */
-export const wallPerMs = (runs: Run[]): number => {
+const wallPerMs = (runs: Run[]): number => {
   const large = runs.filter(({ ms }) => ms >= LARGE_RUN_MS);
   return large.length === 0 ? WALL_PER_MS : large.reduce((sum, { wallMs }) => sum + wallMs, 0) / large.reduce((sum, { ms }) => sum + ms, 0);
 };
