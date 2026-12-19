@@ -24,7 +24,14 @@ const paramsOf = (requests: Heard[]): unknown[] => requests.map((request) => req
 test("[REL-14] a view lists every page of every followed collection, then follows from the smallest seq any list returned", async () => {
   const { host, state } = await withState();
   const { follower, told } = recorder();
-  state.follow({ scope: "viewer", collections: ["tasks", "labels"] }, follower);
+  const from: number[] = [];
+  state.follow({ scope: "viewer", collections: ["tasks", "labels"] }, {
+    ...follower,
+    reset: (documents, seq) => {
+      from.push(seq);
+      follower.reset(documents, seq);
+    },
+  });
   const lists = [
     await host.answer(LIST, { documents: [doc("a", 1)], seq: 7, nextCursor: "next" }),
     await host.answer(LIST, { documents: [doc("labels/x", 3)], seq: 9 }),
@@ -40,7 +47,7 @@ test("[REL-14] a view lists every page of every followed collection, then follow
     { scope: "viewer", collection: "tasks", cursor: "next" },
   ]);
   expect(before).toStrictEqual([["reset", ["tasks/a@1", "tasks/b@2", "labels/x@3"]]]);
-  expect(commits.params).toStrictEqual({ scope: "viewer", since: 6 });
+  expect([from, commits.params]).toStrictEqual([[6], { scope: "viewer", since: 6 }]);
   expect(await host.unread()).toStrictEqual([]);
   expect(told).toStrictEqual([...before, ["current", true]]);
 });

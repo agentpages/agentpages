@@ -27,7 +27,7 @@ interface PageToStore {
 export const capabilityWith = (models: Iterable<string>) => ({
   ...ADVERTISED,
   limits: { ...ADVERTISED.limits, maxSchemaBytes: 100_000, syncIntervalMs: 5000 },
-  state: { maxDocumentBytes: 1_000_000, maxUpdateBytes: 1_000_000, maxLiveBytes: 10_000_000, maxOpsPerCommit: 100, liveChanges: true, models: [...models] },
+  state: { maxDocumentBytes: 1_000_000, maxUpdateBytes: 1_000_000, maxLiveBytes: 10_000_000, maxOpsPerCommit: 1000, liveChanges: true, models: [...models] },
   files: { maxFileBytes: 100_000 },
 });
 

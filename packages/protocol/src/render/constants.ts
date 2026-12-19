@@ -15,4 +15,4 @@ export const BLOCK_ATTRIBUTE = "data-block";
 export const MAX_PART_SCALE = 4;
 
 /** What a render shows when its input does not say. */
-export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId" | "block">> = { viewport: { width: 1280, height: 800 }, theme: "light", y: 0 };
+export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId" | "block" | "part">> = { viewport: { width: 1280, height: 800 }, theme: "light", y: 0 };

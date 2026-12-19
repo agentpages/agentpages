@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { answered, message, pass, requestTo, taking, watched } from "./support/render-page.ts";
+import { answered, message, pass, requestTo, saying, taking, watched } from "./support/render-page.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -60,6 +60,31 @@ test("[RENDER-12] a picture of a page that does not settle is taken all the same
 
   expect(early).toBe(false);
   await expect(picture).resolves.toMatchObject({ picture: { settled: false, data: "UE5H" } });
+});
+
+const INSPECTION = { seq: 3, parts: ["s1", "s2"], reports: [{ part: "s2", findings: [], truncated: false }] };
+
+test("[RENDER-32] a picture of a part is taken at once when the view has answered, with what it said", async () => {
+  const { calls, picture } = taking({ inspect: saying(INSPECTION) }, { inspect: ["s2"] });
+  await pass(0);
+
+  expect(calls).toStrictEqual(["loaded", "inspect s2", "scrollTo 0", "capture", "measure"]);
+  await expect(picture).resolves.toMatchObject({ picture: { settled: true, data: "UE5H", inspection: INSPECTION } });
+});
+
+test("[RENDER-31] a picture says nothing of the parts of a page whose view has none", async () => {
+  const { picture } = taking({}, { inspect: ["s2"] });
+  await pass(0);
+
+  expect(await picture).toStrictEqual({ kind: "picture", picture: { data: "UE5H", size: { width: 800, height: 600 }, settled: true, page: { width: 800, height: 2000 }, diagnostics: [], diagnosticsTruncated: false } });
+});
+
+test("[RENDER-32] there is no picture of a part that the view did not show in time", async () => {
+  const { calls, picture } = taking({ inspect: () => new Promise(() => {}) }, { inspect: ["s2"] });
+  await pass(10_000);
+
+  await expect(picture).resolves.toBeUndefined();
+  expect(calls).toStrictEqual(["loaded", "inspect s2"]);
 });
 
 test("[RENDER-12] a picture of a page whose fonts never load is taken all the same", async () => {

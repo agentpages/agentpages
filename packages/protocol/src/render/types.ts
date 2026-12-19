@@ -1,3 +1,5 @@
+import type { LayoutFinding } from "../findings/types.js";
+
 /** A part of a rectangle, each number a share of its width or its height from 0 to 1. */
 export interface RenderCrop {
   x: number;
@@ -14,6 +16,7 @@ export interface RenderBlock {
 
 export interface RenderInput {
   pageId: string;
+  part?: string;
   viewport?: { width: number; height: number };
   theme?: "light" | "dark";
   y?: number;
@@ -32,4 +35,5 @@ export interface RenderResult {
 
 export type Diagnostic =
   | { kind: "script-error"; message: string }
-  | { kind: "request-failed"; url: string; reason: "csp" | "network" | "http"; status?: number };
+  | { kind: "request-failed"; url: string; reason: "csp" | "network" | "http"; status?: number }
+  | LayoutFinding;

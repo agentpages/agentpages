@@ -12,6 +12,8 @@ export interface DeckEditResult {
   /** A line for each slide and element that is new, changed or gone. */
   text: string;
   notices: string[];
+  /** What looks wrong on the slides that the edit made or changed, or why nobody looked. Absent when nothing does. */
+  layout?: string;
 }
 
 export interface DeckReadParams {

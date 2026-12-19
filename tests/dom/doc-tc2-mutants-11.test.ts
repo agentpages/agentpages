@@ -41,7 +41,7 @@ const mountSlash = async (opts: { docs?: Document[]; viewer?: Viewer } = {}): Pr
       merge: () => Promise.resolve(COMMIT_RES),
       follow: (to) => { liveFollower = to; return () => {}; },
     }),
-    follow: (_spec, to) => { to.reset(opts.docs ?? []); to.current(true); return () => {}; },
+    follow: (_spec, to) => { to.reset(opts.docs ?? [], 0); to.current(true); return () => {}; },
     commit: ({ ops }) => { commits.push([...ops]); return Promise.resolve(COMMIT_RES); },
     limits: { maxUpdateBytes: 65_536, maxDocumentBytes: 1024, maxLiveBytes: 1_000_000, maxOpsPerCommit: 10, liveChanges: true, models: [] },
     get: unusedCall,
