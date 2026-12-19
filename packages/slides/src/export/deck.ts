@@ -8,25 +8,32 @@ import { background } from "./paint.js";
 import { slideStyles } from "./styles.js";
 import { Palette } from "./theme.js";
 
-/** A snapshot of the slides in viewer order and the files they refer to. */
-export interface PptxDeck {
+/** A slide of a deck to write, by its id. */
+export interface PptxSlideRef {
+  id: string;
+  isSkipped?: boolean;
+}
+
+/** A snapshot of the slides in viewer order, what each holds, and the files they refer to. */
+export interface PptxDeck<S extends PptxSlideRef = PptxSlideRef> {
   canvas: { width: number; height: number };
   theme: Theme;
-  slides: readonly { id: string; isSkipped?: boolean }[];
-  slide: (id: string) => { slide: HtmlSlide["slide"]; contents: ReadonlyMap<string, ElementContent>; notes?: HtmlSlide["notes"] };
+  slides: readonly S[];
+  slide: (one: S) => { slide: HtmlSlide["slide"]; contents: ReadonlyMap<string, ElementContent>; notes?: HtmlSlide["notes"] };
   files?: Pick<Files, "get">;
 }
 
-interface ExportContext {
-  deck: PptxDeck;
+interface ExportContext<S extends PptxSlideRef> {
+  deck: PptxDeck<S>;
   images: StillImages;
   notices: PptxNotice[];
   palette: Palette;
 }
 
-const measure = async ({ id, isSkipped }: PptxDeck["slides"][number], { deck, images, notices, palette }: ExportContext): Promise<LaidOutSlide> => {
+const measure = async <S extends PptxSlideRef>(one: S, { deck, images, notices, palette }: ExportContext<S>): Promise<LaidOutSlide> => {
+  const { id, isSkipped } = one;
   const { theme, canvas } = deck;
-  const { slide, contents, notes } = deck.slide(id);
+  const { slide, contents, notes } = deck.slide(one);
   const view = new SlideView();
   const { element } = view;
   element.style.cssText = `position:fixed;inset:0 auto auto 0;transform:none;contain:strict;pointer-events:none;opacity:0;width:${String(canvas.width)}px;height:${String(canvas.height)}px`;
@@ -55,7 +62,7 @@ const measure = async ({ id, isSkipped }: PptxDeck["slides"][number], { deck, im
 };
 
 /** Draws a snapshot at its canvas size and writes an editable PowerPoint presentation. */
-export const pptxOf = async (deck: PptxDeck): Promise<PowerPointFile> => {
+export const pptxOf = async <S extends PptxSlideRef>(deck: PptxDeck<S>): Promise<PowerPointFile> => {
   const images = new StillImages(deck.files);
   const notices: PptxNotice[] = [];
   const palette = new Palette(deck.theme);

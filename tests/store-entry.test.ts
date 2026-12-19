@@ -109,7 +109,7 @@ test("[REL-30] a repeat with the same params gets its first result before the li
   expect(others.map((answer) => errorOf(answer))).toStrictEqual(["LimitExceeded", "LimitExceeded"]);
 });
 
-const TO_THE_VIEW = ["agentpages/view/reveal", "agentpages/view/inspect", "agentpages/view/print", "agentpages/state/committed"];
+const TO_THE_VIEW = ["agentpages/view/reveal", "agentpages/view/inspect", "agentpages/view/print", "agentpages/view/export", "agentpages/state/committed"];
 
 test("[SERVER-7] a tool, host operation or view method the Store does not have is the JSON-RPC method not found", async () => {
   const target = world();

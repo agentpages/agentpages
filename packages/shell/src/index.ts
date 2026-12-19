@@ -1,4 +1,5 @@
 export { mountShell } from "./dom/mount.js";
+export type { RenderView } from "./dom/frame.js";
 export { mountRender, RENDER_SCHEME } from "./dom/render.js";
 export { mountSignin } from "./dom/signin.js";
 export { httpLink, type Http } from "./link/http.js";

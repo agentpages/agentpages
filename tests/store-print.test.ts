@@ -1,4 +1,4 @@
-import type { Answer, Printout } from "@agentpages/protocol";
+import { type Answer, DECK_EXPORTS, type Printout } from "@agentpages/protocol";
 import { slidesType } from "@agentpages/slides";
 import { expect, test } from "vitest";
 import { type FakeRenderer, PICTURE, rendererOf, type Shown } from "./support/renderer.ts";
@@ -46,6 +46,21 @@ test("[FILES-15] notes are of a pdf only, and a page whose view lays out nothing
     { error: "InvalidParams", message: "notes: only a pdf has notes. Ask for format pdf, or leave notes out." },
     { error: "InvalidParams", message: "format: png is a file of the sheets that a view lays out, and this page has none. Ask for pdf." },
   ]);
+});
+
+test("[FILES-15] [DECK-108] a deck is a PowerPoint file that its view makes in the renderer, which says what the file lacks", async () => {
+  const losses = ["Element opacity: slide 1 (s1)."];
+  const { answer, jobs } = await exporting({ ...PICTURE, data: "UEsDBA==", losses }, { format: "pptx", part: "s1" });
+
+  expect(jobs).toMatchObject([{ pageId: PAGE, export: "pptx", part: "s1" }]);
+  expect(jobs[0]?.print).toBeUndefined();
+  expect(answer).toMatchObject({ kind: "result", result: { file: { mimeType: DECK_EXPORTS.pptx.mimeType, size: 4 }, losses } });
+});
+
+test("[FILES-15] a view that makes no file leaves none, and says what to check", async () => {
+  const { answer } = await exporting(PICTURE, { format: "pptx" });
+
+  expect(failureOf(answer)).toMatchObject({ error: "Unavailable", message: "The view of this page made no file of it: it took too long, or the page has no such part. Check `part`, and repeat the call." });
 });
 
 test("[DECK-97] there is no file of a deck that shows nothing, of a slide that is not there, or of a part of a view that lays out none", async () => {

@@ -1,4 +1,4 @@
-import { BLOCK_ATTRIBUTE, type Inspection, type Printout, type ViewPrintParams } from "@agentpages/protocol";
+import { BLOCK_ATTRIBUTE, type Inspection, type Printout, type ViewExportParams, type ViewExportResult, type ViewPrintParams } from "@agentpages/protocol";
 import { OPENING_MARK, type OpenPage, type Report, startProxy, takePicture, type Task, watchPage } from "@agentpages/renderer";
 import { lookup } from "node:dns/promises";
 import { once } from "node:events";
@@ -13,6 +13,7 @@ declare global {
   /** What the document that frames the page has for the process of a render. */
   var inspectPage: (parts: string[]) => Promise<Inspection | undefined>;
   var printPage: (asked: ViewPrintParams) => Promise<Printout | undefined>;
+  var exportPage: (asked: ViewExportParams) => Promise<ViewExportResult | undefined>;
 }
 
 interface Parent {
@@ -119,6 +120,7 @@ const render = async (browser: Browser, task: Task): Promise<void> => {
         await painted(root);
         return printout;
       },
+      export: (asked) => page.evaluate((wanted) => exportPage(wanted), asked),
       scrollTo: (y) => root.evaluate((_, top) => { scrollTo({ top, behavior: "instant" }); }, y),
       measure: () => root.evaluate(({ scrollWidth, scrollHeight }) => ({ width: scrollWidth, height: scrollHeight })),
       showBlock: showingBlocks(page, task.viewport),

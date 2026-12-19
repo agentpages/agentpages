@@ -25,6 +25,16 @@ interface Running {
 /** What a process prints: the page as it is, or as its view lays out the part of the job, or all of it. */
 const printOf = ({ print, part }: RenderJob): NonNullable<Task["print"]> => (print === "page" || print === undefined ? true : { ...print, ...(part !== undefined && { part }) });
 
+/** What a process is asked of the page beside its picture: to inspect parts, to print it, or to have its view make a file. */
+const askedOf = (job: RenderJob): Pick<Task, "inspect" | "print" | "export"> => {
+  const { inspect, print, part, export: format } = job;
+  return {
+    ...(inspect && { inspect }),
+    ...(print !== undefined && { print: printOf(job) }),
+    ...(format !== undefined && { export: { format, ...(part !== undefined && { part }) } }),
+  };
+};
+
 /** A renderer that gives each render a process and a browser of its own. */
 export const createRenderer = ({ limits, address, start }: RendererOptions): ClosableRenderer => {
   const state: { closed?: true; running?: Running } = {};
@@ -32,9 +42,9 @@ export const createRenderer = ({ limits, address, start }: RendererOptions): Clo
     limits,
     render: async (job) => {
       if (state.closed) throw new Error("The renderer is closed.");
-      const { viewport, theme, y, block, inspect, print } = job;
+      const { viewport, theme, y, block } = job;
       const child = start();
-      const outcome = run(child, { address: address(job), settleTimeoutMs: limits.settleTimeoutMs, viewport, theme, y, ...(block && { block }), ...(inspect && { inspect }), ...(print !== undefined && { print: printOf(job) }) });
+      const outcome = run(child, { address: address(job), settleTimeoutMs: limits.settleTimeoutMs, viewport, theme, y, ...(block && { block }), ...askedOf(job) });
       const over = outcome.catch(() => {});
       state.running = { child, over };
       await over;

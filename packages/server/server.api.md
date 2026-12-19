@@ -150,6 +150,7 @@ export interface Picture {
     // (undocumented)
     diagnosticsTruncated: boolean;
     inspection?: Inspection;
+    losses?: string[];
     page: {
         width: number;
         height: number;
@@ -254,6 +255,7 @@ export interface Renderer {
 // @public
 export interface RenderJob extends Required<Omit<RenderInput, "block" | "part">> {
     block?: RenderBlock;
+    export?: string;
     inspect?: string[];
     part?: string;
     print?: "page" | SheetsFile;
