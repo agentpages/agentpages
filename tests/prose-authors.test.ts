@@ -40,10 +40,14 @@ const suggestedIn = (): Kept => {
   return document;
 };
 
-test.each(OF_WORDS)("[PROSE-36] nobody adds %s to the suggestion of someone else", (_, change) => {
+test.each<[string, Edit, string]>([
+  ["words that come", typing, "ins"],
+  ["words that go", removing, "del"],
+])("[PROSE-36] nobody adds %s to the suggestion of someone else", (...[, change, kind]) => {
   const document = suggestedIn();
+  const message = `The update adds \`${kind}\` to suggestion sugg1 in the name of someone else.`;
 
-  expect(refusalOf(proseModel.merge(document, { update: suggesting(document, ["sugg1", BEN, change]), by: BEN }))).toMatchObject(refused);
+  expect(refusalOf(proseModel.merge(document, { update: suggesting(document, ["sugg1", BEN, change]), by: BEN }))).toStrictEqual({ ...refused, message });
 });
 
 test("[PROSE-36] words that someone else writes as a part of a suggestion are no part of it", () => {
