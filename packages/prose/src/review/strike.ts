@@ -3,7 +3,7 @@ import type { Transform } from "prosemirror-transform";
 import type { LetterRange } from "../edit/change.js";
 import type { Cover } from "../model/schema.js";
 import { coversOf } from "../model/spans.js";
-import { type AuthoredSuggestion, coverOf, coversIn, isBy, markOf } from "./marks.js";
+import { type AuthoredSuggestion, coverOf, coversIn, isBy, markOf, nodeFrom } from "./marks.js";
 import { resolved } from "./resolve.js";
 import { setCovers, stepSettled } from "./settle.js";
 
@@ -86,6 +86,6 @@ export const replaced = (proposing: Proposing, { from, to, slice }: Replacing): 
 
 /** Says something of a node of the edited document in place of what its author said of that kind before, or nothing. */
 export const proposedOf = ({ edit, by }: Proposing, { pos, kind, more }: { pos: number; kind: "set" | "move"; more: Cover["fields"] | null }): void => {
-  const others = coversOf(edit.doc.nodeAt(pos) ?? edit.doc).filter((cover) => !(cover.kind === kind && isBy(by)(cover)));
+  const others = coversOf(nodeFrom(edit.doc, pos)).filter((cover) => !(cover.kind === kind && isBy(by)(cover)));
   setCovers(edit, [pos, more === null ? others : [...others, coverOf(by, { kind, more })]]);
 };

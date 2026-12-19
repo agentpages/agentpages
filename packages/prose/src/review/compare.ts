@@ -4,7 +4,7 @@ import { nameOf } from "../model/flat.js";
 import { rewordingsOf } from "../model/letters.js";
 import { NAMES } from "../model/schema.js";
 import { coversOf } from "../model/spans.js";
-import { becomingOf, isBy } from "./marks.js";
+import { becomingOf, isBy, nodeFrom } from "./marks.js";
 import { isAllOwn, placeIn, type Proposing, proposedOf, replaced, type Replacing } from "./strike.js";
 
 /** Something that stays in an edited document, and what it is there then. */
@@ -82,8 +82,7 @@ const changesOf = ({ was, now }: Pair): [string, unknown][] => Object.entries<un
 export const attrsProposed = (proposing: Proposing, pair: Pair): void => {
   const { edit, by } = proposing;
   const [changes, pos] = [changesOf(pair), placeIn(proposing, [pair.pos, 1])];
-  const node = edit.doc.nodeAt(pos);
-  if (node === null || changes.length === 0) return;
+  const node = nodeFrom(edit.doc, pos);
   if (isAllOwn(node, by)) {
     for (const [name, value] of changes) edit.setNodeAttribute(pos, name, value);
     return;
@@ -104,7 +103,7 @@ const wordsProposed = (proposing: Proposing, { was, now, pos }: Pair): void => {
 };
 
 /** What tells something from another that has the same name. */
-const tellingOf = (node: Node): string => (node.type.name === "cell" ? String(node.firstChild?.attrs.id) : node.textContent);
+const tellingOf = (node: Node): string => (node.type.name === "cell" ? String(node.child(0).attrs.id) : node.textContent);
 
 /**
  * What the children of two nodes are found by. Two cells of a row can be in one column, and two blocks can have one id,

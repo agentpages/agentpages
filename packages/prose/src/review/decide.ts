@@ -3,7 +3,7 @@ import type { Transform } from "prosemirror-transform";
 import { nameOf } from "../model/flat.js";
 import type { Cover } from "../model/schema.js";
 import { coversOf } from "../model/spans.js";
-import { becomingOf, isSuggesting } from "./marks.js";
+import { becomingOf, isSuggesting, nodeFrom } from "./marks.js";
 import { resolved } from "./resolve.js";
 import { setCovers } from "./settle.js";
 
@@ -57,7 +57,7 @@ const targetOf = (doc: Node, { pos, after }: { pos: number; after: unknown }): n
 /** Puts something after what a span names. Where that is gone, it stays where it is. A cell that it leaves without a block gets an empty one. */
 const moved = (edit: Transform, { pos, node, cover }: Proposal): void => {
   setCovers(edit, [pos, coversOf(node).filter((other) => other !== cover)]);
-  const now = edit.doc.nodeAt(pos) ?? node;
+  const now = nodeFrom(edit.doc, pos);
   const [end, target] = [pos + now.nodeSize, targetOf(edit.doc, { pos, after: cover.fields.after })];
   if (target === undefined || (target >= pos && target <= end)) return;
   edit.insert(target, now);
