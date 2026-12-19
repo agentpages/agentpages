@@ -289,3 +289,9 @@ test.each([
 
   expect(textOf(doc, { kind: "block", id: "long1" })).toContain(`\n${markdown}`);
 });
+
+test("[PROSE-39] the name of an author with quotes in it is read inside the quotes of `by`", () => {
+  const doc = schema.node("doc", null, schema.node("textblock", { id: "q1" }, schema.text("hi", [schema.mark("del", { s: "aaaaa", by: "v-ann", name: 'Ann "A" Lee' })])));
+
+  expect(textOf(doc, { kind: "block", id: "q1" })).toContain(`<del s="aaaaa" by="Ann 'A' Lee">hi</del>`);
+});
