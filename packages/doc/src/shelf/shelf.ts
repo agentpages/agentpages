@@ -33,6 +33,7 @@ export interface Names {
 
 /** The collections beside the text, kept equal to the Store's. */
 export interface Shelf {
+  /** The same object until the names change. */
   names: () => Names;
   /** Calls `listen` once the names were read, and on every change of them. */
   watch: (listen: () => void) => void;
@@ -83,12 +84,15 @@ const introduced = (shelf: Shelf, viewer: Viewer | null): void => {
 interface Kept {
   documents: Map<string, Document>;
   viewer: Viewer | null;
+  /** Read again after a change. */
+  names: Names | undefined;
   ready: boolean;
   listeners: Set<() => void>;
 }
 
-const tell = ({ listeners }: Kept): void => {
-  listeners.forEach((listen) => {
+const tell = (kept: Kept): void => {
+  kept.names = undefined;
+  kept.listeners.forEach((listen) => {
     listen();
   });
 };
@@ -97,11 +101,13 @@ const followed = (kept: Kept, shelf: Shelf): Follower => ({
   reset: (all) => {
     kept.documents.clear();
     for (const document of all) kept.documents.set(keyOf(document), document);
-    if (!kept.ready) introduced(shelf, kept.viewer);
+    const isFirst = !kept.ready;
     kept.ready = true;
     tell(kept);
+    if (isFirst) introduced(shelf, kept.viewer);
   },
   apply: ({ changes }) => {
+    if (changes.length === 0) return;
     for (const change of changes) if (change.document === null) kept.documents.delete(keyOf(change)); else kept.documents.set(keyOf(change), change.document);
     tell(kept);
   },
@@ -119,11 +125,11 @@ const learnWhoReads = async (kept: Kept, { shelf, identity }: { shelf: Shelf; id
 
 /** Follows the collections beside the text of a document, and says who reads it. */
 export const createShelf = ({ state, access, identity }: ShelfPorts): Shelf => {
-  const kept: Kept = { documents: new Map(), viewer: null, ready: false, listeners: new Set() };
+  const kept: Kept = { documents: new Map(), viewer: null, names: undefined, ready: false, listeners: new Set() };
   let stop: () => void;
   const shelf: Shelf = {
     canWrite: access === "write",
-    names: () => namesIn([...kept.documents.values()], kept.viewer),
+    names: () => (kept.names ??= namesIn([...kept.documents.values()], kept.viewer)),
     watch: (listen) => {
       kept.listeners.add(listen);
     },

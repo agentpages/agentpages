@@ -1,18 +1,18 @@
-import { type Chip, DAY_PATTERN, freshId } from "@agentpages/prose";
+import { DAY_PATTERN, freshId } from "@agentpages/prose";
 import { DOC_COLORS, type DocEnum, type DocOption, ENUMS } from "@agentpages/protocol";
 import type { Attrs } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import type { Shelf } from "../../shelf/shelf.js";
 import { lineButton, make, press } from "../menus/make.js";
-import type { ChipSetup } from "./chips.js";
+import type { ChipMenu, ChipSetup } from "./chips.js";
 
 interface Menu extends ChipSetup {
   view: EditorView;
-  chip: Chip;
+  shown: ChipMenu;
   close: () => void;
 }
 
-const setChip = ({ view, chip }: Menu, attrs: Attrs): void => {
+const setChip = ({ view, shown: { chip } }: Menu, attrs: Attrs): void => {
   view.dispatch(view.state.tr.setNodeMarkup(chip.from, null, attrs, chip.node.marks));
 };
 
@@ -23,7 +23,7 @@ const choose = (menu: Menu, attrs: Attrs) => (): void => {
 };
 
 const dateMenu = (menu: Menu): HTMLElement[] => {
-  const input = make("input", { attributes: { type: "date", "aria-label": "Date", value: String(menu.chip.node.attrs.day) } });
+  const input = make("input", { attributes: { type: "date", "aria-label": "Date", value: String(menu.shown.chip.node.attrs.day) } });
   input.addEventListener("change", () => {
     if (DAY_PATTERN.test(input.value)) setChip(menu, { day: input.value });
   });
@@ -31,11 +31,11 @@ const dateMenu = (menu: Menu): HTMLElement[] => {
 };
 
 const mentionMenu = (menu: Menu): HTMLElement[] => {
-  const { people, viewer } = menu.shelf.names();
+  const { people, viewer } = menu.shown.names;
   const known = viewer === null || people.some(({ id }) => id === viewer.id) ? people : [{ id: viewer.id, name: viewer.name ?? "Me" }, ...people];
   return known.map(({ id, name }) => {
     const button = lineButton({ label: id === viewer?.id ? `${name} (you)` : name, sign: "@", act: choose(menu, { id }) });
-    press(button, menu.chip.node.attrs.id === id);
+    press(button, menu.shown.chip.node.attrs.id === id);
     return button;
   });
 };
@@ -73,8 +73,8 @@ const addRow = (menu: Menu, list: DocEnum): HTMLElement => {
 };
 
 const pickMenu = (menu: Menu): HTMLElement[] => {
-  const { enum: listId, option } = menu.chip.node.attrs;
-  const list = menu.shelf.names().enums.find(({ id }) => id === listId);
+  const { enum: listId, option } = menu.shown.chip.node.attrs;
+  const list = menu.shown.names.enums.find(({ id }) => id === listId);
   if (list === undefined) return [make("p", { children: ["Its list of choices is gone."] })];
   const choices = list.options.map((one) => {
     const button = lineButton({ label: one.name, sign: "●", act: choose(menu, { enum: list.id, option: one.id }) });
@@ -87,8 +87,8 @@ const pickMenu = (menu: Menu): HTMLElement[] => {
 };
 
 const tabMenu = (menu: Menu): HTMLElement[] => {
-  const { tabs } = menu.shelf.names();
-  const target = tabs.find(({ id }) => id === menu.chip.node.attrs.tab);
+  const { tabs } = menu.shown.names;
+  const target = tabs.find(({ id }) => id === menu.shown.chip.node.attrs.tab);
   const opening = target === undefined ? [make("p", { children: ["This tab was deleted."] })] : [lineButton({ label: `Open ${target.name}`, icon: "open", act: () => { menu.close(); menu.openTab(target.id); } })];
   const others = tabs.filter((tab) => tab !== target).map((tab) => lineButton({ label: `Link to ${tab.name}`, icon: "link", act: choose(menu, { tab: tab.id }) }));
   return [...opening, ...others];
@@ -96,7 +96,7 @@ const tabMenu = (menu: Menu): HTMLElement[] => {
 
 /** What can be done to a chip. */
 export const menuOf = (menu: Menu): HTMLElement[] => {
-  const { name } = menu.chip.node.type;
+  const { name } = menu.shown.chip.node.type;
   if (name === "date") return dateMenu(menu);
   if (name === "mention") return mentionMenu(menu);
   return name === "pick" ? pickMenu(menu) : tabMenu(menu);
