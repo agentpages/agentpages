@@ -25,4 +25,4 @@ test.each(PLAYS)("[DOC-64] [PROSE-35] [PROSE-36] [PROSE-38] three people and an 
   };
 
   expect(await faultsFrom({ none: NONE, run })).toStrictEqual(NONE);
-}, 60_000);
+});

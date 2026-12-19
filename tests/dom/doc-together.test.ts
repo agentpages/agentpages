@@ -60,7 +60,7 @@ test.each(FEW.slice(0, 2))("[LIVE-3] [LIVE-10] people who write through hundreds
 
   expect(await faultsOf(play)).toStrictEqual(NO_FAULTS);
   expect((await revisionsOf(play))[0]?.revision).toBeGreaterThan(256);
-}, 60_000);
+});
 
 test.each(FEW)("[PROSE-19] three people who write emoji lose, double and break none (play %i)", async (seed) => {
   expect(await faultsOf(await played({ ...THREE, seed, alphabet: EMOJI }))).toStrictEqual(NO_FAULTS);
