@@ -394,7 +394,10 @@ export const parseMarkdown: (markdown: string) => Written;
 export const printMarkdown: (blocks: readonly Node_2[]) => string;
 
 // @public
-export const proposed: (asked: Transform, by: AuthoredSuggestion) => Suggested;
+export const proposed: (asked: Transform, input: {
+    by: AuthoredSuggestion;
+    random: Random;
+}) => Suggested;
 
 // @public
 export const proseModel: LiveModel;

@@ -36,6 +36,8 @@ test.each<[string, Edit, string[]]>([
   ["puts a block back whole beside the end of a block that the edit closes", putBack("after"), ["one: []", 'two words here: [["move","a2"]]', "three: []"]],
   ["puts a block back whole beside the start of a block that the edit opens anew", putBack("before"), ["one: []", 'two words here: [["del",null]]', "three: []", 'two words here: [["ins",null]]']],
   ["splits a block and keeps its name on both halves", (edit) => edit.split(9, 1, [{ type: schema.nodes.textblock, attrs: edit.doc.child(1).attrs }]), ["one: []", 'two: [["ins",null]]', " words here: []", "three: []"]],
+  ["moves a block before the first and writes one before that", (edit) => lastFirst(edit).insert(0, schema.nodes.textblock.create(null, schema.text("new"))), ['new: [["ins",null]]', "one: []", "two words here: []", 'three: [["move","eytz4"]]']],
+  ["writes at the start of a block and splits it after what it wrote", (edit) => edit.insert(6, schema.text("x")).split(7, 1, [{ type: schema.nodes.textblock, attrs: { ...edit.doc.child(1).attrs, id: null } }]), ["one: []", 'x: [["ins",null]]', "two words here: []", "three: []"]],
   ["moves a block and rewords another in two places", (edit) => lastFirst(edit).insert(17, schema.text("long ")).insert(32, schema.text("!")), ["one: []", "two long words here!: []", 'three: [["move",""]]']],
 ])("[PROSE-36] [PROSE-38] what an author proposes who %s is what they asked for when accepted and nothing when rejected", (...[, act, expected]) => {
   const { suggestion, decided, wanted } = suggestionOf(withIds(docFrom(DOC), counting()), act);
@@ -56,7 +58,7 @@ test("[PROSE-36] a changed copy of a block that an author puts in beside a move 
 test("[PROSE-36] what a document looks like and what its blocks and cells are named change at once in a suggestion", () => {
   const doc = withIds(docFrom(`${DOC}\n\n| a |\n|---|\n| b |`), counting());
   const asked = new Transform(doc).setDocAttribute("font", "serif").setNodeAttribute(0, "id", "x9").setNodeAttribute(30, "column", "c9");
-  const { edit } = proposed(asked, { s: "aaaaa", id: "v-ann", name: "Ann" });
+  const { edit } = proposed(asked, { by: { s: "aaaaa", id: "v-ann", name: "Ann" }, random: counting() });
 
   expect([edit.doc.attrs.font, edit.doc.child(0).attrs.id, edit.doc.nodeAt(30)?.attrs.column, coversIn(edit.doc.child(0))]).toStrictEqual(["serif", "x9", "c9", []]);
 });

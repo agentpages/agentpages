@@ -5,7 +5,7 @@ import type { DocOp, LiveAuthor, LiveBrought } from "@agentpages/protocol";
 import { describe, expect, test } from "vitest";
 import { writeEdit } from "./support/body.ts";
 import { isObject } from "./support/json.ts";
-import { NAMES } from "./support/prose.ts";
+import { counting, NAMES } from "./support/prose.ts";
 import { asking, blocksOf, changeIn, docFrom, doneBy, idsOf, type Kept, linesOf, mergedAs, mergedInto, readText, refusalOf, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 import { ANN, docOf, suggesting } from "./support/suggested.ts";
 
@@ -89,7 +89,7 @@ test("[PROSE-48] an agent's decision that is more than one update can be is refu
 /** What someone suggests while they see nothing that others do, as their editor sends it. */
 const suggestedApart = (document: Kept, [s, by, change]: [string, LiveAuthor, (edit: Transform) => Transform]): LiveBrought => ({
   by,
-  update: doneBy(document, (text) => { writeEdit(text, proposed(change(new Transform(schema.node("doc", null, blocksIn(text)))), { s, ...by }).edit); }),
+  update: doneBy(document, (text) => { writeEdit(text, proposed(change(new Transform(schema.node("doc", null, blocksIn(text)))), { by: { s, ...by }, random: counting() }).edit); }),
 });
 
 const cellsIn = (doc: Node): { node: Node; pos: number }[] => {

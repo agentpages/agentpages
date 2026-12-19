@@ -3,7 +3,7 @@ import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
 import { CELL, decidedOn, editedBy, GRID, proposals, suggestionOf } from "./support/proposals.ts";
-import { docFrom, withIds } from "./support/prose.ts";
+import { counting, docFrom, withIds } from "./support/prose.ts";
 import { seeded } from "./support/random.ts";
 import type { Edit } from "./support/suggested.ts";
 
@@ -106,7 +106,7 @@ test("[PROSE-36] a person who suggests styles words at once, and not the letters
   const doc = docFrom("ab*x cd*");
   const asked = new Transform(doc).delete(3, 4);
   asked.addMark(1, 3, schema.mark("bold")).removeMark(3, 6, schema.marks.italic);
-  const { edit } = proposed(asked, ANN);
+  const { edit } = proposed(asked, { by: ANN, random: counting() });
 
   expect(styledLetters(edit.doc)).toStrictEqual(["ab: bold", "x: del italic", " cd: "]);
 });
@@ -124,10 +124,10 @@ test.each<[string, Node, number, string[]]>([
   ["at the end of its words", docFrom("abc"), 4, ["a0 abc ins", "new01"]],
   ["that has no words", EMPTY_LAST, 4, ["a0 x", "a1  ins", "new01"]],
 ])("[PROSE-36] a block that someone splits %s stays where its words are, and what comes is the end of a block", (...[, doc, at, expected]) => {
-  expect(blocksOf(proposed(splitAt(doc, at), ANN).edit.doc)).toStrictEqual(expected);
+  expect(blocksOf(proposed(splitAt(doc, at), { by: ANN, random: counting() }).edit.doc)).toStrictEqual(expected);
 });
 
-const suggestedAs = (doc: Node, [by, change]: [typeof ANN, (edit: Transform) => Transform]): Node => proposed(change(new Transform(doc)), by).edit.doc;
+const suggestedAs = (doc: Node, [by, change]: [typeof ANN, (edit: Transform) => Transform]): Node => proposed(change(new Transform(doc)), { by, random: counting() }).edit.doc;
 
 const proposedOfFirst = (doc: Node): string[] => coversIn(doc.child(0)).map(({ kind, fields }) => `${kind} ${String(fields.by)} ${JSON.stringify(fields.to ?? null)}`);
 
@@ -189,13 +189,13 @@ test.each<[string, Edit]>([
 ])("[PROSE-36] [PROSE-38] a suggestion of one who %s is all of it when accepted and none of it when rejected", (...[, act]) => {
   const doc = docFrom("abcdef");
   const asked = act(new Transform(doc));
-  const suggestion = proposed(asked, ANN).edit.doc;
+  const suggestion = proposed(asked, { by: ANN, random: counting() }).edit.doc;
 
   expect([decidedOn(suggestion, true).textContent, decidedOn(suggestion, false).textContent]).toStrictEqual([asked.doc.textContent, doc.textContent]);
 });
 
 test("[PROSE-36] what someone writes where they took away words comes after those, and what takes the place of words comes before those that go after them", () => {
-  const [inserted, replacing] = [(edit: Transform) => edit.delete(2, 3).insert(2, schema.text("X")), (edit: Transform) => edit.delete(4, 5).replaceWith(2, 4, schema.text("Y"))].map((act) => lettersOf(proposed(act(new Transform(docFrom("abcdef"))), ANN).edit.doc));
+  const [inserted, replacing] = [(edit: Transform) => edit.delete(2, 3).insert(2, schema.text("X")), (edit: Transform) => edit.delete(4, 5).replaceWith(2, 4, schema.text("Y"))].map((act) => lettersOf(proposed(act(new Transform(docFrom("abcdef"))), { by: ANN, random: counting() }).edit.doc));
 
   expect([inserted, replacing]).toStrictEqual([
     ["a: ", "b: del aaaaa", "X: ins aaaaa", "cdef: "],

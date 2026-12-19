@@ -41,6 +41,6 @@ export const proposals = (doc: Node): string[] => {
 /** A suggestion of Ann for an edit of a document, with what it is once accepted and once rejected beside what those should be. */
 export const suggestionOf = (doc: Node, act: (edit: Transform) => Transform): { suggestion: Node; decided: unknown[]; wanted: unknown[] } => {
   const asked = act(new Transform(doc));
-  const suggestion = proposed(asked, { s: "aaaaa", id: "v-ann", name: "Ann" }).edit.doc;
+  const suggestion = proposed(asked, { by: { s: "aaaaa", id: "v-ann", name: "Ann" }, random: counting() }).edit.doc;
   return { suggestion, decided: [shown(decidedOn(suggestion, true)), decidedOn(suggestion, false).toJSON()], wanted: [shown(asked.doc), doc.toJSON()] };
 };

@@ -55,12 +55,15 @@ const struck = (proposing: Proposing, { from, to }: LetterRange): number => {
   return end;
 };
 
-/** A block that is split at its start stays the second of the two, so that the empty one before it is all that comes. */
-const splitKept = (edit: Transform, { at, slice }: { at: number; slice: Slice }): void => {
+/**
+ * A block that is split where all before is what its author proposes stays the second of the two, so that the one
+ * before it is all that comes.
+ */
+const splitKept = ({ edit, by }: Proposing, { at, slice }: { at: number; slice: Slice }): void => {
   if (slice.openStart !== 1) return;
   const [$at, $next] = [edit.doc.resolve(at), edit.doc.resolve(edit.doc.resolve(at).after())];
   const [first, next] = [$at.parent, $next.parent.child($next.index())];
-  if (first.content.size > 0 || next.content.size === 0) return;
+  if (!first.children.every((letters) => isOwn(letters, by)) || next.content.size === 0) return;
   edit.setNodeAttribute($at.before(), "id", next.attrs.id).setNodeAttribute($at.after(), "id", first.attrs.id);
 };
 
@@ -77,7 +80,7 @@ export const replaced = (proposing: Proposing, { from, to, slice }: Replacing): 
   const step = edit.steps.length;
   edit.replace(end, end, slice);
   stepSettled(edit, { at: step, mine: [coverOf(by, { kind: "ins" })] });
-  splitKept(edit, { at: end, slice });
+  splitKept(proposing, { at: end, slice });
   const grown = slice.size - (to - from);
   const within = kept.filter(({ at }) => at > from && at < to).reduce((sum, { size: held }) => sum + held, 0);
   const later = kept.filter(({ at }) => at > from && at >= to).map(({ at, size: held }) => ({ at: at + grown, size: held }));

@@ -27,7 +27,7 @@ const placed = (edit: Transaction, { asked, was, placeOf }: { asked: Transaction
 /** Makes what a person does while they suggest a suggestion of theirs: what they remove stays, and is said to go. */
 const suggested = (was: EditorState, { asked, author, random }: { asked: Transaction; author: Author; random: () => number }): Transaction => {
   const s = nextTo(was.doc, { at: was.selection.from, author }) ?? freshId(new Set(suggestionsIn(was.doc).keys()), random);
-  const { edit: made, placeOf } = proposed(asked, { s, ...author });
+  const { edit: made, placeOf } = proposed(asked, { by: { s, ...author }, random });
   const edit = was.tr;
   for (const step of made.steps) edit.step(step);
   return placed(edit, { asked, was, ...(placeOf && { placeOf }) });

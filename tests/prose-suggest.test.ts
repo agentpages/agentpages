@@ -72,7 +72,8 @@ const move: Act = (edit, random) => {
 
 const PLAN = "# Plan\n\nWe ship it\n\n- one\n- two\n\n| a | b |\n|---|---|\n| c | d |\n\n---\n\nThe end";
 
-const SEEDS = Array.from({ length: 400 }, (_, at) => at);
+/** Seeds far apart: the first number drawn from a small seed is near 0, so each would make one change only. */
+const SEEDS = Array.from({ length: 400 }, (_, at) => at * 104_729);
 
 const doneSome = (doc: Node, { acts, most, random }: { acts: readonly Act[]; most: number; random: Random }): Transform => {
   const edit = new Transform(doc);
@@ -84,11 +85,12 @@ test.each<[string, number, Act[]]>([
   ["types, cuts, joins and splits", 3, [type, cut, join, split]],
   ["takes out, adds and turns blocks", 3, [remove, turn, add, type, cut]],
   ["moves a block", 1, [move]],
+  ["moves blocks and changes them", 4, [move, move, type, cut, turn, remove, add, split]],
 ])("[PROSE-36] [PROSE-38] what is suggested by one who %s is all of it when accepted and none of it when rejected", (...[, most, acts]) => {
   for (const seed of SEEDS) {
     const [random, doc] = [seeded(seed), withIds(docFrom(PLAN), counting())];
     const edit = doneSome(doc, { acts, most, random });
-    const suggestion = proposed(edit, ANN).edit.doc;
+    const suggestion = proposed(edit, { by: ANN, random: counting() }).edit.doc;
 
     expect([seed, shown(decidedOn(suggestion, true))]).toStrictEqual([seed, shown(edit.doc)]);
     expect([seed, decidedOn(suggestion, false).toJSON()]).toStrictEqual([seed, doc.toJSON()]);
@@ -147,7 +149,7 @@ test("[DOC-67] a row with two cells of one column, as before a repair, gets a ce
   const cells = [cellOf("first", ["one"]), cellOf("last1", ["two"]), cellOf("last1", ["three"])];
   const doc = schema.node("doc", null, [tableOf(cells)]);
   const asked = new Transform(doc).replaceWith(0, doc.content.size, tableOf([...cells, cellOf("new01", ["four"])]));
-  const { edit } = proposed(asked, ANN);
+  const { edit } = proposed(asked, { by: ANN, random: counting() });
 
   expect(edit.doc.textContent).toBe("onetwothreefour");
   expect(suggestionsIn(edit.doc).size).toBe(1);
@@ -157,7 +159,7 @@ test("[DOC-67] two cells of one column with the same words are told apart by the
   const [first, second] = [cellOf("first", ["one"]), cellOf("last1", ["two"])];
   const doc = schema.node("doc", null, [tableOf([first, second, cellOf("last1", ["two", "other"])])]);
   const asked = new Transform(doc).replaceWith(0, doc.content.size, tableOf([first, second, cellOf("last1", ["two!", "other"])]));
-  const { edit } = proposed(asked, ANN);
+  const { edit } = proposed(asked, { by: ANN, random: counting() });
 
   expect(shown(decidedOn(edit.doc, true))).toBe(shown(asked.doc));
   expect(decidedOn(edit.doc, false).toJSON()).toStrictEqual(doc.toJSON());
@@ -169,7 +171,7 @@ test("[PROSE-36] a block that is suggested to move takes no words along from ano
   const third = doc.child(1);
   const asked = new Transform(doc);
   asked.delete(doc.child(0).nodeSize, doc.child(0).nodeSize + third.nodeSize).insert(0, third);
-  const { edit } = proposed(asked, ANN);
+  const { edit } = proposed(asked, { by: ANN, random: counting() });
 
   expect(edit.doc.children.map(({ textContent, attrs }) => ({ id: String(attrs.id), kind: String(attrs.kind), words: textContent }))).toStrictEqual(blocks);
   expect(edit.doc.children.flatMap(coversIn).map(({ kind }) => kind)).toStrictEqual(["move"]);
