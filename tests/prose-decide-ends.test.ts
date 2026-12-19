@@ -10,6 +10,8 @@ const BEN_INS = { kind: "ins", fields: { s: "bbbbb", by: "v-ben", name: "Ben" } 
 
 const ANN_INS = { kind: "ins", fields: ANN };
 
+const comment = (thread: string): unknown => ({ kind: "comment", fields: { thread } });
+
 const blockOf = ([id, words, spans = []]: [string, string, unknown[]?]): Node =>
   schema.node("textblock", { id, spans: spans.length === 0 ? null : spans }, words === "" ? [] : [schema.text(words)]);
 
@@ -51,7 +53,6 @@ test("[PROSE-38] a proposed row stays without what is proposed of it when reject
 });
 
 test("[PROSE-38] the words of a block whose proposed end is rejected begin the next block, with what is said of the first and what is proposed of the next", () => {
-  const comment = (thread: string): unknown => ({ kind: "comment", fields: { thread } });
   const doc = docOf([blockOf(["a0", "ab", [ANN_INS, BEN_INS, comment("t1")]]), blockOf(["a1", "cd", [comment("t2"), { ...BEN_INS, kind: "del" }]])]);
 
   expect(linesOf(rejected(doc))).toStrictEqual(["a0 abcd comment t1,del bbbbb"]);

@@ -39,7 +39,7 @@ const isIn = (placed: Placed, { from, to }: LetterRange): boolean => placed.pos 
 const isAllGoing = (placed: Placed, verdict: Verdict): boolean => {
   const { node, pos } = placed;
   if (nameOf(node) === null && isBlank(node)) return true;
-  return isIn(placed, verdict) && verdict.isMoving?.(node) !== true && isGoing(node, verdict) && placedIn(node, pos).every((held) => isAllGoing(held, verdict));
+  return isIn(placed, verdict) && isGoing(node, verdict) && placedIn(node, pos).every((held) => isAllGoing(held, verdict));
 };
 
 const placedIn = (parent: Node, pos: number): Placed[] => {
@@ -72,18 +72,26 @@ const endGone = (edit: Transform, pos: number): void => {
 const nodeResolved = (resolving: Resolving, placed: Placed): void => {
   const { edit, verdict } = resolving;
   const { node, pos } = placed;
-  allResolved(resolving, placedIn(node, pos));
-  const isEnding = node.isTextblock && endOf(placed) <= verdict.to;
-  if (!isEnding && !isIn(placed, verdict)) return;
+  allResolved(resolving, touchedIn(node, [pos, verdict]));
+  if (!isIn(placed, verdict)) return;
   setCovers(edit, [pos, coversOf(node).filter((cover) => !verdict.isSettled(cover))]);
   if (node.isTextblock && isGoing(node, verdict)) endGone(edit, pos);
+};
+
+/** The nodes in a node that some of a range is in, and that do not move. */
+const touchedIn = (parent: Node, [pos, { from, to, isMoving }]: [number, Verdict]): Placed[] => {
+  const placed: Placed[] = [];
+  parent.nodesBetween(from - pos - 1, Math.min(to - pos - 1, parent.content.size), (node, at) => {
+    if (isMoving?.(node) !== true) placed.push({ node, pos: at });
+    return false;
+  }, pos + 1);
+  return placed;
 };
 
 /** Settles spans in some nodes that follow each other, from the last to the first, so that no place moves before it is used. */
 const allResolved = (resolving: Resolving, nodes: readonly Placed[]): void => {
   const { edit, verdict } = resolving;
-  const touched = nodes.filter((placed) => placed.pos < verdict.to && endOf(placed) > verdict.from && verdict.isMoving?.(placed.node) !== true);
-  for (const placed of touched.toReversed()) {
+  for (const placed of nodes.toReversed()) {
     if (placed.node.isInline) lettersResolved(resolving, placed);
     else if (isGoing(placed.node, verdict) && isAllGoing(placed, verdict)) edit.delete(placed.pos, endOf(placed));
     else nodeResolved(resolving, placed);
@@ -92,5 +100,5 @@ const allResolved = (resolving: Resolving, nodes: readonly Placed[]): void => {
 
 /** Settles spans of suggestions in some of a document: what has them goes, or stays as if it was never suggested otherwise. */
 export const resolved = (edit: Transform, verdict: Verdict): void => {
-  allResolved({ edit, verdict }, placedIn(edit.doc, -1));
+  allResolved({ edit, verdict }, touchedIn(edit.doc, [-1, verdict]));
 };
