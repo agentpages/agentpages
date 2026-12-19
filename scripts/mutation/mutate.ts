@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { failOn, trackedFiles } from "../shared.ts";
 import { randomUUID } from "node:crypto";
-import { learning, learnRun, remembered, testedIn } from "./memory.ts";
+import { learning, learnRun, remembered, TESTS, testedIn } from "./memory.ts";
 import { scopeSince, sourcesIn, writeScope } from "./scope.ts";
 import { mutatedSources } from "./sources.ts";
 
@@ -26,7 +26,7 @@ const deadline = (): Record<string, string> => {
 };
 
 /** The run without a mutant takes every test, so it spreads over threads. A run with a mutant has one test file at a time, so it stays on one. */
-const env = { ...process.env, VITEST_MAX_WORKERS: "4", MUTATION_RUN: RUN, ...deadline() };
+const env = { ...process.env, VITEST_MAX_WORKERS: "4", MUTATION_RUN: RUN, MUTATION_TESTS: TESTS, ...deadline() };
 
 /** Many mutants make a test wait for what never comes, which takes time but no processor: a machine of CI, with four, has work for eight. */
 const CONCURRENCY = process.env.CI === undefined ? "4" : "8";
