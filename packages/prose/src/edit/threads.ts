@@ -41,6 +41,6 @@ const withThreadsOnWords = (now: Node, was: Node): Node => {
 /** A block written anew in the place of another, with the threads on that block and on its words. */
 export const withThreads = (now: Node, was: Node): Node => {
   const threads = coversOf(was).filter(({ kind }) => kind === "comment");
-  const block = now.isTextblock && was.isTextblock ? withThreadsOnWords(now, was) : now;
+  const block = withThreadsOnWords(now, was);
   return threads.length === 0 ? block : withAttrs(block, { spans: threads });
 };

@@ -32,13 +32,13 @@ test("[COMMON-7] [COMMENTS-17] the quote of a thread is its first 1024 letters",
   expect(commentedOn(writtenAs(words), ["t1", { find: words }])).toStrictEqual({ quote: "é".repeat(1024) });
 });
 
-const CHART = JSON.stringify({ mark: "bar", x: "a", y: ["b"], title: "Sales" });
+const CHART = `${JSON.stringify({ mark: "bar", x: "a", y: ["b"], title: "Sales" })}\n\na,b\nx,1`;
 
 test("[PROSE-41] a picture has its caption as its words, or without one its alt, and a chart its title, but other code and words their letters", () => {
   const blocks = [
     schema.nodes.picture.create({ id: "pic01", file: "f0001", caption: "A cat", alt: "Cat" }),
     schema.nodes.picture.create({ id: "pic02", file: "f0001", caption: " ", alt: "Dog" }),
-    schema.nodes.textblock.create({ id: "chart", kind: "code", language: "chart" }, schema.text(`${CHART}\n\na,b\nx,1`)),
+    schema.nodes.textblock.create({ id: "chart", kind: "code", language: "chart" }, schema.text(CHART)),
     schema.nodes.textblock.create({ id: "json1", kind: "code", language: "json" }, schema.text(CHART)),
     schema.nodes.textblock.create({ id: "words", language: "chart" }, schema.text(CHART)),
   ];
@@ -102,4 +102,27 @@ test("[PROSE-41] [PROSE-24] a block of a cell that is written anew keeps the thr
   const rewritten = done(threaded, { op: "replace", target: { blocks: ["a0"], row: 2, col: 2 }, content: { text: "one two three" }, force: true }).doc;
 
   expect(rewritten.nodeAt(cellBlockAt(rewritten, "one two three"))?.attrs.spans).toStrictEqual([{ kind: "comment", fields: { thread: "t1" } }]);
+});
+
+test("[PROSE-35] a block written anew keeps a thread on words that change in two places", () => {
+  const document = writtenAs("one two three four");
+  const [only = ""] = idsOf(document);
+  commentedOn(document, ["t1", { find: "two three four" }]);
+  editedIn(document, { op: "replace", target: { blocks: [only] }, content: { markdown: "one 2 three 4" }, force: true });
+
+  expect(threadsOf(document)).toStrictEqual({ t1: "2 three 4" });
+});
+
+test("[PROSE-41] a block written anew as another kind keeps the threads on it and nothing else said of it", () => {
+  const spans = [{ kind: "comment", fields: { thread: "t1" } }, { kind: "set", fields: { s: "s0001", by: "agent", name: null, to: { kind: "heading" } } }];
+  const doc = schema.node("doc", null, [schema.nodes.textblock.create({ id: "a0", spans }, schema.text("words")), schema.nodes.textblock.create({ id: "a1" }, schema.text("after"))]);
+  const rewritten = ["---", "new words"].map((markdown) => done(doc, { op: "replace", target: { blocks: ["a0"] }, content: { markdown }, force: true }).doc.child(0).attrs.spans);
+
+  expect(rewritten).toStrictEqual([[spans[0]], [spans[0]]]);
+});
+
+test("[PROSE-41] a footnote is no letter of the words a thread quotes", () => {
+  const block = schema.nodes.textblock.create({ id: "a0" }, [schema.text("a"), schema.nodes.footnote.create({ note: "n" }), schema.text("b")]);
+
+  expect(wholeRead(block, NAMES)).toBe("ab");
 });
