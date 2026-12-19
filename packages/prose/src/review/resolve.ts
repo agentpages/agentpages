@@ -68,12 +68,6 @@ const endGone = (edit: Transform, pos: number): void => {
   setCovers(edit, [pos, [...coversOf(node).filter((cover) => !isComingOrGoing(cover)), ...coversOf(next).filter(isComingOrGoing)]]);
 };
 
-/** Whether what holds a node may be left without it. */
-const canGo = (edit: Transform, pos: number): boolean => {
-  const { parent } = edit.doc.resolve(pos);
-  return parent.childCount > 1 || parent.type.validContent(parent.content.cut(0, 0));
-};
-
 /** Settles the spans of a node that stays, or ends in the range, after those of what is in it. */
 const nodeResolved = (resolving: Resolving, placed: Placed): void => {
   const { edit, verdict } = resolving;
@@ -91,7 +85,7 @@ const allResolved = (resolving: Resolving, nodes: readonly Placed[]): void => {
   const touched = nodes.filter((placed) => placed.pos < verdict.to && endOf(placed) > verdict.from && verdict.isMoving?.(placed.node) !== true);
   for (const placed of touched.toReversed()) {
     if (placed.node.isInline) lettersResolved(resolving, placed);
-    else if (isGoing(placed.node, verdict) && isAllGoing(placed, verdict) && canGo(edit, placed.pos)) edit.delete(placed.pos, endOf(placed));
+    else if (isGoing(placed.node, verdict) && isAllGoing(placed, verdict)) edit.delete(placed.pos, endOf(placed));
     else nodeResolved(resolving, placed);
   }
 };
