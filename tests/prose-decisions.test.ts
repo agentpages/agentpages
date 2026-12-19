@@ -225,3 +225,14 @@ test("[PROSE-38] a decision that says words go which another one kept first is t
   expect(mergedInto(document, goneOfKept(document))?.notices).toStrictEqual(["Someone else had decided the other way on a suggestion first, and that decision stands."]);
   expect(readText(document)).toBe(before);
 });
+
+test("[PROSE-38] a settled contest leaves the document as it leaves any other: what is deleted later is not kept", () => {
+  const document = suggested(OTHER_WORDS);
+  [deciding(document, true), deciding(document, false)].forEach((update) => { mergedInto(document, update); });
+  mergedInto(document, doneBy(document, (text) => {
+    const edit = docOf(text);
+    writeEdit(text, edit.delete(edit.doc.child(0).nodeSize, edit.doc.child(0).nodeSize + edit.doc.child(1).nodeSize));
+  }));
+
+  expect(new TextDecoder().decode(proseModel.state(document))).not.toContain("Old line");
+});
