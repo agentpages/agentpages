@@ -55,5 +55,5 @@ export const liveOf = (named: Named, { requests, commit, begin }: LivePorts): Li
   follow: (to) => begin(updatesOf(named, to)),
   merge: (update) => commit({ scope: "page", ops: [{ op: "merge", ...named, update: toBase64(update) }] }),
   history: (paging) => requests.ask({ method: "agentpages/state/history", params: { scope: "page", ...named, ...paging } }),
-  at: async (revision) => mapped(await get(requests, { ...named, revision }), stateIn),
+  at: async (revision) => mapped(await get(requests, { ...named, ...(revision !== undefined && { revision }) }), stateIn),
 });

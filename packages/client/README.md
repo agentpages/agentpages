@@ -29,7 +29,7 @@ const stop = client.state.follow({ scope: "page", collections: ["tasks"] }, {
 const outcome = await client.state.commit({ scope: "page", ops: [{ op: "put", collection: "tasks", id, data }] });
 ```
 
-`follow` lists the collections, calls `reset` with every document, then calls `apply` with each commit once, in `seq` order, with only the changes of followed collections the page has not seen. It asks for `commits` after it listed, whenever a commit arrives past a gap, and `syncIntervalMs` after a try that failed, and calls `current` after each try. When the Store does not advertise `liveChanges` it asks every `syncIntervalMs`. On `ResyncRequired` it lists again and calls `reset`. Cancelling stops it at once: it sends nothing more and is told nothing more.
+`follow` lists the collections, calls `reset` with every document, then calls `apply` with each commit once, in `seq` order, with only the changes of followed collections the page has not seen. It asks for `commits` after it listed, whenever a commit arrives past a gap, and `syncIntervalMs` after a try that failed, and calls `current` after each try. When the Store does not advertise `liveChanges` it asks every `syncIntervalMs`. On `ResyncRequired` it lists again and calls `reset`. With `states: true` each live document has its `state`. Cancelling stops it at once: it sends nothing more and is told nothing more.
 
 `commit` chooses the `opId` and sends commits one at a time, in order. A commit that runs out of attempts stays first in line and is tried again every `syncIntervalMs`, so its promise can stay pending for a long time: `watchUnsent` tells the page how many commits are unsent, and whether one of them got no answer. A commit that fails for good takes every commit behind it with it, as `not-sent`. The page's own commits reach its followers as the host answers them, with `isOwn`: `apply(commit, isOwn)`.
 
@@ -68,7 +68,6 @@ document.addEventListener("visibilitychange", () => here?.set({}));
 `set` shows the other views of the page an object of at most `maxDataBytes`, in place of the one before. Call it as often as it changes: the host sends the newest. A view is present from its first `set`, so call it once at the start, and without a pointer when the page is hidden. `follow` calls back at once and after every change with the others, each with its `key`, the `name` of its viewer or `Guest`, and its `data`.
 
 Any viewer of the page can send any `data`. `client.presence(read)` takes the function that makes a value of your type of it: a view for which it returns `undefined` is left out. Nothing of presence is saved.
->>>>>>> 247a260f
 
 ## Links
 

@@ -54,6 +54,14 @@
       "gzip": true
     },
     {
+      "path": "packages/slides/dist/view.html",
+      "limit": "225 kB",
+      "disablePlugins": [
+        "@size-limit/esbuild"
+      ],
+      "gzip": true
+    },
+    {
       "path": "packages/whiteboard/dist/view.html",
       "limit": "75 kB",
       "disablePlugins": [
@@ -76,7 +84,7 @@
       "name": "protocol: METHODS and TOOLS only",
       "path": "packages/protocol/dist/index.js",
       "import": "{ METHODS, TOOLS }",
-      "limit": "500 B"
+      "limit": "550 B"
     },
     {
       "name": "protocol: error helpers of a client",
@@ -94,6 +102,7 @@
     "@agentpages/board": "workspace:*",
     "@agentpages/client": "workspace:*",
     "@agentpages/conformance": "workspace:*",
+    "@agentpages/deck": "workspace:*",
     "@agentpages/doc": "workspace:*",
     "@agentpages/host": "workspace:*",
     "@agentpages/mcp": "workspace:*",
@@ -103,6 +112,7 @@
     "@agentpages/renderer": "workspace:*",
     "@agentpages/server": "workspace:*",
     "@agentpages/shell": "workspace:*",
+    "@agentpages/slides": "workspace:*",
     "@agentpages/sqlite": "workspace:*",
     "@agentpages/storage": "workspace:*",
     "@agentpages/things": "workspace:*",

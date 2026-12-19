@@ -8,12 +8,13 @@ export interface McpUiCsp {
   baseUriDomains?: string[];
 }
 
-/** The MCP Apps `_meta.ui.permissions` object. */
+/** The MCP Apps `_meta.ui.permissions` object, and `fullscreen`. */
 export interface McpUiPermissions {
   camera?: Empty;
   microphone?: Empty;
   geolocation?: Empty;
   clipboardWrite?: Empty;
+  fullscreen?: Empty;
 }
 
 export interface PageInfo {

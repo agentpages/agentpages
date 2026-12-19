@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
-interface Difference {
+/** What differs between two pictures: how many of the pixels, in %, and the box that they are in. */
+export interface Difference {
   share: number;
   place: string;
 }
@@ -10,7 +11,7 @@ interface Difference {
  * beside it, nor lies between them. What the machine decides is no difference: it may put a letter on the next pixel, and
  * smooths the edge of a shape by where its layer begins. What is missing, has another colour or is two pixels off is one.
  */
-const differenceOf = (page: Page, pictures: readonly [string, string]): Promise<Difference> =>
+export const differenceOf = (page: Page, pictures: readonly [string, string]): Promise<Difference> =>
   page.evaluate(async (both) => {
     const [one, other] = await Promise.all(
       both.map(async (png) => {
