@@ -1,34 +1,84 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-/** What the tests of one mutant took, and the test that noticed it. A test file that failed as a whole, or never ended, has no name after its `#`. */
+/**
+ * What the tests of one mutant took, and the test that noticed it. A test file that failed as a whole, or never ended, has no name after its `#`.
+ * `inputs` names the source and the test files that noticed it as they were then; `run` is the run that tested it.
+ */
 export interface Outcome {
   source: string;
   mutant: string;
   ms: number;
   noticedBy?: string;
+  inputs?: string;
+  run?: string;
+}
+
+/** How long one run of Stryker took on the clock, and what the tests of the mutants it tested took. */
+export interface Run {
+  wallMs: number;
+  ms: number;
 }
 
 export const FOLDER = path.resolve(import.meta.dirname, "../../reports/mutation");
 const KNOWN = path.join(FOLDER, "known");
 const LEARNED = path.join(FOLDER, "learned");
+const RUNS = "runs";
+const UNFINISHED = path.join(FOLDER, "unfinished");
 
 const isOutcome = (value: unknown): value is Outcome => typeof value === "object" && value !== null && "source" in value && "mutant" in value && "ms" in value;
 
-const outcomesIn = (file: string): Outcome[] =>
+const isRun = (value: unknown): value is Run => typeof value === "object" && value !== null && "wallMs" in value && "ms" in value;
+
+const linesIn = (file: string): unknown[] =>
   readFileSync(file, "utf8")
     .split("\n")
     .filter((line) => line !== "")
-    .map((line): unknown => JSON.parse(line))
-    .filter(isOutcome);
+    .map((line): unknown => JSON.parse(line));
 
-/** Every outcome that earlier runs left. It only says what to try first, so a wrong one costs time and hides nothing. */
-export const remembered = (): Outcome[] => {
-  mkdirSync(KNOWN, { recursive: true });
-  return readdirSync(KNOWN, { recursive: true, withFileTypes: true })
+const outcomesIn = (file: string): Outcome[] => linesIn(file).filter(isOutcome);
+
+const filesIn = (folder: string): string[] => {
+  mkdirSync(folder, { recursive: true });
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .flatMap((entry) => outcomesIn(path.join(entry.parentPath, entry.name)));
+    .map((entry) => path.join(entry.parentPath, entry.name));
+};
+
+const isOfRuns = (file: string): boolean => path.basename(path.dirname(file)) === RUNS;
+
+/** Every outcome that earlier runs left. */
+export const remembered = (): Outcome[] => filesIn(KNOWN).filter((file) => !isOfRuns(file)).flatMap(outcomesIn);
+
+/** What earlier runs took on the clock. */
+export const rememberedRuns = (): Run[] => filesIn(KNOWN).filter(isOfRuns).flatMap((file) => linesIn(file).filter(isRun));
+
+export const learnRun = (run: Run & { id: string }): void => {
+  mkdirSync(path.join(LEARNED, RUNS), { recursive: true });
+  writeFileSync(path.join(LEARNED, RUNS, `${run.id}.jsonl`), `${JSON.stringify({ wallMs: run.wallMs, ms: run.ms })}\n`);
+};
+
+/** What this run tested itself, as opposed to what it kept from before. */
+export const testedIn = (run: string): Outcome[] => filesIn(LEARNED).filter((file) => !isOfRuns(file)).flatMap(outcomesIn).filter((outcome) => outcome.run === run);
+
+/** Marks the run as stopped before it tested every mutant. */
+export const leaveUnfinished = (): void => {
+  writeFileSync(UNFINISHED, "");
+};
+
+/** A run that stopped early learned only part of a source: what it did not reach stays as it was known. */
+const keepUnreached = (): void => {
+  filesIn(LEARNED)
+    .filter((file) => !isOfRuns(file))
+    .forEach((file) => {
+      const known = path.join(KNOWN, path.relative(LEARNED, file));
+      const reached = new Set(outcomesIn(file).map(({ mutant }) => mutant));
+      const unreached = existsSync(known) ? outcomesIn(known).filter(({ mutant }) => !reached.has(mutant)) : [];
+      unreached.forEach((outcome) => {
+        appendFileSync(file, `${JSON.stringify(outcome)}\n`);
+      });
+    });
 };
 
 export const learn = (outcome: Outcome): void => {
@@ -37,13 +87,16 @@ export const learn = (outcome: Outcome): void => {
   appendFileSync(file, `${JSON.stringify(outcome)}\n`);
 };
 
-/** Runs something that learns, and remembers what it learned in place of what was known about the same sources. */
-export const learning = <Result>(run: () => Result): Result => {
+/** Runs something that learns, and remembers what it learned in place of what was known about the same sources. It fails if the run stopped early. */
+export const learning = (run: () => string[]): string[] => {
   rmSync(LEARNED, { recursive: true, force: true });
+  rmSync(UNFINISHED, { force: true });
   mkdirSync(LEARNED, { recursive: true });
-  const result = run();
+  const problems = run();
+  const isUnfinished = existsSync(UNFINISHED);
+  if (isUnfinished) keepUnreached();
   cpSync(LEARNED, KNOWN, { recursive: true });
-  return result;
+  return isUnfinished ? [...problems, "Unfinished: the time ran out. What this run decided is remembered, and the next run goes on from there."] : problems;
 };
 
 /** Names a mutant by its text and not by its place, so that it keeps its name when code around it moves. */

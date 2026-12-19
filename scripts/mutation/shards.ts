@@ -1,15 +1,20 @@
 import { readFileSync, statSync } from "node:fs";
-import type { Outcome } from "./memory.ts";
+import type { Outcome, Run } from "./memory.ts";
 import { fileOf } from "./order.ts";
-import type { Scope } from "./scope.ts";
+import { inputsOf, type Scope } from "./scope.ts";
 
 export interface Shard {
   ms: number;
   sources: string[];
 }
 
-/** How long the tests of the mutants of one shard take, over the eight processes of a machine: about as long as the run without a mutant that each shard starts with. */
-const SHARD_MS = 8 * 300_000;
+/** How long one shard should take on the clock, well inside the job's limit. */
+const SHARD_WALL_MS = 18 * 60_000;
+
+/** What a run took on the clock for each millisecond its mutants' tests took, when no run of 20 minutes of tests is remembered. Measured on #55: 2 to 3 mutants at a time, not 8. */
+const WALL_PER_MS = 0.45;
+
+const LARGE_RUN_MS = 20 * 60_000;
 
 /** GitHub runs 20 jobs of the account at once. Past that, shards wait for each other; quick, browser and a second run keep the rest. */
 export const MAX_SHARDS = 16;
@@ -31,11 +36,22 @@ const changedShare = (lines: [number, number][], source: string): number => {
 
 const isTouched = (tests: string[], { noticedBy }: Outcome): boolean => noticedBy !== undefined && tests.includes(fileOf(noticedBy));
 
-/** What the mutants of a source that the scope tests are expected to take: a share of the source as large as its changed lines, and those a changed test noticed. */
+/** Whether a run since a base keeps this outcome because its source and the tests that noticed it are as they were. */
+const isAsThen = ({ source, noticedBy, inputs }: Outcome): boolean => noticedBy !== undefined && inputs === inputsOf({ source, test: fileOf(noticedBy) });
+
+/** What the mutants of a source that the scope tests are expected to take: a share of the source as large as its changed lines, and those a changed test noticed, less those it keeps as they were. */
 const costOf = (scope: Scope, { source, its }: { source: string; its: Outcome[] }): number => {
   if (!scope.since) return FILE_MS + measured(source, its);
-  const ofTouched = sumOf(its.filter((outcome) => isTouched(scope.tests, outcome)));
-  return FILE_MS + measured(source, its) * changedShare(scope.lines[source] ?? [], source) + ofTouched;
+  const open = its.filter((outcome) => !isAsThen(outcome));
+  const ofTouched = sumOf(open.filter((outcome) => isTouched(scope.tests, outcome)));
+  const share = changedShare(scope.lines[source] ?? [], source);
+  return FILE_MS + (its.length > 0 ? sumOf(open) : measured(source, its)) * share + ofTouched;
+};
+
+/** What a run takes on the clock for each millisecond of tests, as the large runs that memory holds measured it. */
+export const wallPerMs = (runs: Run[]): number => {
+  const large = runs.filter(({ ms }) => ms >= LARGE_RUN_MS);
+  return large.length === 0 ? WALL_PER_MS : large.reduce((sum, { wallMs }) => sum + wallMs, 0) / large.reduce((sum, { ms }) => sum + ms, 0);
 };
 
 const lightest = (shards: Shard[]): Shard => shards.reduce((least, shard) => (shard.ms < least.ms ? shard : least));
@@ -48,12 +64,13 @@ const bySource = (outcomes: Outcome[]): Map<string, Outcome[]> => {
   return sources;
 };
 
-/** Shares the chosen sources out over as few shards as take about SHARD_MS each, the costliest first, each to the shard with the least so far. */
-export const shardsOf = (scope: Scope, { chosen, outcomes }: { chosen: string[]; outcomes: Outcome[] }): Shard[] => {
+/** Shares the chosen sources out over as few shards as take about SHARD_WALL_MS each, the costliest first, each to the shard with the least so far. A shard's `ms` is its expected time on the clock. */
+export const shardsOf = (scope: Scope, { chosen, outcomes, runs }: { chosen: string[]; outcomes: Outcome[]; runs: Run[] }): Shard[] => {
   const known = bySource(outcomes);
-  const costs = chosen.map((source) => ({ source, ms: costOf(scope, { source, its: known.get(source) ?? [] }) })).toSorted((a, b) => b.ms - a.ms);
+  const ratio = wallPerMs(runs);
+  const costs = chosen.map((source) => ({ source, ms: ratio * costOf(scope, { source, its: known.get(source) ?? [] }) })).toSorted((a, b) => b.ms - a.ms);
   const total = costs.reduce((sum, { ms }) => sum + ms, 0);
-  const shards = Array.from({ length: Math.min(MAX_SHARDS, costs.length, Math.ceil(total / SHARD_MS)) }, (): Shard => ({ ms: 0, sources: [] }));
+  const shards = Array.from({ length: Math.min(MAX_SHARDS, costs.length, Math.ceil(total / SHARD_WALL_MS)) }, (): Shard => ({ ms: 0, sources: [] }));
   costs.forEach(({ source, ms }) => {
     const shard = lightest(shards);
     shard.ms += ms;

@@ -1,4 +1,4 @@
-import { remembered } from "./memory.ts";
+import { remembered, rememberedRuns } from "./memory.ts";
 import { scopeSince, sourcesIn } from "./scope.ts";
 import { shardsOf } from "./shards.ts";
 
@@ -7,8 +7,8 @@ const outcomes = remembered();
 const chosen = sourcesIn(scope, outcomes);
 
 const plan = (): string[] => {
-  const shards = shardsOf(scope, { chosen, outcomes });
-  console.error(`${scope.since ? "Since the base" : "Every mutant"}: ${chosen.length} sources, about ${shards.map(({ ms }) => Math.round(ms / 8 / 60_000)).join(", ")} minutes a shard.`);
+  const shards = shardsOf(scope, { chosen, outcomes, runs: rememberedRuns() });
+  console.error(`${scope.since ? "Since the base" : "Every mutant"}: ${chosen.length} sources, about ${shards.map(({ ms }) => Math.round(ms / 60_000)).join(", ")} minutes a shard.`);
   return shards.map(({ sources }) => sources.join(" "));
 };
 
