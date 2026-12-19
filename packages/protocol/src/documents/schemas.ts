@@ -110,7 +110,7 @@ const FormsSchema = v.variant("op", [
   op("delete", { target: TargetSchema, ...detach, ...guard }),
   op("set", { target: TargetSchema, ...attrs, ...cellAttrs, ...pictureAttrs, ...look }),
   op("format", { target: TargetSchema, ...styles }),
-  op("accept", { suggestion: described(v.string(), "The id of a suggestion, or `all`. Only when your person says so.") }),
+  op("accept", { suggestion: v.string() }),
   op("reject", { suggestion: v.string() }),
 ]);
 

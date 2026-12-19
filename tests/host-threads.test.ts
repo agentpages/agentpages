@@ -28,6 +28,9 @@ test("[VIEW-11] [VIEW-12] what a viewer chooses in the view reaches the shell, a
   await notify("agentpages/comments/compose", { anchor: { chars: ["a.1", "a.5"] }, quote: "Friday" });
   await notify("agentpages/comments/select", { threadId: "t1" });
   await notify("agentpages/comments/select", { thread: "t1" });
+  await notify("agentpages/comments/select", { anchor: { chars: ["a.1", "a.5"] }, quote: "Friday" });
+  await notify("agentpages/comments/compose", { threadId: "t1" });
+  await notify("agentpages/comments/chose", { threadId: "t1" });
   await settle();
 
   expect(served.events.filter(({ kind }) => ["compose", "select"].includes(kind))).toStrictEqual([

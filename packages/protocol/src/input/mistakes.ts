@@ -124,7 +124,7 @@ const itemAt = (schema: Any, at: number): readonly Any[] => {
 };
 
 const inList = (given: Given, items: readonly unknown[]): Issue[] => {
-  const lists = [given.schema, ...(isUnionLike(given.schema) ? given.schema.options : [])];
+  const lists = isUnionLike(given.schema) ? [given.schema, ...given.schema.options] : [given.schema];
   return lists.flatMap((list) => items.flatMap((input, at) => itemAt(list, at).flatMap((schema) => mistakesIn({ schema, input, path: under(given, at) }))));
 };
 

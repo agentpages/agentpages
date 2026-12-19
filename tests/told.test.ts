@@ -182,6 +182,10 @@ test("[PKG-2] DocChangeSchema names the union shapes of targets and content", ()
   ]);
 });
 
+test.each(["a change", null, 7])("[PKG-2] DocChangeSchema tells that %j is neither ops nor a thread", (input) => {
+  expect(validate(DocChangeSchema, input)).toMatchObject({ ok: false });
+});
+
 test("[PAGES-1] [PAGES-7] pages_publish tells why a missing type version, a kind change, or a stale baseVersion was refused", async () => {
   const target = world();
   await call(target, ["types_publish", { ...DOC_TYPE, typeId: "report", collections: {}, opId: op(10), baseVersion: 0 }]);

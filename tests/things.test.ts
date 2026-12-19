@@ -117,3 +117,7 @@ test("[THING-10] a refusal shows whatever a client sent, cut when it is long or 
 
   expect(values.map(shown)).toStrictEqual(["0.5", "true", "null", '"undefined"', '"10"', '{"a":1,"b":"…","d":null}', '["a","…","10"]', `"${"x".repeat(79)}…`, `"${"x".repeat(78)}"`]);
 });
+
+test("[COMMENTS-17] no words of things carry a thread", () => {
+  expect(model.anchors(kept(), { tabs: [], enums: [], people: [], me: "" })).toStrictEqual({});
+});

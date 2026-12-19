@@ -75,3 +75,10 @@ test("[LIVE-16] the writers of an update are the names before the _ of the lette
 
   expect(lettersModel.writers(document, bytesOf("ann_1=h", "cat_1=x", "ben_1=i", "ben_2=j", "dan_1=", "d=k", "?"))).toStrictEqual(["ben", "dan"]);
 });
+
+test("[LIVE-17] an update that signs a letter as someone else is refused, though it brings letters of the writer too", () => {
+  const document = documentOf(["a=h"]);
+
+  expect(merging(document, "b=i", "c=o@ann")).toStrictEqual({ error: "InvalidParams", message: "The update signs letters as someone else." });
+  expect(merging(document, "b=i@agent")).toMatchObject({ update: ["b=i"] });
+});
