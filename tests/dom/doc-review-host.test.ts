@@ -73,6 +73,17 @@ test("[VIEW-10] [VIEW-11] the button to comment shows on chosen words once the h
   expect(host.composed).toMatchObject([{ quote: "ship" }]);
 });
 
+test("[VIEW-11] the button to comment has its icon and its keys, and hides on words in two blocks", () => {
+  const host = hostThreads();
+  const editor = editing(["We ship", "on Friday"], { threads: host.threads });
+  host.tell({ open: [] });
+  chooseWords(editor, "ship");
+  const [button] = shown(editor, "Comment");
+  const { from } = editor.view.state.selection;
+  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, from, posOf(editor, "Friday"))));
+  expect([button?.querySelector("path")?.getAttribute("d"), button?.title, shown(editor, "Comment")]).toStrictEqual(["M4 4h12v9H9l-4 3v-3H4z", expect.stringMatching(/^Comment \(.+M\)$/u), []]);
+});
+
 test("[VIEW-10] neither a cell nor a block can be commented on before the host shows threads", () => {
   const host = hostThreads();
   const editor = editingMarkdown("| a | b |\n|---|---|\n| c | d |", { threads: host.threads });

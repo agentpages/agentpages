@@ -11,7 +11,7 @@ export interface CommentPorts {
   text: Y.Text;
   commenting?: ThreadPorts;
   /** What to comment on, when that is not what is selected. */
-  on?: Commented;
+  on?: Commented | undefined;
 }
 
 const threadsOn = (node: Node): string[] => coversIn(node).filter(({ kind }) => kind === "comment").map(({ fields }) => String(fields.thread));
@@ -60,8 +60,13 @@ const threadAt = (state: EditorState, pos: number): string | undefined => {
 export const hasThread = (state: EditorState, block: Node): boolean => openOn(block, reviewOf(state)).length > 0;
 
 /** Lets the person write a comment on what they chose, where the host shows threads. */
-export const compose = (view: EditorView, { text, commenting, on }: CommentPorts): boolean => {
-  if (commenting === undefined || reviewOf(view.state).threads === undefined) return false;
+/** How the person comments, once the host shows threads. */
+export const commentingNow = (state: EditorState, { commenting }: CommentPorts): ThreadPorts | undefined => (reviewOf(state).threads === undefined ? undefined : commenting);
+
+export const compose = (view: EditorView, ports: CommentPorts): boolean => {
+  const commenting = commentingNow(view.state, ports);
+  if (commenting === undefined) return false;
+  const { text, on } = ports;
   const chosen = chosenLetters(view.state, { text, on, names: commenting.names() });
   if (chosen !== undefined) commenting.compose(chosen);
   return chosen !== undefined;

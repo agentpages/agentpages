@@ -21,11 +21,9 @@ type Saving = Pick<DocSession, "flush" | "watch">;
 
 /** Runs once everything typed is saved. */
 const whenSaved = (session: Saving, run: () => void): void => {
-  const waiting = { done: false, stop: (): void => {} };
-  waiting.stop = session.watch((_, { saved }: DocStatus) => {
-    if (!saved || waiting.done) return;
-    waiting.done = true;
-    queueMicrotask(() => { waiting.stop(); });
+  const stop = session.watch((_, { saved }: DocStatus) => {
+    if (!saved) return;
+    queueMicrotask(() => { stop(); });
     run();
   });
 };
