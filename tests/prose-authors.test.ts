@@ -1,5 +1,6 @@
 import { writeEdit } from "./support/body.ts";
-import { decided, decisionWritten, proseModel, schema, spansOf } from "@agentpages/prose";
+import { decided, decisionWritten, proposed, proseModel, schema, spansOf } from "@agentpages/prose";
+import type { LiveAuthor } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { isObject } from "./support/json.ts";
@@ -18,10 +19,12 @@ const OF_WORDS: [string, Edit][] = [["words that come", typing], ["words that go
 
 const CHANGES: [string, Edit][] = [...OF_WORDS, ["what a block becomes", turning]];
 
-test.each(OF_WORDS)("[PROSE-36] an editor suggests %s in the name of its person, and of nobody else", (_, change) => {
+const BOTH: [string, Edit][] = [...OF_WORDS, ["a block that comes", (edit) => edit.insert(9, schema.node("textblock", { id: "block" }, schema.text("ab")))]];
+
+test.each(BOTH)("[PROSE-36] an editor suggests %s in the name of its person, and of nobody else", (_, change) => {
   const document = writtenAs("one two");
   const held = blocksOf(document);
-  const others = [BEN, { id: "v-ann" }, { id: "v-ann", name: "Ben" }, { id: "agent" }];
+  const others = [BEN, { id: "v-ann" }, { id: "v-ann", name: "Ben" }, { id: "v-cat", name: "Ann" }, { id: "agent" }];
   const update = suggesting(document, ["sugg1", ANN, change]);
 
   expect(others.map((by) => refusalOf(proseModel.merge(document, { update, by })))).toMatchObject(others.map(() => refused));
@@ -110,4 +113,60 @@ test.each([ANN, { id: "v-cat" }])("[PROSE-36] what someone says that another per
   mergedAs(document, { update: suggesting(document, ["sugg1", by, turning]), by: BEN });
 
   expect(blocksOf(document)).toStrictEqual(held);
+});
+
+/** What an editor sends that goes on with Ann's suggestion, and may begin another, each in the name of an author. */
+const goingOn = (document: Kept, authors: [LiveAuthor, LiveAuthor?]): Uint8Array =>
+  doneBy(document, (text) => {
+    authors.forEach((author, at) => { writeEdit(text, proposed(docOf(text).insert(1 + at, schema.text("xy")), { s: `sugg${String(at + 1)}`, ...author }).edit); });
+  });
+
+test.each<[string, LiveAuthor, [LiveAuthor, LiveAuthor?]]>([
+  ["a new one under a name they had before", { ...ANN, name: "Anna" }, [ANN, ANN]],
+  ["one under a name they never had", ANN, [{ ...ANN, name: "Zed" }]],
+  ["one under the name of its author and the id of another", BEN, [{ ...BEN, name: "Ann" }]],
+])("[PROSE-36] a person who goes on with a suggestion is refused %s", (_, by, authors) => {
+  const document = suggestedIn();
+
+  expect(refusalOf(proseModel.merge(document, { update: goingOn(document, authors), by }))).toMatchObject(refused);
+});
+
+test("[PROSE-36] a person whose name changed goes on with a suggestion under the name they made it with", () => {
+  const document = suggestedIn();
+  mergedAs(document, { update: goingOn(document, [ANN]), by: { ...ANN, name: "Anna" } });
+
+  expect(linesOf(document)).toStrictEqual(['<ins s="sugg1" by="Ann">xy</ins>one t<ins s="sugg1" by="Ann">ab</ins>wo']);
+});
+
+/** What an editor sends that says Ann proposes to add the letters that she proposes to remove. */
+const comingWhereGoing = (document: Kept): Uint8Array =>
+  doneBy(document, (_, yjs) => {
+    const spans = spansOf(yjs);
+    const [entry] = [...spans.values()];
+    spans.set("again", { ...(isObject(entry) && entry), kind: "ins" });
+  });
+
+test("[PROSE-36] nobody says of letters another kind of what their author proposed of them", () => {
+  const document = writtenAs("one two");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, removing]), by: ANN });
+  const held = linesOf(document);
+  mergedAs(document, { update: comingWhereGoing(document), by: BEN });
+
+  expect(linesOf(document)).toStrictEqual(held);
+});
+
+/** What an editor sends that says again what Ann proposed, under another key, as an editor that splits a block does. */
+const restating = (document: Kept): Uint8Array =>
+  doneBy(document, (_, yjs) => {
+    const [entry] = [...spansOf(yjs).values()];
+    spansOf(yjs).set("restated", { ...(isObject(entry) && entry) });
+  });
+
+test("[PROSE-36] what someone says again of letters whose author took them back meanwhile is not refused, and they stay gone", () => {
+  const document = suggestedIn();
+  const restated = restating(document);
+  mergedAs(document, { update: doneBy(document, (text, yjs) => { text.delete(5, 2); spansOf(yjs).clear(); }), by: ANN });
+
+  expect(refusalOf(proseModel.merge(document, { update: restated, by: BEN }))).toBe("done");
+  expect(linesOf(document)).toStrictEqual(["one two"]);
 });
