@@ -4,8 +4,9 @@ import { Transform } from "prosemirror-transform";
 import * as Y from "yjs";
 import { expect, test } from "vitest";
 import { writeEdit } from "./support/body.ts";
-import { asking, docFrom, doneBy, editedIn, idsOf, type Kept, linesOf, mergedInto, merging, personAt, readText, refusalOf, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
+import { asking, docFrom, doneBy, editedIn, idsOf, type Kept, linesOf, markerOf, mergedInto, merging, personAt, readText, refusalOf, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
 import { seeded } from "./support/random.ts";
+import { runAt } from "./support/runs.ts";
 
 const HERE = "https://a.io";
 
@@ -41,10 +42,40 @@ test.each<[string, (client: string) => unknown]>([
   ["an empty run", (client) => ({ kind: "link", href: HERE, runs: `${client}.0.0` })],
   ["runs in a list", (client) => ({ kind: "link", href: HERE, runs: [`${client}.0.1`, `${client}.2.1`] })],
   ["letters there never were", (client) => ({ kind: "link", href: HERE, runs: `${client}.0.9999` })],
+  ["a suggestion of no id", (client) => ({ kind: "ins", s: "no", by: "agent", runs: `${client}.0.1` })],
+  ["a `set` to a list", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: [], runs: `${client}.3.1` })],
+  ["a `set` to what no block has", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { size: 1 }, runs: `${client}.3.1` })],
+  ["a `set` to what a block has and what none has", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { kind: "heading", size: 1 }, runs: `${client}.3.1` })],
+  ["a `set` of an id", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { id: "a0" }, runs: `${client}.3.1` })],
+  ["a `set` to a wrong value", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { kind: "poem" }, runs: `${client}.3.1` })],
 ])("[PROSE-34] a span with %s is refused", (...[, entryFor]) => {
   const document = writtenAs("one");
 
   expect(refusalOf(merging(document, spanning(document, (spans, client) => { spans.set("a", entryFor(client)); })))).toMatchObject({ error: "InvalidParams" });
+});
+
+test.each([{ kind: "heading" }, { alt: "A cat" }])("[PROSE-34] a `set` to what a kind of block has is taken: %o", (to) => {
+  const document = writtenAs("one");
+
+  expect(refusalOf(merging(document, spanning(document, (spans, client) => { spans.set("a", { kind: "set", s: "sugg1", by: "agent", to, runs: `${client}.3.1` }); })))).toBe("done");
+});
+
+test("[PROSE-34] a link said of a marker, or a `set` said of letters, is no part of them", () => {
+  const document = writtenAs("one");
+  const before = readText(document, "outline");
+  mergedInto(document, doneBy(document, (text, yjs) => {
+    spansOf(yjs).set("a", { kind: "link", href: HERE, runs: runAt(text, 3) });
+    spansOf(yjs).set("b", { kind: "set", s: "sugg1", by: "agent", to: { kind: "heading" }, runs: runAt(text, 1) });
+  }));
+
+  expect(readText(document, "outline")).toBe(before);
+});
+
+test("[PROSE-34] a marker that has spans among its attributes is refused, and the refusal says so", () => {
+  const document = writtenAs("one");
+  const update = doneBy(document, (text) => { text.insertEmbed(text.length, markerOf({ type: "textblock", id: "two", spans: [] })); });
+
+  expect(refusalOf(merging(document, update))).toMatchObject({ error: "InvalidParams", message: expect.stringContaining("attribute spans") as unknown });
 });
 
 test("[PROSE-34] of two links that a letter has, it has the one whose key sorts last", () => {

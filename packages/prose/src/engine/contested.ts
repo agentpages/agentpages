@@ -48,7 +48,7 @@ const opposedIn = (text: Y.Text, brought: readonly Y.Item[]): Opposed[] => {
 export const contestIn = (text: Y.Text, { brought, removed }: Pick<MergeEffect, "brought" | "removed">): Contest => {
   const opposed = opposedIn(text, brought.filter(({ deleted }) => !deleted));
   if (opposed.length === 0) return { opposed, back: [] };
-  const [rootOf, taken] = [rootsOf(yjsOf(text)), new Set(opposed.filter(({ now }) => now.over === "gone").flatMap(({ ids }) => ids.map(keyOf)))];
+  const [rootOf, taken] = [rootsOf(yjsOf(text)), new Set(opposed.flatMap(({ ids }) => ids.map(keyOf)))];
   const isBack = (id: Y.ID): boolean => taken.has(keyOf(rootOf(id)));
   const items = removed.filter((item) => item.parentSub === null && idsOf(item).some(isBack));
   const markers = new Set<unknown>(items.map(({ content }) => content instanceof Y.ContentType && content.type));

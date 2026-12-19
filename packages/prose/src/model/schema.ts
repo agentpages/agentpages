@@ -106,8 +106,9 @@ const SPAN_MARKS: Record<SpanMark, MarkSpec> = {
 const areAttrs = (value: unknown): boolean => {
   if (!isRecord(value)) return false;
   const type = Object.values(schema.nodes).find(({ spec: { attrs = {} } }) => Object.keys(value).every((name) => !NAMES.has(name) && Object.hasOwn(attrs, name)));
-  type?.create(type.name === "picture" ? { file: "any", ...value } : value).check();
-  return type !== undefined;
+  if (type === undefined) return false;
+  type.create({ file: "any", ...value }).check();
+  return true;
 };
 
 /** What each kind of span says, as marks so that their fields are checked as those are. */

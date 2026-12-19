@@ -21,7 +21,7 @@ test("[PROSE-37] an agent's edit of a person's open suggestion is refused, with 
   const tries = [false, true].map((suggest) => edit(doc, { ops: [{ op: "delete", target: { find: "Monday" } }], random: counting(), names: NAMES, by: AGENT, suggest }));
   const elsewhere = edit(doc, { ops: [{ op: "replace", target: { find: "Ana" }, content: { text: "Bo" } }], random: counting(), names: NAMES, by: AGENT });
 
-  expect(tries).toMatchObject([{ refusal: { code: "suggestion_open", opIndex: 0 } }, { refusal: { code: "suggestion_open" } }]);
+  expect(tries).toMatchObject([{ refusal: { error: "Conflict", code: "suggestion_open", opIndex: 0 } }, { refusal: { code: "suggestion_open" } }]);
   expect("transform" in elsewhere).toBe(true);
 });
 

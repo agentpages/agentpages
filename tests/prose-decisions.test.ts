@@ -1,11 +1,12 @@
-import { blocksIn, coversIn, decided, decisionWritten, proposed, proseModel, schema, TEXT } from "@agentpages/prose";
+import { blocksIn, coversIn, decided, decisionWritten, proposed, proseModel, schema, spansOf, TEXT } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import type { DocOp, LiveAuthor, LiveBrought } from "@agentpages/protocol";
 import { describe, expect, test } from "vitest";
 import { writeEdit } from "./support/body.ts";
+import { isObject } from "./support/json.ts";
 import { NAMES } from "./support/prose.ts";
-import { asking, blocksOf, docFrom, doneBy, idsOf, type Kept, linesOf, mergedAs, mergedInto, readText, refusalOf, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
+import { asking, blocksOf, changeIn, docFrom, doneBy, idsOf, type Kept, linesOf, mergedAs, mergedInto, readText, refusalOf, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 import { ANN, docOf, suggesting } from "./support/suggested.ts";
 
 const START = "We ship on Friday.\n\nOld line\n\n| a | b |\n|---|---|\n| c | d |";
@@ -150,4 +151,72 @@ test("[PROSE-38] words that a restore brought back after a decision stay when an
   mergedInto(document, moving(document));
 
   expect(linesOf(document).toSorted()).toStrictEqual(before.toSorted());
+});
+
+test("[PROSE-48] an agent's decision that takes as many bytes as one update may is made, and one byte fewer refuses it", () => {
+  const document = writtenAs(START);
+  ["Line 1", "Line 2"].forEach((markdown) => {
+    save(document, worked(asking(document, { ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown } }], suggest: true })).change);
+  });
+  const accept = { ops: [{ op: "accept", suggestion: "all" }] };
+  const { length } = changeIn(worked(asking(document, accept))).update;
+
+  expect([length - 1, length].map((most) => refusalOf(asking(document, accept, most)))).toMatchObject([{ code: "decision_too_large" }, "done"]);
+});
+
+/** The kinds of what a document says its letters do not have. */
+const overKindsIn = (document: Kept): unknown[] => [...spansOf(docFrom(proseModel.state(document))).values()].filter((entry) => isObject(entry) && entry.over !== undefined).map((entry) => isObject(entry) && entry.kind);
+
+test("[PROSE-34] [PROSE-38] a decision that takes away words with a thread says only of the suggestion that they go", () => {
+  const document = writtenAs(START);
+  save(document, worked(proseModel.edit(document, { by: ANN, maxUpdateBytes: MAX_UPDATE_BYTES, edit: { thread: "t1", anchor: { find: "Friday" }, names: NAMES } })).change);
+  save(document, worked(asking(document, { ops: [{ op: "delete", target: { find: " on Friday" } }], suggest: true })).change);
+  mergedInto(document, deciding(document, true));
+
+  expect(overKindsIn(document)).toStrictEqual(["del"]);
+});
+
+test.each([true, false])("[PROSE-38] two people who make one decision at once are told nothing (accepted: %s)", (accept) => {
+  const document = suggested(OTHER_WORDS);
+  const alone = suggested(OTHER_WORDS);
+  mergedInto(alone, deciding(alone, accept));
+  const notices = [deciding(document, accept), deciding(document, accept)].map((update) => mergedInto(document, update)?.notices);
+
+  expect(notices).toStrictEqual([[], []]);
+  expect(readText(document)).toBe(readText(alone));
+});
+
+/** What an editor sends when its person rejects every suggestion, and removes the last block in the same change. */
+const rejectingAndRemoving = (document: Kept): Uint8Array =>
+  doneBy(document, (text) => {
+    const edit = docOf(text);
+    decided(edit, { suggestion: "all", accept: false });
+    const { size } = edit.doc.content;
+    decisionWritten(text, [[edit.delete(size - edit.doc.child(edit.doc.childCount - 1).nodeSize, size)], {}]);
+  });
+
+test("[PROSE-38] what the second of two opposite decisions takes away comes back, and nothing else that its change removed", () => {
+  const document = suggested(([first = ""]) => ({ op: "insert", at: { blocks: [first] }, side: "after", content: { markdown: "New line" } }));
+  const updates = [deciding(document, true), rejectingAndRemoving(document)];
+  const notices = updates.map((update) => mergedInto(document, update)?.notices);
+
+  expect(notices[1]).toHaveLength(1);
+  expect(readText(document)).toContain("New line");
+  expect(readText(document)).not.toContain("| a | b |");
+});
+
+/** What an editor sends that says, of letters that a decision kept, that they go, and leaves them. */
+const goneOfKept = (document: Kept): Uint8Array =>
+  doneBy(document, (_, yjs) => {
+    const entry = [...spansOf(yjs).values()].find((value) => isObject(value) && value.over === true);
+    spansOf(yjs).set("gone", { ...(isObject(entry) && entry), over: "gone" });
+  });
+
+test("[PROSE-38] a decision that says words go which another one kept first is told, and they stay", () => {
+  const document = suggested(OTHER_WORDS);
+  mergedInto(document, deciding(document, true));
+  const before = readText(document);
+
+  expect(mergedInto(document, goneOfKept(document))?.notices).toStrictEqual(["Someone else had decided the other way on a suggestion first, and that decision stands."]);
+  expect(readText(document)).toBe(before);
 });

@@ -1,7 +1,7 @@
 import * as Y from "yjs";
 import { yjsOf } from "./again.js";
 import { covered, uncovered } from "./cover.js";
-import { type Run, runsIn, typeIn } from "./flat.js";
+import { runsIn } from "./flat.js";
 import { SPANS } from "./names.js";
 import { keysIn } from "./pieces.js";
 import { markersIn } from "./roots.js";
@@ -17,15 +17,15 @@ export interface Home {
 }
 
 /** What a run is the same by, also when an earlier version has a block of another type of its id. */
-const homeKey = (run: Run, key: string): string => (typeIn(run) === "cell" ? key : String(run.marker?.get("id")));
+const homeKey = (marker: Y.Map<unknown>, key: string): string => (marker.get("type") === "cell" ? key : String(marker.get("id")));
 
 /** The blocks, tables, rows and cells of a text, what each is the same by, and its spans. */
 export const homesIn = (text: Y.Text): Home[] => {
-  const marked = runsIn(text).flatMap((run) => (run.marker === null ? [] : [{ run, marker: run.marker }]));
+  const marked = runsIn(text).flatMap(({ marker, spans = [] }) => (marker === null ? [] : [{ marker, spans }]));
   const [keys, ids] = [keysIn(marked.map(({ marker }) => marker)), markersIn(text)];
-  return marked.flatMap(({ run }, at): Home[] => {
+  return marked.flatMap(({ marker, spans }, at): Home[] => {
     const id = ids[at];
-    return id === undefined ? [] : [{ id, key: homeKey(run, keys[at] ?? ""), spans: run.spans ?? [] }];
+    return id === undefined ? [] : [{ id, key: homeKey(marker, keys[at] ?? ""), spans }];
   });
 };
 

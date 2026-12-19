@@ -151,6 +151,22 @@ test("[LIVE-12] what fits exactly is one change, where letters count 100 bytes a
   expect([bytes - 1, bytes].map((most) => sizesOf(replaced, most).length)).toStrictEqual([2, 1]);
 });
 
+const commented = (doc: Transform): Transform => doc.replaceWith(1, 2, schema.text("b", [schema.mark("comment", { thread: "t1" })]));
+
+test("[LIVE-12] [PROSE-47] letters that carry a thread count what says so too", () => {
+  const bytes = 2 * (100 + JSON.stringify(["b", UNMARKED]).length) + 200 + 100 + JSON.stringify(["comment", { thread: "t1" }]).length;
+
+  expect([bytes - 1, bytes].map((most) => sizesOf(commented, most).length)).toStrictEqual([2, 1]);
+});
+
+const dated = (doc: Transform): Transform => doc.replaceWith(1, 2, schema.node("date", { day: "2026-09-29" }));
+
+test("[LIVE-12] an atom counts what its embed holds", () => {
+  const bytes = 100 + JSON.stringify(["a", UNMARKED]).length + 100 + JSON.stringify([{ kind: "date", day: "2026-09-29" }, UNMARKED]).length + 200;
+
+  expect([bytes - 1, bytes].map((most) => sizesOf(dated, most).length)).toStrictEqual([2, 1]);
+});
+
 /** A text of two blocks after a change of it, and how many changes that took when none may have more than so many bytes. */
 const rewritten = (change: (doc: Transform) => Transform, most: number): { text: Y.Text; changes: number } => {
   const text = textOf(["abc", "def"]);
@@ -182,6 +198,17 @@ test("[LIVE-12] new attributes of blocks that stay are one change when they fit 
   const bytes = bytesOf(attributesIn(rewritten(quoted, Infinity).text));
 
   expect([bytes - 1, bytes].map((most) => rewritten(quoted, most).changes)).toStrictEqual([2, 1]);
+});
+
+const THREAD = { kind: "comment", fields: { thread: "t1" } };
+
+const threaded = (doc: Transform): Transform => doc.insert(10, ["x", "y"].map((id) => schema.node("textblock", { id, spans: [THREAD] })));
+
+test("[LIVE-12] [PROSE-47] blocks that come with a thread count what says so too", () => {
+  const [, , ...markers] = attributesIn(rewritten(threaded, Infinity).text);
+  const bytes = bytesOf([...markers, ...markers.map(() => [THREAD.kind, THREAD.fields])]);
+
+  expect([bytes - 1, bytes].map((most) => rewritten(threaded, most).changes)).toStrictEqual([2, 1]);
 });
 
 const LOOKS = [{ kind: "paragraph", marks: bold }, { kind: "quote", marks: [] }];
@@ -237,4 +264,13 @@ test("[PROSE-34] a link on two letters, one after the other, is not on the lette
   for (const from of [1, 3]) written(text, [new Transform(docIn(text)).addMark(from, from + 1, link), 1000]);
 
   expect(docIn(text).child(0).children.map(({ text: letters, marks }) => [letters, marks.length])).toStrictEqual([["a", 1], ["b", 0], ["c", 1]]);
+});
+
+test("[PROSE-13] [PROSE-19] an editor that gives letters without a marker an id writes their marker", () => {
+  const text = new Y.Doc().getText(TEXT);
+  text.insert(0, "hello");
+  stepsWritten(text, [[new Transform(schema.node("doc", null, blocksIn(text))).setNodeAttribute(0, "id", "a0")], { most: Infinity }]);
+
+
+  expect(runsIn(text).map(({ marker }) => marker?.get("id"))).toStrictEqual(["a0"]);
 });

@@ -14,8 +14,7 @@ const changesIn = (text: Y.Text, [at, blocks]: [number, readonly Node[]]): Respa
   const [wanted, spansAt, rootOf] = [wantedIn(blocks), spannedIn(yjs), rootsOf(yjs)];
   return idsAt(text, [at, startOf(blocks)])
     .map((id, offset) => [rootOf(id), spansAt(id), wanted[offset] ?? []] as const)
-    .map(([id, has, wants]) => ({ id, gone: without(has, wants), come: without(wants, has) }))
-    .filter(({ gone, come }) => gone.length + come.length > 0);
+    .map(([id, has, wants]) => ({ id, gone: without(has, wants), come: without(wants, has) }));
 };
 
 interface Touched {

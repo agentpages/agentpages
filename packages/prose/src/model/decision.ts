@@ -10,11 +10,9 @@ import { weightOf } from "./weight.js";
 import { allWritten, AT_ONCE, type Writing } from "./writing.js";
 
 /** The letters and markers of a text that suggestions add or remove. */
-const suggestedIn = (text: Y.Text): Respanned[] => {
+const suggestedIn = (text: Y.Text): Pick<Respanned, "id" | "gone">[] => {
   const [spansAt, rootOf] = [spannedIn(yjsOf(text)), rootsOf(yjsOf(text))];
-  return lettersIn(text)
-    .map(({ id }) => ({ id: rootOf(id), gone: spansAt(id).filter(({ kind }) => kind === "ins" || kind === "del"), come: [] }))
-    .filter(({ gone }) => gone.length > 0);
+  return lettersIn(text).map(({ id }) => ({ id: rootOf(id), gone: spansAt(id).filter(({ kind }) => kind === "ins" || kind === "del") }));
 };
 
 /**

@@ -98,7 +98,7 @@ export const uncovered = (yjs: Y.Doc, [span, ids]: [Cover, readonly Y.ID[]]): It
   isSuggesting(span) ? said(yjs, { span, ids, over: true }) : cutOut(yjs, { span, ids, over: null });
 
 /** The spans that letters lose or get, each once with all its letters. */
-export const lettersOf = (changes: readonly Respanned[], of: "gone" | "come"): [Cover, Y.ID[]][] => {
+export const lettersOf = <Of extends "gone" | "come">(changes: readonly (Pick<Respanned, "id"> & Record<Of, Spanned>)[], of: Of): [Cover, Y.ID[]][] => {
   const letters = new Map<string, [Cover, Y.ID[]]>();
   for (const [span, id] of changes.flatMap((change) => change[of].map((each) => [each, change.id] as const))) {
     const key = JSON.stringify([span.kind, span.fields]);

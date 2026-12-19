@@ -5,7 +5,7 @@ import { comeNoted, goneNoted } from "./moves.js";
 import { type Piece, piecesOf } from "./pieces.js";
 import { around, differsIn, hunksOf, rangesOf, touchedIn } from "./stays.js";
 import { type TableChange, tableWrites } from "./tables/written.js";
-import { sizeIn, type Token, tokensOf } from "./tokens.js";
+import { type Token, tokensOf } from "./tokens.js";
 import { hunksWritten } from "./hunks.js";
 import type { TextWrite } from "./writing.js";
 
@@ -15,9 +15,6 @@ export interface Stepped extends Pick<TableChange, "moves" | "most"> {
   now: Node;
   map: StepMap;
 }
-
-/** Whether a block has a marker that it had not: one whose letters no marker ended gets it with its id, and no position moves. */
-const isMarked = ([was, now]: [readonly Token[], readonly Token[]]): boolean => sizeIn(was) !== sizeIn(now);
 
 /** Whether pieces come, go or get another name. One of them may be moved, and go or come in another step. */
 const areOthers = ([was, now]: [readonly Piece[], readonly Piece[]]): boolean => was.length !== now.length || was.some(({ key }, at) => key !== now[at]?.key);
@@ -33,7 +30,7 @@ export const stepWrites = (text: Y.Text, step: Stepped): TextWrite[] => {
   const table = tableWrites(text, { at, was: pieces[0], now: pieces[1], moves: step.moves, most: step.most });
   if (table !== null) return table;
   const tokens: [Token[], Token[]] = [tokensOf(blocks[0].nodes), tokensOf(blocks[1].nodes)];
-  const hunks = hunksOf(isMarked(tokens) && ranges.length === 0 ? [differs] : ranges, [blocks, tokens]);
+  const hunks = hunksOf(ranges, [blocks, tokens]);
   const writes = hunksWritten(text, { at, was: tokens[0], now: tokens[1], hunks, remade: step.moves.remade });
   return areOthers(pieces) ? [goneNoted(text, [at, pieces[0], step.moves]), ...writes, comeNoted(text, [at, pieces[1], step.moves])] : writes;
 };

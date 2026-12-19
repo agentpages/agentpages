@@ -1,7 +1,7 @@
 import { commented, schema, settled, wholeRead } from "@agentpages/prose";
 import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
-import { commentedOn, threadsOf } from "./support/live-threads.ts";
+import { commentedOn, threadsOf } from "./support/threads.ts";
 import { counting, docFrom, done, NAMES, withIds } from "./support/prose.ts";
 import type { Node } from "prosemirror-model";
 import { editedIn, idsOf, linesOf, writtenAs } from "./support/prose-live.ts";

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { chartOf, drawingOf, edit, labelsOf, printMarkdown, proseModel, runsIn } from "@agentpages/prose";
 import type { DocOp } from "@agentpages/protocol";
 import { atEnd as writing, fence } from "./support/markdown.ts";
-import { doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, merging, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
+import { asking, doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, merging, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
 import { AGENT, counting, done, idsIn, markdownOf, NAMES, refused, textOf, written } from "./support/prose.ts";
 import * as Y from "yjs";
 
@@ -55,6 +55,16 @@ const askedFor = (document: Kept, [caption, maxUpdateBytes]: [string, number]): 
 test("[PROSE-50] [PROSE-11] an agent's caption that is too large for one update is refused, and one that was so can be shortened", () => {
   expect([askedFor(withCaption("One"), ["w".repeat(5000), 4000]), askedFor(withCaption("One"), ["w".repeat(500), 4000])]).toStrictEqual(["block_too_large", "done"]);
   expect([askedFor(withCaption("w".repeat(6000)), ["w".repeat(5000), 4000]), askedFor(withCaption("w".repeat(6000)), ["w".repeat(7000), 4000])]).toStrictEqual(["done", "block_too_large"]);
+});
+
+/** The same, as a suggestion of the agent. */
+const suggestedFor = (document: Kept, [caption, maxUpdateBytes]: [string, number]): unknown => {
+  const verdict = asking(document, { ops: [{ op: "set", target: { blocks: idsOf(document) }, caption }], suggest: true }, maxUpdateBytes);
+  return verdict.ok ? "done" : verdict.refusal.code;
+};
+
+test("[PROSE-50] [PROSE-38] a suggested caption too large for one update is refused, and one that fits is made", () => {
+  expect([suggestedFor(withCaption("One"), ["w".repeat(5000), 4000]), suggestedFor(withCaption("One"), ["w".repeat(500), 4000])]).toStrictEqual(["block_too_large", "done"]);
 });
 
 test("[DOC-49] [PROSE-53] a drawing has only what the allow-list has: no script, no foreignObject, no outside references", () => {

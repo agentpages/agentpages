@@ -37,11 +37,7 @@ const ofSame = (yjs: Y.Doc, spans: readonly Span[]): Span[] => {
 };
 
 /** The values that a struct holds, as an entry of a map does. */
-const anyIn = (struct: Y.Item | Y.GC | Y.Skip): unknown[] => {
-  if (!(struct instanceof Y.Item) || !(struct.content instanceof Y.ContentAny)) return [];
-  const { arr }: { arr: unknown[] } = struct.content;
-  return arr;
-};
+const anyIn = (struct: Y.Item | Y.GC | Y.Skip): unknown[] => (struct instanceof Y.Item ? struct.content.getContent() : []);
 
 /** What an update proposes in another's name than its writer's, or adds to another's suggestion. */
 export const namedIn = (yjs: Y.Doc, { update, by }: LiveBrought): Attributed[] => {
@@ -51,7 +47,8 @@ export const namedIn = (yjs: Y.Doc, { update, by }: LiveBrought): Attributed[] =
   const [held, isOwn] = [all.filter(isOpen), isNamed(by, all)];
   const others = new Set(held.filter(({ fields }) => fields.by !== by.id).map(({ fields }): unknown => fields.s));
   const named = brought.filter((span) => !isOwn(span) || others.has(span.fields.s));
-  const homes = named.length === 0 ? [] : homesIn(textOf(yjs));
+  if (named.length === 0) return [];
+  const homes = homesIn(textOf(yjs));
   return named.map((span) => {
     const same = held.filter((other) => isSameCover(other, span));
     return { span, homes, isKnown: all.some((other) => isOfSame(other, span)), isSaid: isWithin(same.flatMap(({ runs }) => runs)) };
@@ -60,9 +57,9 @@ export const namedIn = (yjs: Y.Doc, { update, by }: LiveBrought): Attributed[] =
 
 /** The letters that an entry names for the first time: neither its author said it of them before, nor of their block, whose marker may be another one by now. */
 const unsaidIn = (text: Y.Text, { span, isSaid, homes }: Attributed): Y.ID[] => {
-  const proposed = new Set(homes.filter(({ spans }) => spans.some((other) => isSameCover(other, span))).map(({ key }) => key));
+  const proposed = new Set<unknown>(homes.filter(({ spans }) => spans.some((other) => isSameCover(other, span))).map(({ key }) => key));
   const now = new Map(homesIn(text).map(({ id, key }) => [keyOf(id), key]));
-  return span.runs.flatMap(idsIn).filter((id) => !isSaid(id) && !proposed.has(now.get(keyOf(id)) ?? ""));
+  return span.runs.flatMap(idsIn).filter((id) => !isSaid(id) && !proposed.has(now.get(keyOf(id))));
 };
 
 /** What an entry in someone else's name says of letters that its author did not say it of. */
