@@ -25,7 +25,7 @@ const OF_THEIR_OWN = new Set(["boxes"]);
 const KEY_RULES: Record<string, RuleName> = { collections: "id", guides: "id", exports: "exportFormat" };
 
 /** The items of these lists are ids. */
-const ITEM_RULES: Record<string, RuleName> = { parts: "id", sheets: "id", losses: "loss" };
+const ITEM_RULES: Record<string, RuleName> = { parts: "id", sheets: "id", "Printout.losses": "loss" };
 
 /** Fields the tables use in shorthand, which no `ts` block declares, or only as something else. */
 const UNDECLARED_FIELDS: Record<string, string> = {
@@ -43,6 +43,7 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   part: "string",
   tab: "string",
   states: "boolean",
+  notes: "true",
 };
 
 const KEYWORDS: Record<string, string> = {
@@ -109,7 +110,7 @@ const fieldOf = (member: TSSignature, parent: string): Field[] => {
   const path = `${parent}.${name}`;
   const rule = UNRULED.has(path) ? undefined : (FIELD_RULES[path] ?? FIELD_RULES[name]);
   const declared = ruled(shapeOf(member.typeAnnotation.typeAnnotation, name), rule);
-  return [{ name, optional: member.optional, shape: bounded(itemized(keyed(declared, KEY_RULES[name]), ITEM_RULES[name]), LIST_BOUNDS[path] ?? LIST_BOUNDS[name]) }];
+  return [{ name, optional: member.optional, shape: bounded(itemized(keyed(declared, KEY_RULES[name]), ITEM_RULES[path] ?? ITEM_RULES[name]), LIST_BOUNDS[path] ?? LIST_BOUNDS[name]) }];
 };
 
 const objectOf = (members: TSSignature[], parent: string): Shape =>

@@ -22,7 +22,7 @@ const STATED = {
   descriptionTo: numberIn(/`quote` are at most (\d+)\./u),
   frameUrlTo: numberIn(/The `url` that a view asks for is at most (\d+) characters/u),
   bodyTo: numberIn(/`guides` are at most (\d+)\./u),
-  reservedFormat: textIn(/A key of `exports` is an id, as in section 2\.1, other than `(\w+)`/u),
+  reservedFormats: textIn(/A key of `exports` is an id, as in section 2\.1, other than (`\w+` and `\w+`)/u).replaceAll("`", "").split(" and "),
 };
 
 const LOWER = "abcdefghijklmnopqrstuvwxyz";
@@ -32,7 +32,7 @@ const ID_CHARACTERS = `${ALPHANUMERIC}_-`;
 const HEX = `${DIGITS}abcdef`;
 const BASE64_CHARACTERS = `${ALPHANUMERIC}+/`;
 const STRAY_CHARACTERS = Array.from("09afAFgzGZ_-+/=.:TZ \né\u{1F600}");
-const RESERVED_KEYS = ["constructor", "prototype", "__proto__", "toString", STATED.reservedFormat];
+const RESERVED_KEYS = ["constructor", "prototype", "__proto__", "toString", ...STATED.reservedFormats];
 const MAX_COUNT = 2 ** STATED.countBits - 1;
 
 const charactersOf = (alphabet: string): fc.Arbitrary<string> => fc.constantFrom(...Array.from(alphabet));
@@ -84,7 +84,7 @@ const stringRule = ({ accepts, valid, extremes = [], also = valid }: StringRule)
 const isId = (text: string): boolean =>
   text.length > 0 && text.length <= STATED.idLength && madeOf(ID_CHARACTERS)(text);
 
-const isExportFormat = (text: string): boolean => isId(text) && text !== STATED.reservedFormat;
+const isExportFormat = (text: string): boolean => isId(text) && !STATED.reservedFormats.includes(text);
 
 const ids: fc.Arbitrary<string> = fc.oneof(
   textOf(ID_CHARACTERS, { minLength: 1, maxLength: 12 }),
@@ -297,4 +297,4 @@ export const RULES = {
 export type RuleName = keyof typeof RULES;
 
 /** The export format every page has, which a type may not declare. */
-export const RESERVED_FORMAT: string = STATED.reservedFormat;
+export const RESERVED_FORMATS: readonly string[] = STATED.reservedFormats;

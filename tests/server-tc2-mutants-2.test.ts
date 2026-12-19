@@ -59,10 +59,10 @@ describe("renderer print option", () => {
     return () => vi.useRealTimers();
   });
 
-  test.each([
-    { name: "the page passes print true", asked: { print: "page" as const }, told: true },
-    { name: "what the view lays out passes the part", asked: { print: "view" as const, part: "s2" }, told: { part: "s2" } },
-    { name: "all that the view lays out passes no part", asked: { print: "view" as const }, told: {} },
+  test.each<{ name: string; asked: Pick<Parameters<ReturnType<typeof createRenderer>["render"]>[0], "print" | "part">; told: unknown }>([
+    { name: "the page passes print true", asked: { print: "page" }, told: true },
+    { name: "what the view lays out passes the part", asked: { print: { as: "png" }, part: "s2" }, told: { as: "png", part: "s2" } },
+    { name: "all that the view lays out with notes passes no part", asked: { print: { as: "pdf", notes: true } }, told: { as: "pdf", notes: true } },
   ])("[RENDERER-1] [DOC-88] [VIEW-21] a print of $name to the render process", async ({ asked, told }) => {
     const child = fakeProcess();
     const renderer = createRenderer({ limits: LIMITS, address: () => "https://pages.test/print", start: () => child });

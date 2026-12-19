@@ -81,7 +81,7 @@ const serve = (session: Session, asked: Asked): Promise<Served> | Served => {
   const { inspect, print } = session.handlers;
   if (method === PING) return { result: {} };
   if (method === "agentpages/view/inspect") return answering(asked, { method, expected: "parts must be a list of at most 100 ids.", handler: inspect });
-  if (method === "agentpages/view/print") return answering(asked, { method, expected: "part must be an id, or left out.", handler: print });
+  if (method === "agentpages/view/print") return answering(asked, { method, expected: "as must be pdf or png, part an id, and notes, for a pdf only, true.", handler: print });
   if (method !== UI_TEARDOWN) return { error: methodNotFound() };
   session.end();
   return { result: {}, last: true };

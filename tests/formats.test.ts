@@ -8,6 +8,7 @@ import {
   METHOD_SCHEMAS,
   NAME_PATTERN,
   PDF_FORMAT,
+  PNG_FORMAT,
   type Schema,
   TIMESTAMP_PATTERN,
   toBase64,
@@ -17,7 +18,7 @@ import {
 } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { RESERVED_FORMAT, type Rule, RULES } from "./support/rules.ts";
+import { RESERVED_FORMATS, type Rule, RULES } from "./support/rules.ts";
 import { capabilityExample } from "./support/spec.ts";
 import { subject, SUBJECTS, verdict } from "./support/subjects.ts";
 import { isObject } from "./support/json.ts";
@@ -152,11 +153,11 @@ test("[COMMON-4] every limit is 1 to 100", () => {
   expect(fieldBreaking(RULES.limit)).toBeNull();
 });
 
-test("[TYPES-13] a key of exports is an id other than pdf", () => {
+test("[TYPES-13] a key of exports is an id other than pdf and png", () => {
   const { schema, shape } = subject("TypeInfo");
   const format = { title: "Deck", mimeType: "application/zip", extension: "pptx" };
 
-  expect(RESERVED_FORMAT).toBe(PDF_FORMAT);
+  expect(RESERVED_FORMATS).toStrictEqual([PDF_FORMAT, PNG_FORMAT]);
 
   fc.assert(
     fc.property(shape.valid, RULES.exportFormat.near.filter(isString), (type, key) => {

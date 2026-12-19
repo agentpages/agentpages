@@ -12,5 +12,5 @@ export const LIST_BOUNDS: Record<string, Bounds> = {
   parts: { min: 0, max: MAX_PARTS },
   reports: { min: 0, max: MAX_PARTS },
   sheets: { min: 0, max: numberIn(/There are at most ([\d,]+) `sheets`/u) },
-  losses: { min: 0, max: numberIn(/and at most (\d+) `losses`/u) },
+  "Printout.losses": { min: 0, max: numberIn(/and at most (\d+) `losses`/u) },
 };

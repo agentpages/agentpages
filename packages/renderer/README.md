@@ -13,7 +13,7 @@ const problem = await whyNot(start());
 const renderer = problem === undefined ? createRenderer({ limits, address, start }) : undefined;
 ```
 
-`whyNot` resolves with why no browser runs on this computer, or with nothing when one does. `pnpm exec playwright-core install --only-shell chromium` installs the one that Playwright pins. `address` says where the document is that frames the page of a job: its only frame is the page. That frame may first hold another document, whose root has the attribute `OPENING_MARK`. The document has a global `inspectPage(parts)` for a job with `inspect`, which asks the view of the page for them: it resolves with the `Inspection`, or with nothing when the view has no parts. The picture is then taken as soon as the last part is painted. For a job that prints the `view`, it has a global `printPage(asked)`, which resolves with the `Printout`, or with nothing when the view lays out no sheets. `close` ends the render that runs, and every later one rejects.
+`whyNot` resolves with why no browser runs on this computer, or with nothing when one does. `pnpm exec playwright-core install --only-shell chromium` installs the one that Playwright pins. `address` says where the document is that frames the page of a job: its only frame is the page. That frame may first hold another document, whose root has the attribute `OPENING_MARK`. The document has a global `inspectPage(parts)` for a job with `inspect`, which asks the view of the page for them: it resolves with the `Inspection`, or with nothing when the view has no parts. The picture is then taken as soon as the last part is painted. For a job whose `print` is a `SheetsFile`, it has a global `printPage(asked)`, which resolves with the `Printout`, or with nothing when the view lays out no sheets. `close` ends the render that runs, and every later one rejects.
 
 ## A process for each render
 
@@ -28,7 +28,7 @@ A page is untrusted, and Playwright reads whatever it says: one that writes 512 
 
 ## Printing
 
-Chromium prints a whole document and not one frame of it. So once the page has settled, or its view has laid it out on sheets, the process takes an MHTML archive of the document, puts the framed page first in it, and opens that file with no scripts and no network. What it prints is A4, as a PDF, unless the page sets the size of its sheets.
+Chromium prints a whole document and not one frame of it. So once the page has settled, or its view has laid it out on sheets, the process takes an MHTML archive of the document, puts the framed page first in it, and opens that file with no scripts and no network. What it prints is A4, as a PDF, unless the page sets the size of its sheets. For `png` it takes a PNG of each sheet of that file instead, at the size of the sheet, and sends them in a ZIP, named `001.png` on.
 
 ## The network of a page
 

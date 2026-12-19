@@ -71,6 +71,7 @@ export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<Task, "
         clips.push(...(clip === undefined ? [] : [clip]));
         return noting("capture", () => Promise.resolve({ data: "UE5H", size: { width: 800, height: 600 } }));
       },
+      picture: ({ sheets, sheet }) => noting(`picture ${sheets.join(" ")}`, () => Promise.resolve({ data: "UEsD", size: sheet })),
     },
     { watch, viewport: { width: 800, height: 600 }, y: 0, ...place, settleTimeoutMs: 10_000 },
   );

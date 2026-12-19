@@ -1,5 +1,4 @@
-import { type Answer, type Printout, PROSE } from "@agentpages/protocol";
-import { proseModel } from "@agentpages/prose";
+import type { Answer, Printout } from "@agentpages/protocol";
 import { slidesType } from "@agentpages/slides";
 import { expect, test } from "vitest";
 import { type FakeRenderer, PICTURE, rendererOf, type Shown } from "./support/renderer.ts";
@@ -11,25 +10,46 @@ const PRINTOUT: Printout = { seq: 4, parts: ["s1", "s2"], sheets: ["s1"], sheet:
 
 const laidOut = (printout: Partial<Printout> = {}): Shown => ({ ...PICTURE, printout: { ...PRINTOUT, ...printout } });
 
-/** The answer to an export of a deck to PDF by a Store that has documents too, of a part when one is named, and what the Store asked its browser for. */
-const exporting = async (answer: Shown, part?: string): Promise<{ answer: Answer; jobs: FakeRenderer["jobs"] }> => {
+interface Asked {
+  format?: string;
+  part?: string;
+  notes?: true;
+}
+
+/** The answer to an export of a deck, and what the Store asked its browser for. */
+const exporting = async (answer: Shown, asked: Asked = {}): Promise<{ answer: Answer; jobs: FakeRenderer["jobs"] }> => {
   const { renderer, jobs } = rendererOf(answer);
-  const models = new Map([...DECK_PORTS.models, [PROSE, proseModel]]);
-  const { target } = await storePage({ type: slidesType(HTML), ports: { ...DECK_PORTS, models, renderer } });
-  const asked = { pageId: PAGE, opId: op(50), fileId: "deck", name: "Deck.pdf", format: "pdf", ...(part !== undefined && { part }) };
-  return { answer: await call(target, ["pages_export", asked]), jobs };
+  const { target } = await storePage({ type: slidesType(HTML), ports: { ...DECK_PORTS, renderer } });
+  const params = { pageId: PAGE, opId: op(50), fileId: "deck", name: "Deck", format: "pdf", ...asked };
+  return { answer: await call(target, ["pages_export", params]), jobs };
 };
 
-test.each([undefined, "s1"])("[DECK-91] [DECK-95] a deck is printed as its view lays it out, of the part %s, and says what the file lacks", async (part) => {
-  const { answer, jobs } = await exporting(laidOut(), part);
+test.each<Asked>([{}, { part: "s1" }])("[FILES-14] [DECK-91] [DECK-95] a deck is printed as its view lays it out, of the part in %j, and says what the file lacks", async (asked) => {
+  const { answer, jobs } = await exporting(laidOut(), asked);
 
   expect(answer).toMatchObject({ kind: "result", result: { file: { id: "deck", mimeType: "application/pdf" }, losses: PRINTOUT.losses } });
-  expect(jobs).toMatchObject([{ pageId: PAGE, print: "view" }]);
-  expect(jobs[0]?.part).toBe(part);
+  expect(jobs).toMatchObject([{ pageId: PAGE, print: { as: "pdf" } }]);
+  expect(jobs[0]?.part).toBe(asked.part);
+});
+
+test("[FILES-15] [DECK-93] [DECK-96] a deck is a PDF with its notes, or a ZIP of the PNG of each slide", async () => {
+  const [notes, png] = [await exporting(laidOut(), { notes: true }), await exporting(laidOut(), { format: "png" })];
+
+  expect([notes.jobs[0]?.print, png.jobs[0]?.print]).toStrictEqual([{ as: "pdf", notes: true }, { as: "png" }]);
+  expect(png.answer).toMatchObject({ kind: "result", result: { file: { mimeType: "application/zip" } } });
+});
+
+test("[FILES-15] notes are of a pdf only, and a page whose view lays out nothing has no png", async () => {
+  const answers = [await exporting(laidOut(), { format: "png", notes: true }), await exporting(PICTURE, { format: "png" })];
+
+  expect(answers.map(({ answer }) => failureOf(answer))).toMatchObject([
+    { error: "InvalidParams", message: "notes: only a pdf has notes. Ask for format pdf, or leave notes out." },
+    { error: "InvalidParams", message: "format: png is a file of the sheets that a view lays out, and this page has none. Ask for pdf." },
+  ]);
 });
 
 test("[DECK-97] there is no file of a deck that shows nothing, of a slide that is not there, or of a part of a view that lays out none", async () => {
-  const answers = [await exporting(laidOut({ sheets: [] })), await exporting(laidOut({ sheets: [] }), "s9"), await exporting(PICTURE, "s1")];
+  const answers = [await exporting(laidOut({ sheets: [] })), await exporting(laidOut({ sheets: [] }), { part: "s9" }), await exporting(PICTURE, { part: "s1" })];
 
   expect(answers.map(({ answer }) => failureOf(answer))).toMatchObject([
     { error: "InvalidParams", message: "The page shows no part, so there is no file of it to make." },

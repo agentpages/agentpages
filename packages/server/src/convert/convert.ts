@@ -1,4 +1,4 @@
-import { type DocNames, type FilesLimits, insteadOf, MAIN, PDF_FORMAT, PROSE } from "@agentpages/protocol";
+import { type DocNames, type FilesLimits, insteadOf, MAIN, PDF_FORMAT, PNG_FORMAT, PROSE } from "@agentpages/protocol";
 import type { Reader } from "@agentpages/storage";
 import { tabOf } from "../documents/text.js";
 import { found, modelOf } from "../live/find.js";
@@ -17,7 +17,7 @@ export interface Exporting {
 }
 
 const notExported = (format: string, { formats, renderer }: Pick<Exporting, "renderer"> & { formats: Iterable<string> }): Outcome<never> => {
-  const all = [...formats, ...(renderer === undefined ? [] : [PDF_FORMAT])];
+  const all = [...formats, ...(renderer === undefined ? [] : [PDF_FORMAT, PNG_FORMAT])];
   return refuse({ error: "InvalidParams", message: `format: this page is not saved as ${format}. ${insteadOf(format, all)}` });
 };
 
@@ -50,10 +50,16 @@ const converted = async (tx: Reader, { context, exporting }: { context: Asked; e
   return ok({ pageId: page.info.pageId, isPrint: false, make });
 };
 
-/** What makes a file of a page: the renderer a PDF, the model of its type every other format. */
+const NOTES_IN_PDF = refuse({ error: "InvalidParams", message: "notes: only a pdf has notes. Ask for format pdf, or leave notes out." });
+
+const isPrinted = (format: string): boolean => format === PDF_FORMAT || format === PNG_FORMAT;
+
+/** What makes a file of a page: the renderer a PDF or a ZIP of pictures, the model of its type every other format. */
 export const fileOf = (tx: Reader, { context, exporting }: { context: Asked; exporting: Exporting }): Promise<Outcome<FileMaking>> => {
   const { renderer } = exporting;
-  return context.params.format === PDF_FORMAT && renderer !== undefined ? printed(tx, { context, renderer }) : converted(tx, { context, exporting });
+  const { format, notes } = context.params;
+  if (notes && format !== PDF_FORMAT) return Promise.resolve(NOTES_IN_PDF);
+  return isPrinted(format) && renderer !== undefined ? printed(tx, { context, renderer }) : converted(tx, { context, exporting });
 };
 
 /** A file that was made, unless it is larger than a file may be. */

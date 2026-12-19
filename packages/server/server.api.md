@@ -256,7 +256,7 @@ export interface RenderJob extends Required<Omit<RenderInput, "block" | "part">>
     block?: RenderBlock;
     inspect?: string[];
     part?: string;
-    print?: "page" | "view";
+    print?: "page" | SheetsFile;
     url: string;
     version: number;
 }
@@ -272,6 +272,14 @@ export interface SchemaCompiler {
 export interface Seen extends Pick<Here, "mark" | "others" | "isSet"> {
     isAlone: boolean;
 }
+
+// @public
+export type SheetsFile = {
+    as: "pdf";
+    notes?: true;
+} | {
+    as: "png";
+};
 
 // @public (undocumented)
 export interface Store {

@@ -71,6 +71,7 @@ export interface OpenPage {
         width: unknown;
         height: unknown;
     }>;
+    picture(printout: Printout): Promise<Pick<Picture, "data" | "size">>;
     print(asked: ViewPrintParams): Promise<Printout | undefined>;
     scrollTo(y: number): Promise<unknown>;
     showBlock(id: string): Promise<Box | null>;
@@ -164,6 +165,9 @@ export const watchPage: (page: WatchedPage) => Watch;
 
 // @public
 export const whyNot: (child: RenderProcess) => Promise<string | undefined>;
+
+// @public
+export const zipOf: (pngs: readonly string[]) => Promise<string>;
 
 // (No @packageDocumentation comment for this package)
 
