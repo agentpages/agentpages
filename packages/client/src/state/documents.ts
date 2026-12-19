@@ -26,7 +26,7 @@ export const listing = (following: Following, to: Follower): FollowedState => ({
     return mapped(pages.reduce(joined), (lists) => ({
       lists,
       reset: () => {
-        to.reset(lists.flatMap((listed) => listed.documents));
+        to.reset(lists.flatMap((listed) => listed.documents), Math.min(...lists.map(({ seq }) => seq)));
       },
     }));
   },

@@ -12,9 +12,11 @@ import { DeckEditor } from '@agentpages/protocol';
 import { Diagnostic } from '@agentpages/protocol';
 import { Here } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
+import { Inspection } from '@agentpages/protocol';
 import { Issue } from '@agentpages/protocol';
 import { Issues } from '@agentpages/protocol';
 import { JsonSchema } from '@agentpages/protocol';
+import { LayoutFinding } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
@@ -117,6 +119,9 @@ export interface Onlooker {
     pageId: string;
 }
 
+// @public
+export type PageProblem = Exclude<Diagnostic, LayoutFinding>;
+
 // @public (undocumented)
 export interface Permit {
     link?: string;
@@ -140,9 +145,10 @@ export const permits: (permit: Permit) => boolean;
 export interface Picture {
     data: string;
     // (undocumented)
-    diagnostics: Diagnostic[];
+    diagnostics: PageProblem[];
     // (undocumented)
     diagnosticsTruncated: boolean;
+    inspection?: Inspection;
     page: {
         width: number;
         height: number;
@@ -244,8 +250,9 @@ export interface Renderer {
 }
 
 // @public
-export interface RenderJob extends Required<Omit<RenderInput, "block">> {
+export interface RenderJob extends Required<Omit<RenderInput, "block" | "part">> {
     block?: RenderBlock;
+    inspect?: string[];
     part?: string;
     print?: true;
     url: string;
