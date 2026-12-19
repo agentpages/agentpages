@@ -15,8 +15,8 @@ type Stopped = TooLarge | "decision";
 export interface Bound {
   text: Y.Text;
   most: number;
-  /** Is told when a change is stopped, for a part of it that cannot be parted is larger than that. */
-  stopped: (what: Stopped) => void;
+  /** Is told of each change what stops it, for a part of it that cannot be parted is larger than that, or none. */
+  stopped: (what: Stopped | undefined) => void;
 }
 
 const isDecision = (transaction: Transaction): boolean => changeIn(transaction) !== undefined;
@@ -38,13 +38,14 @@ const tooLargeIn = ({ text, most }: Bound, transaction: Transaction): Stopped | 
 /** Whether a change of the person can be written, and says so when it cannot. */
 export const isWritable = (bound: Bound, transaction: Transaction): boolean => {
   const what = tooLargeIn(bound, transaction);
-  if (what !== undefined) bound.stopped(what);
+  bound.stopped(what);
   return what === undefined;
 };
 
-/** Writes into the text what the person did. Returns whether more went from the text than from the editor. */
+/** Writes into the text what the person did: a decision comes first, before the ids the editor adds to it. Returns whether more went from the text than from the editor. */
 export const written = (origin: PluginKey<boolean>, { text, most, transactions }: Bound & { transactions: readonly Transaction[] }): boolean => {
   const own = transactions.filter((transaction) => transaction.docChanged && transaction.getMeta(origin) === undefined);
-  if (own.length === 0) return false;
-  return own.some(isDecision) ? decisionWritten(text, [own, { origin }]) : stepsWritten(text, [own, { origin, most }]);
+  const [first] = own;
+  if (first === undefined) return false;
+  return isDecision(first) ? decisionWritten(text, [own, { origin }]) : stepsWritten(text, [own, { origin, most }]);
 };
