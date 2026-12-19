@@ -65,6 +65,6 @@ const printed = ({ client, clock }: Y.ID): string => `${client.toString(36)}.${S
 /** How a person's browser names what they comment on: by its first and its last letter, or twice by its marker. */
 export const lettersOn = (text: Y.Text, { doc, on }: { doc: Node; on: Commented }): DocLetters["chars"] => {
   const [first, last] = "pos" in on ? [on.pos, on.pos] : [on.from, on.to - 1];
-  const named = (pos: number): string => idsAt(text, [placeAt(doc, pos), 1]).map(printed).join("");
+  const named = (pos: number): string => idsAt(text, [placeAt(doc, pos), 1]).map(printed).join();
   return [named(first), named(last)];
 };

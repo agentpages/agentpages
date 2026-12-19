@@ -5,7 +5,6 @@ import { againOf } from "../model/again.js";
 import { blocksIn } from "../model/nested.js";
 import { LOOK, TEXT } from "../model/names.js";
 import { schema } from "../model/schema.js";
-import { spansOf } from "../model/spans.js";
 import { Unreadable } from "../model/unreadable.js";
 import { clientOf, randomFrom } from "./digest.js";
 
@@ -29,11 +28,10 @@ export const checkLook = (yjs: Y.Doc): void => {
 /** Whether a Yjs document holds every update that what it was given builds on. */
 export const isComplete = ({ store }: Y.Doc): boolean => store.pendingStructs === null && store.pendingDs === null;
 
-/** A live document that nobody wrote in yet. Its roots are opened first: until then Yjs does not know what they are. */
+/** A live document that nobody wrote in yet. Its root of letters written again is opened first: until then Yjs does not know what it is. */
 export const unwritten = (): Y.Doc => {
   const yjs = new Y.Doc();
   againOf(yjs);
-  spansOf(yjs);
   return yjs;
 };
 
