@@ -30,9 +30,11 @@ const deciding = (document: Kept, accept: boolean): Uint8Array =>
 
 const OTHER_WORDS: Suggesting = () => ({ op: "replace", target: { find: "Friday" }, content: { text: "Monday" } });
 
+const MORE_WORDS: Suggesting = () => ({ op: "insert", at: { find: "ship" }, side: "after", content: { text: " it" } });
+
 const SUGGESTIONS: [string, Suggesting][] = [
   ["other words", OTHER_WORDS],
-  ["more words", () => ({ op: "insert", at: { find: "ship" }, side: "after", content: { text: " it" } })],
+  ["more words", MORE_WORDS],
   ["fewer words", () => ({ op: "delete", target: { find: " on Friday" } })],
   ["a new block", ([first = ""]) => ({ op: "insert", at: { blocks: [first] }, side: "after", content: { markdown: "New line" } })],
   ["no more of a block", ([, second = ""]) => ({ op: "delete", target: { blocks: [second] }, force: true })],
@@ -235,4 +237,12 @@ test("[PROSE-38] a settled contest leaves the document as it leaves any other: w
   }));
 
   expect(new TextDecoder().decode(proseModel.state(document))).not.toContain("Old line");
+});
+
+test.each([["accept", false], ["reject", true]] as const)("[PROSE-38] an agent's decision to %s holds against a person's opposite one that comes after it", (op, accept) => {
+  const document = suggested(MORE_WORDS);
+  const person = deciding(document, accept);
+  save(document, worked(asking(document, { ops: [{ op, suggestion: "all" }] })).change);
+
+  expect(mergedInto(document, person)?.notices).toStrictEqual(["Someone else had decided the other way on a suggestion first, and that decision stands."]);
 });

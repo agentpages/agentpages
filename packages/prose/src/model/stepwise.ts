@@ -14,20 +14,16 @@ export interface Editing {
   most: number;
 }
 
-const NAMES = new Set(["id", "column"]);
-
-/** A block as the steps after the one that put it in left it, but by the names it came with. What is in it is found by them too. */
+/** A block with what the steps after the one that put it in left in it, but as it came. What is in it is found by that too. */
 const asItCame = (left: Node, came: Node): Node => {
-  const names = Object.fromEntries(Object.entries(came.attrs).filter(([name]) => NAMES.has(name)));
   const content = left.isTextblock ? left.content : Fragment.from(left.children.map((child, at) => asItCame(child, came.child(at))));
-  return left.type.create({ ...left.attrs, ...names }, content, left.marks);
+  return left.type.create(came.attrs, content, left.marks);
 };
 
 /** A step that puts in what later steps that move nothing left there, so that no letter is written without its marks first. */
 const asLeft = (step: Step, [came, left]: [Node, Node]): Step => {
   if (!(step instanceof ReplaceStep) || step.slice.size === 0) return step;
-  const [was, now] = [came, left].map((doc) => doc.slice(step.from, step.from + step.slice.size));
-  if (was === undefined || now === undefined || was.eq(now)) return step;
+  const [was, now] = [came.slice(step.from, step.from + step.slice.size), left.slice(step.from, step.from + step.slice.size)];
   const nodes = now.content.content.map((node, at) => (node.isInline ? node : asItCame(node, was.content.child(at))));
   return new ReplaceStep(step.from, step.to, new Slice(Fragment.from(nodes), now.openStart, now.openEnd));
 };
