@@ -183,6 +183,15 @@ test("[PKG-2] DocChangeSchema names the union shapes of targets and content", ()
   ]);
 });
 
+test("[PKG-2] DocChangeSchema names the shapes of an anchor of a thread", () => {
+  const names = { tabs: [], enums: [], people: [], me: "" };
+
+  expect(validate(DocChangeSchema, { thread: "t1", anchor: 7, names })).toMatchObject({
+    ok: false,
+    issues: [{ message: "Expected { find, nth?, within? }, { blocks, row?, col? } of one block or cell, or { chars }" }],
+  });
+});
+
 test.each(["a change", null, 7])("[PKG-2] DocChangeSchema tells that %j is neither ops nor a thread", (input) => {
   expect(validate(DocChangeSchema, input)).toMatchObject({ ok: false });
 });
