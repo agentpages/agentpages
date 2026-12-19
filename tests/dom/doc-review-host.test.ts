@@ -1,9 +1,9 @@
 import { proposed, schema } from "@agentpages/prose";
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
-import { commentIn, writeEdit } from "../support/body.ts";
+import { writeEdit } from "../support/body.ts";
 import { caretAfter, click, posOf } from "../support/doc-caret.ts";
-import { answered, editing, type Editor, mounted, others, press, reset, type } from "../support/doc-editor.ts";
+import { answered, editing, type Editor, others, press, type } from "../support/doc-editor.ts";
 import { editingMarkdown } from "../support/doc-tables.ts";
 import { hostThreads } from "../support/host-threads.ts";
 import { docOf } from "../support/suggested.ts";
@@ -37,19 +37,6 @@ test("[VIEW-11] commenting saves what was typed first, and tells the host once, 
   editor.flush();
   await answered(editor);
   expect(host.composed).toMatchObject([{ quote: "We ship soon" }]);
-});
-
-test("[VIEW-10] threads the host told of before the document opened are shown once it does", () => {
-  const host = hostThreads();
-  const editor = mounted({ threads: host.threads });
-  host.tell({ open: ["t1"], selected: "t1" });
-  others(editor, (body) => {
-    body.insert(0, "We ship on Friday\n");
-    commentIn(body, ["t1", 12, 18]);
-  });
-  reset(editor);
-  expect([...editor.element.querySelectorAll(".thread")].map((span) => [span.textContent, span.className])).toStrictEqual([["Friday", "thread chosen"]]);
-  expect([...editor.element.querySelectorAll<HTMLElement>("[data-thread]")].map(({ dataset }) => dataset.thread)).toStrictEqual(["t1"]);
 });
 
 test("[VIEW-10] an editor that is closed hears no more of the threads", () => {

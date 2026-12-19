@@ -16,7 +16,7 @@ export interface ThreadPorts {
 /** How a person reviews the document: the threads the host says are open, and whether they suggest. */
 export interface Reviewing {
   /** Nothing until the host says which threads are open: then the person can comment. */
-  threads?: ViewThreads;
+  threads?: ViewThreads | undefined;
   /** Who the person is. Nothing for one who is not signed in, who cannot suggest. */
   author?: Author;
   suggesting: boolean;
@@ -26,8 +26,16 @@ export const REVIEW: PluginKey<Reviewing> = new PluginKey("review");
 
 export const reviewOf = (state: EditorState): Reviewing => REVIEW.getState(state) ?? { suggesting: false };
 
+const changes = new WeakMap<Transaction, Partial<Reviewing>>();
+
 /** Changes how the person reviews. */
-export const reviewing = (edit: Transaction, changed: Partial<Reviewing>): Transaction => edit.setMeta(REVIEW, changed);
+export const reviewing = (edit: Transaction, changed: Partial<Reviewing>): Transaction => {
+  changes.set(edit, changed);
+  return edit;
+};
+
+/** How an edit changes the way the person reviews, if it does. */
+export const changeIn = (edit: Transaction): Partial<Reviewing> | undefined => changes.get(edit);
 
 /** An editor between two tabs: it shows nothing, and keeps how the person reviews. */
 export const between = (state: EditorState): EditorState => {

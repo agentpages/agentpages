@@ -75,9 +75,14 @@ export const commentIn = (body: Body, [thread, from, to]: [string, number, numbe
   writeEdit(body, commented(doc, { thread, on: { from, to }, names: NAMES }).transform);
 };
 
+/** Puts the comment of a thread on the block or the cell at a position, as a whole. */
+export const commentOnAt = (body: Body, [thread, pos]: [string, number]): void => {
+  writeEdit(body, commented(schema.node("doc", null, blocksIn(body)), { thread, on: { pos }, names: NAMES }).transform);
+};
+
 /** Puts the comment of a thread on the first block as a whole. */
 export const commentOnFirst = (body: Body, thread: string): void => {
-  writeEdit(body, commented(schema.node("doc", null, blocksIn(body)), { thread, on: { pos: 0 }, names: NAMES }).transform);
+  commentOnAt(body, [thread, 0]);
 };
 
 /** The text of a live document. */

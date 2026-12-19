@@ -3,7 +3,7 @@ import type { Node } from "prosemirror-model";
 import type { PluginKey, Transaction } from "prosemirror-state";
 import { Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
-import { REVIEW } from "../review/state.js";
+import { changeIn } from "../review/state.js";
 
 /** What says of a transaction that the editor completes with it what the person did. */
 export const COMPLETING = "completing";
@@ -19,7 +19,7 @@ export interface Bound {
   stopped: (what: Stopped) => void;
 }
 
-const isDecision = (transaction: Transaction): boolean => transaction.getMeta(REVIEW) !== undefined;
+const isDecision = (transaction: Transaction): boolean => changeIn(transaction) !== undefined;
 
 /** What the editor adds to a change that left a document, under other names: every name is as long. */
 const addedTo = (doc: Node): Transform => {

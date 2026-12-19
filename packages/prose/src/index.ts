@@ -30,7 +30,7 @@ export { ATOM_LETTER, type AtomName, type BlockName, type ChipName, CHIPS, COLUM
 export { lettersOn } from "./engine/letters.js";
 export { commented, type Commented } from "./review/comment.js";
 export { decided, type Decision } from "./review/decide.js";
-export { type Author, type AuthoredSuggestion, becomingOf, coversIn, isSuggesting, suggestionsIn, wordsWithout } from "./review/marks.js";
+export { type Author, type AuthoredSuggestion, becomingOf, coversIn, isSuggesting, suggestionsIn, threadsOf, wordsWithout } from "./review/marks.js";
 export { proposed, type Suggested } from "./review/propose.js";
 export { settled } from "./review/settle.js";
 export { lettersRead, wholeRead } from "./review/words.js";

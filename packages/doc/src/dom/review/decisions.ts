@@ -2,7 +2,7 @@ import { becomingOf, coversIn, decided as decidedIn, type Decision, isSuggesting
 import type { Node } from "prosemirror-model";
 import { type EditorState, NodeSelection, type Transaction } from "prosemirror-state";
 import { cellsFollowed } from "../tables/selected.js";
-import { REVIEW } from "./state.js";
+import { reviewing } from "./state.js";
 
 /** A suggestion as a card shows it: its id, what it proposes here, who made it and what they named themselves, or "Someone". */
 export interface Suggestion {
@@ -35,7 +35,7 @@ export const countOf = (doc: Node): number => suggestionsIn(doc).size;
 
 /** Accepts or rejects a suggestion, or all of them, as the person's own edit. */
 export const decided = (state: EditorState, decision: Decision): Transaction => {
-  const edit = state.tr.setMeta(REVIEW, {});
+  const edit = reviewing(state.tr, {});
   decidedIn(edit, decision);
   return cellsFollowed(edit, state);
 };

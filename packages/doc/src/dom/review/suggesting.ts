@@ -4,7 +4,7 @@ import { type EditorState, TextSelection, type Transaction } from "prosemirror-s
 import { caretIn, placeCaret } from "../caret.js";
 import { isOwn } from "../live/binding.js";
 import { cellsFollowed } from "../tables/selected.js";
-import { REVIEW, reviewOf } from "./state.js";
+import { changeIn, reviewOf } from "./state.js";
 
 /** The suggestion of the author's that a change is next to, so that what they do in a row is one. */
 const nextTo = (doc: Node, { at, author }: { at: number; author: Author }): string | undefined => {
@@ -38,7 +38,7 @@ const suggested = (was: EditorState, { asked, author, random }: { asked: Transac
  * with the threads and the suggestions still on their words.
  */
 export const reviewed = (was: EditorState, { asked, random }: { asked: Transaction; random: () => number }): Transaction => {
-  if (!isOwn(asked) || asked.getMeta(REVIEW) !== undefined) return asked;
+  if (!isOwn(asked) || changeIn(asked) !== undefined) return asked;
   const { suggesting, author } = reviewOf(was);
   if (suggesting && author !== undefined) return suggested(was, { asked, author, random });
   const { storedMarks } = asked;

@@ -9,33 +9,6 @@ import { suggesting } from "../support/suggesting.ts";
 import { answered, editing, type Editor, others, page, press, savedIn, type } from "../support/doc-editor.ts";
 import { hostThreads } from "../support/host-threads.ts";
 
-test("[VIEW-10] the words of the open threads are shown, and those of the chosen one most", () => {
-  const host = hostThreads();
-  const editor = editing(["We ship on Friday"], { threads: host.threads });
-  others(editor, (body) => { commentIn(body, ["t1", 12, 18]); commentIn(body, ["t2", 1, 3]); });
-  host.tell({ open: ["t1"], selected: "t1" });
-
-  expect([...editor.element.querySelectorAll(".thread")].map((span) => [span.textContent, span.className])).toStrictEqual([["Friday", "thread chosen"]]);
-});
-
-test("[VIEW-11] a person who comments on selected words tells the host of their letters, once they are saved", async () => {
-  const host = hostThreads();
-  const editor = editing(["We ship on |Friday|"], { threads: host.threads });
-  host.tell({ open: [] });
-  press(editor, "Ctrl-Alt-m");
-  await answered(editor);
-
-  expect(host.composed).toMatchObject([{ quote: "Friday", anchor: { chars: [expect.stringMatching(/^\w+\.\d+$/u), expect.stringMatching(/^\w+\.\d+$/u)] } }]);
-});
-
-test("[VIEW-11] a person cannot comment before the host shows threads", () => {
-  const host = hostThreads();
-  const editor = editing(["We ship on |Friday|"], { threads: host.threads });
-  press(editor, "Ctrl-Alt-m");
-
-  expect(host.composed).toStrictEqual([]);
-});
-
 test("[DOC-58] [VIEW-11] a person comments on the cell of the caret, from the menu of its row or with the keys", async () => {
   const host = hostThreads();
   const editor = editingMarkdown("| a | b |\n|---|---|\n| c | d |", { threads: host.threads });

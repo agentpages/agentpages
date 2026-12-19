@@ -519,6 +519,9 @@ export const TEXT = "prose";
 export const threadsHeld: <T>(text: Y.Text, change: () => T) => T;
 
 // @public
+export const threadsOf: (node: Node_2) => string[];
+
+// @public
 export type TooLarge = "block" | "row";
 
 // @public
