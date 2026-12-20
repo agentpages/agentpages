@@ -86,6 +86,12 @@ test.each<[string, Edit, string[]]>([
     (edit) => putBeside(putBeside(removed(edit, "d"), { words: "f", beside: "dd", side: "before" }), { words: "ff", beside: "f", side: "after" }),
     ["textblock d del", "textblock f move after d", "textblock ff move after f"],
   ],
+  ["out of the table, as the only block of its cell", (edit) => putBeside(edit, { words: "c", side: "after" }), ["textblock c move after table"]],
+  [
+    "out of a row that goes, as the only block of its cell",
+    (edit) => rowGone(putBeside(edit, { words: "c", side: "after" }), 1),
+    ["row cdddffffff del", "cell c del", "textblock c move after table", "cell ddd del", "textblock d del", "textblock dd del", "cell ffffff del", "textblock f del", "textblock ff del", "textblock fff del"],
+  ],
   ["out of the table", (edit) => putBeside(edit, { words: "f", side: "after" }), ["textblock f move after table"]],
   ["to begin a cell whose blocks stay", (edit) => putBeside(edit, { words: "f", beside: "d", side: "before" }), ["textblock f ins", "textblock f del"]],
   [
