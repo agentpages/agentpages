@@ -22,11 +22,8 @@ const homeKey = (marker: Y.Map<unknown>, key: string): string => (marker.get("ty
 /** The blocks, tables, rows and cells of a text, what each is the same by, and its spans. */
 export const homesIn = (text: Y.Text): Home[] => {
   const marked = runsIn(text).flatMap((run) => (run.marker === null ? [] : [run]));
-  const [keys, ids] = [keysIn(marked.map(({ marker }) => marker)), markersIn(text)];
-  return marked.flatMap(({ marker, spans }, at): Home[] => {
-    const id = ids[at];
-    return id === undefined ? [] : [{ id, key: homeKey(marker, keys[at] ?? ""), spans }];
-  });
+  const ids = markersIn(text);
+  return keysIn(marked).flatMap(({ item: { marker, spans }, key }, at) => ids.slice(at, at + 1).map((id) => ({ id, key: homeKey(marker, key), spans })));
 };
 
 /** A thread, and the key of what it is on. */

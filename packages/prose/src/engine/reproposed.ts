@@ -15,9 +15,9 @@ export interface Unproven {
   ids: readonly Y.ID[];
 }
 
-/** The entries of the open suggestions of others. */
+/** The entries of the suggestions of others. */
 const suggestedIn = (yjs: Y.Doc, by: LiveAuthor): Span[] =>
-  [...spansOf(yjs).values()].map(spanIn).filter(({ fields, over }) => over === null && fields.by !== undefined && fields.by !== by.id);
+  [...spansOf(yjs).values()].map(spanIn).filter(({ fields }) => fields.by !== undefined && fields.by !== by.id);
 
 /** Says what a suggestion of someone else says as one of a person. It is the same one however many updates bring its letters. */
 const ownOf = (yjs: Y.Doc, { id, name }: LiveAuthor): ((span: Span) => Cover) => {

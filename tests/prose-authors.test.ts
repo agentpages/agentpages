@@ -1,11 +1,11 @@
 import { writeEdit } from "./support/body.ts";
-import { decided, decisionWritten, proposed, proseModel, schema, spansOf } from "@agentpages/prose";
+import { decided, decisionWritten, proposed, proseModel, schema, spansOf, TEXT } from "@agentpages/prose";
 import type { LiveAuthor } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { isObject } from "./support/json.ts";
 import { counting } from "./support/prose.ts";
-import { blocksOf, docFrom, doneBy, type Kept, mergedAs, linesOf, refusalOf, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, type Kept, markerOf, mergedAs, linesOf, refusalOf, writtenAs } from "./support/prose-live.ts";
 import { ANN, BEN, docOf, type Edit, suggesting } from "./support/suggested.ts";
 
 const typing: Edit = (edit) => edit.insert(2, schema.text("xy"));
@@ -48,6 +48,29 @@ test.each<[string, Edit, string]>([
   const message = `The update adds \`${kind}\` to suggestion sugg1 in the name of someone else.`;
 
   expect(refusalOf(proseModel.merge(document, { update: suggesting(document, ["sugg1", BEN, change]), by: BEN }))).toStrictEqual({ ...refused, message });
+});
+
+test("[PROSE-36] nobody adds to the suggestion of someone else words of which they delete some at once", () => {
+  const document = suggestedIn();
+  const update = doneBy(document, (text, yjs) => {
+    const clock = Y.getState(yjs.store, yjs.clientID);
+    text.insert(1, "xy");
+    spansOf(yjs).set("ben", { kind: "ins", s: "sugg1", by: BEN.id, name: BEN.name, runs: `${String(yjs.clientID)}.${String(clock)}.2` });
+    text.delete(2, 1);
+  });
+
+  expect(refusalOf(proseModel.merge(document, { update, by: BEN }))).toMatchObject(refused);
+});
+
+test("[PROSE-36] an editor that suggests words after it added and removed a block, which Yjs forgot, is not refused", () => {
+  const document = suggestedIn();
+  const yjs = docFrom(proseModel.state(document));
+  const text = yjs.getText(TEXT);
+  text.insertEmbed(0, markerOf({ type: "textblock", id: "gone" }));
+  text.delete(0, 1);
+  writeEdit(text, proposed(typing(docOf(text)), { by: { s: "sugg2", ...BEN }, random: counting() }).edit);
+
+  expect(refusalOf(proseModel.merge(document, { update: Y.encodeStateAsUpdate(yjs, Y.encodeStateVector(docFrom(proseModel.state(document)))), by: BEN }))).toBe("done");
 });
 
 test("[PROSE-36] words that someone else writes as a part of a suggestion are no part of it", () => {

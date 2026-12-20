@@ -50,6 +50,6 @@ export const claimsSettled = (yjs: Y.Doc, { contest, astray, unproven, isOutlive
   const told = contestSettled(textOf(yjs), contest);
   astrayTaken(yjs, astray);
   if (isOutlived) outlivedTaken(textOf(yjs));
-  unprovenTaken(textOf(yjs), unproven);
+  unprovenTaken(yjs, unproven);
   return told;
 };

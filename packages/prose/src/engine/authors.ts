@@ -1,6 +1,6 @@
 import type { LiveAuthor, LiveBrought } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { itemOf, keyOf, yjsOf } from "../model/again.js";
+import { keyOf, lettersIn } from "../model/again.js";
 import { type Home, homesIn } from "../model/homes.js";
 import { idsIn, isWithin } from "../model/ranges.js";
 import { isRecord } from "../model/schema.js";
@@ -38,12 +38,11 @@ const ofSame = (yjs: Y.Doc, spans: readonly Span[]): Span[] => {
   return suggestionsIn([...spansOf(yjs).values()].filter((value) => isRecord(value) && named.has(value.s)));
 };
 
-/** The values that a struct holds, as an entry of a map does. */
-const anyIn = (struct: Y.Item | Y.GC | Y.Skip): unknown[] => (struct instanceof Y.Item ? struct.content.getContent() : []);
+const isItem = (struct: Y.Item | Y.GC | Y.Skip): struct is Y.Item => struct instanceof Y.Item;
 
 /** What an update proposes in another's name than its writer's, or adds to another's suggestion. */
 export const namedIn = (yjs: Y.Doc, { update, by }: LiveBrought): Attributed[] => {
-  const brought = suggestionsIn(freshIn(yjs, update).flatMap(anyIn));
+  const brought = suggestionsIn(freshIn(yjs, update).filter(isItem).flatMap(({ content }): unknown[] => content.getContent()));
   const all = ofSame(yjs, brought);
   const isOwn = isNamed(by, all);
   const others = new Set(all.filter(({ fields }) => fields.by !== by.id).map(({ fields }): unknown => fields.s));
@@ -76,15 +75,14 @@ export interface Astray {
 }
 
 /** Whether a text has a letter or an atom of some id. */
-const isLetterIn =
-  (text: Y.Text) =>
-  (id: Y.ID): boolean => {
-    const item = itemOf(yjsOf(text), id);
-    return item !== null && !item.deleted && !(item.content instanceof Y.ContentType);
-  };
+const isLetterIn = (text: Y.Text): ((id: Y.ID) => boolean) => {
+  const letters = new Set(lettersIn(text, ({ content }) => !(content instanceof Y.ContentType)).map(({ id }) => keyOf(id)));
+  return (id) => letters.has(keyOf(id));
+};
 
 /** What some entries in someone else's name say that their author did not. */
-export const astrayIn = (text: Y.Text, named: readonly Attributed[]): Astray[] =>
-  named
-    .map((each) => ({ each, ids: unsaidIn(text, each) }))
-    .map(({ each: { span, isKnown }, ids }) => ({ span, ids, isRestated: isKnown || !ids.some(isLetterIn(text)) }));
+export const astrayIn = (text: Y.Text, named: readonly Attributed[]): Astray[] => {
+  if (named.length === 0) return [];
+  const isLetter = isLetterIn(text);
+  return named.map((each) => ({ each, ids: unsaidIn(text, each) })).map(({ each: { span, isKnown }, ids }) => ({ span, ids, isRestated: isKnown || !ids.some(isLetter) }));
+};

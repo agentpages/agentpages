@@ -4,6 +4,7 @@ import * as Y from "yjs";
 import { writeEdit } from "./support/body.ts";
 import { asking, docFrom, doneBy, editedIn, idsOf, type Kept, linesOf, mergedInto, personAt, readText, refusalOf, save, worked, writtenAs } from "./support/prose-live.ts";
 import { docOf } from "./support/suggested.ts";
+import { runAt } from "./support/runs.ts";
 import { commentedOn, threadsOf } from "./support/threads.ts";
 
 /** A document in which the markers of its first two blocks both have a thread, as when two people split and join at once. */
@@ -99,4 +100,18 @@ test("[PROSE-34] [PROSE-35] of two markers with one thread, when someone removes
   person.save();
 
   expect(threadsOf(document)).toStrictEqual({});
+});
+
+test("[PROSE-41] a restore puts a thread back on the block it was on then, though it is on another now", () => {
+  const document = writtenAs("one\n\ntwo");
+  commentedOn(document, ["t1", { blocks: idsOf(document).slice(0, 1) }]);
+  const before = proseModel.state(document);
+  mergedInto(document, doneBy(document, (text, yjs) => {
+    spansOf(yjs).clear();
+    spansOf(yjs).set("moved", { kind: "comment", thread: "t1", runs: runAt(text, 7) });
+  }));
+  const moved = threadsOf(document);
+  save(document, proseModel.restore(document, [before]));
+
+  expect([moved, threadsOf(document)]).toStrictEqual([{ t1: "two" }, { t1: "one" }]);
 });
