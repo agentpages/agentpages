@@ -3,7 +3,7 @@ import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
 import { commentedOn, threadsOf } from "./support/threads.ts";
 import { counting, docFrom, done, NAMES, withIds } from "./support/prose.ts";
-import type { Node } from "prosemirror-model";
+import { Fragment, type Node, Slice } from "prosemirror-model";
 import { editedIn, idsOf, linesOf, writtenAs } from "./support/prose-live.ts";
 
 test("[PROSE-41] [PROSE-35] the words of a thread on a cell are all its blocks and the names of its chips, and words split in two blocks are both", () => {
@@ -133,4 +133,14 @@ test("[PROSE-41] a footnote is no letter of the words a thread quotes", () => {
   const block = schema.nodes.textblock.create({ id: "a0" }, [schema.text("a"), schema.nodes.footnote.create({ note: "n" }), schema.text("b")]);
 
   expect(wholeRead(block, NAMES)).toBe("ab");
+});
+
+test("[PROSE-35] words of a thread pasted as two blocks in the middle of its words are on it in both blocks", () => {
+  const thread = schema.marks.comment.create({ thread: "t1" });
+  const doc = schema.node("doc", null, [schema.node("textblock", { id: "a0" }, schema.text("wxyz", [thread]))]);
+  const pasted = [schema.node("textblock", { id: "b0" }, schema.text("q", [thread])), schema.node("textblock", { id: "b1" }, schema.text("r", [thread]))];
+  const edit = new Transform(doc).replace(3, 3, new Slice(Fragment.from(pasted), 1, 1));
+  settled(edit);
+
+  expect(edit.doc.children.map((node) => node.content.content.map((letters) => `${letters.text ?? ""} ${letters.marks.map(({ attrs }) => String(attrs.thread)).join()}`))).toStrictEqual([["wxq t1"], ["ryz t1"]]);
 });
