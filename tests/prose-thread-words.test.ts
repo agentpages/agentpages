@@ -142,5 +142,5 @@ test("[PROSE-35] words of a thread pasted as two blocks in the middle of its wor
   const edit = new Transform(doc).replace(3, 3, new Slice(Fragment.from(pasted), 1, 1));
   settled(edit);
 
-  expect(edit.doc.children.map((node) => node.content.content.map((letters) => `${letters.text ?? ""} ${letters.marks.map(({ attrs }) => String(attrs.thread)).join()}`))).toStrictEqual([["wxq t1"], ["ryz t1"]]);
+  expect(edit.doc.children.map((node) => node.content.content.map((letters) => `${letters.textContent} ${letters.marks.map(({ attrs }) => String(attrs.thread)).join()}`))).toStrictEqual([["wxq t1"], ["ryz t1"]]);
 });

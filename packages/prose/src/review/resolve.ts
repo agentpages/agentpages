@@ -2,9 +2,8 @@ import type { Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
 import type { LetterRange } from "../edit/change.js";
 import type { Cover } from "../model/schema.js";
-import { coversOf } from "../model/spans.js";
+import { coversOf, spansOn } from "../model/spans.js";
 import { coversIn, isComingOrGoing, nodeFrom } from "./marks.js";
-import { spansOn } from "../model/spans.js";
 import { setCovers } from "./settle.js";
 
 /** Which spans of suggestions are settled in some of a document, and whether what has one then goes. */
