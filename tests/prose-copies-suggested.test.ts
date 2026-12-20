@@ -3,7 +3,7 @@ import type { Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
 import { writeEdit } from "./support/body.ts";
 import { expect, test } from "vitest";
-import { checkpointed, copying, copyingAll, deciding, firstsOf, suggestedIn } from "./support/copies-suggested.ts";
+import { checkpointed, copying, copyingAll, deciding, overlapping, suggestedIn, twoProposed } from "./support/copies-suggested.ts";
 import { doneBy, type Kept, linesOf, mergedAs, writtenAs } from "./support/prose-live.ts";
 import { ANN, BEN, docOf, suggesting } from "./support/suggested.ts";
 import { commentedOn } from "./support/threads.ts";
@@ -19,11 +19,17 @@ const rejectedBefore = (document: Kept, suggestion: string): void => {
 /** The ids of the suggestions that a line names. */
 const idsIn = (lines: readonly string[]): string[] => [...lines.join("\n").matchAll(/ s="(\w+)"/gu)].map(([, id = ""]) => id);
 
+test("[PROSE-26] [PROSE-36] an entry counts up to the next one of its writer, so letters that two entries name are copies of the later one", () => {
+  const { document, firsts } = twoProposed(["abxy", "cd"]);
+  rejectedBefore(document, "all");
+  mergedAs(document, { update: overlapping(document, firsts), by: BEN });
+
+  expect(new Set(idsIn(linesOf(document))).size).toBe(2);
+  expect(linesOf(document).map((line) => line.replaceAll(/ s="\w+"/gu, ""))).toStrictEqual(['<ins by="Ben">ab</ins><ins by="Ben">cd</ins>one two']);
+});
+
 test("[PROSE-36] words of two suggestions that nobody can compare come back as two suggestions of who wrote them", () => {
-  const document = writtenAs("one two");
-  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.insert(6, schema.text("ab"))]), by: ANN });
-  mergedAs(document, { update: suggesting(document, ["sugg2", ANN, (edit) => edit.insert(2, schema.text("cd"))]), by: ANN });
-  const [ab = "", cd = ""] = firstsOf(document);
+  const { document, firsts: [ab, cd] } = twoProposed(["ab", "cd"]);
   rejectedBefore(document, "all");
   mergedAs(document, { update: copyingAll(document, [["ab", ab], ["cd", cd]]), by: BEN });
 

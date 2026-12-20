@@ -1,3 +1,4 @@
+import type { ViewThreads } from "@agentpages/protocol";
 import { afterEach, expect, test, vi } from "vitest";
 import { commentIn, commentOnAt } from "../support/body.ts";
 import { posOf } from "../support/doc-caret.ts";
@@ -16,16 +17,19 @@ const scrolls = (): unknown[][] => {
 };
 
 /** An editor of "We ship on Friday" with thread t1 on "Friday" and t2 on "We", and the host of its threads. */
-const fridayThreads = (): { editor: Editor; host: ReturnType<typeof hostThreads> } => {
+const fridayThreads = (second: [number, number] = [1, 3]): { editor: Editor; host: ReturnType<typeof hostThreads> } => {
   const host = hostThreads();
   const editor = editing(["We ship on Friday"], { threads: host.threads });
-  others(editor, (body) => { commentIn(body, ["t1", 12, 18]); commentIn(body, ["t2", 1, 3]); });
+  others(editor, (body) => { commentIn(body, ["t1", 12, 18]); commentIn(body, ["t2", ...second]); });
   return { editor, host };
 };
 
-test("[VIEW-10] the words of the open threads are shown, and those of the chosen one most", () => {
-  const { editor, host } = fridayThreads();
-  host.tell({ open: ["t1"], selected: "t1" });
+test.each<[string, [number, number], ViewThreads]>([
+  ["the words of the open threads are shown, and those of the chosen one most", [1, 3], { open: ["t1"], selected: "t1" }],
+  ["words that carry two open threads, one of them chosen, are shown as chosen", [12, 18], { open: ["t1", "t2"], selected: "t2" }],
+])("[VIEW-10] %s", (...[, second, threads]) => {
+  const { editor, host } = fridayThreads(second);
+  host.tell(threads);
 
   expect([...editor.element.querySelectorAll(".thread")].map((span) => [span.textContent, span.className])).toStrictEqual([["Friday", "thread chosen"]]);
 });
