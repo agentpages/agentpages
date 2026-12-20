@@ -2,6 +2,7 @@ import { type Answer, type Entry, REACTIONS } from "@agentpages/protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CAPABILITY, failed, gate, heads, settle } from "../support/host.ts";
 import { FIRST, listed, result, SECOND, thread } from "../support/shell.ts";
+import { op } from "../support/store.ts";
 import { A_UUID, ADDRESS, boxIn, button, changesOf, comment, discard, find, FRAME_ORIGIN, frameView, mounted, mountedAnonymously, pass, prepare, REPLY, START, textOf, type } from "../support/shell-dom.ts";
 
 const CREATED = "2026-01-01T12:00:00.000Z";
@@ -61,11 +62,45 @@ test("[SHELL-8] [COMMENTS-18] a detached thread shows the words it was on as rem
   ]);
 });
 
-test("[VIEW-10] a viewer who clicks the words of a thread chooses it", async () => {
+/** The words and the class of an element that is shown, or null. */
+const seenIn = (item: Element, selector: string): unknown[] | null => {
+  const found = item.querySelector<HTMLElement>(selector);
+  return found === null || found.hidden === true ? null : [found.textContent, found.className];
+};
+
+/** What each thread shows of itself: its quote, whether its words were removed, whether it went to the agent, and whether it can be reopened. */
+const threadsShown = (): unknown[] =>
+  [...document.querySelectorAll("aside > ol > li")].map((item) => ({
+    quote: seenIn(item, ":scope > blockquote"),
+    detached: seenIn(item, ":scope > em:nth-of-type(2)"),
+    asked: seenIn(item, ":scope > em:nth-of-type(3)"),
+    reopens: [...item.querySelectorAll("button")].some(({ textContent, hidden }) => textContent === "Reopen" && hidden !== true),
+  }));
+
+test("[SHELL-8] [SHELL-10] [COMMENTS-18] [COMMENTS-19] a thread shows its words or quote, says when its words were removed or it went to the agent, and can be reopened once resolved", async () => {
+  const anchor = { collection: "body", id: "main" };
+  const threads = [thread({ anchor, quote: "Friday", words: "Monday", to: "agent" }), thread({ id: SECOND, anchor, quote: "Friday", status: "resolved" }), thread({ id: op(3), quote: "Tuesday" }), thread({ id: op(4) })];
+  await mounted({ list: listed(...threads) });
+
+  expect(threadsShown()).toStrictEqual([
+    { quote: ["Monday", ""], detached: null, asked: ["Sent to the agent", "asked"], reopens: false },
+    { quote: ["Friday", "gone"], detached: ["Its words were removed", ""], asked: null, reopens: true },
+    { quote: ["Tuesday", ""], detached: null, asked: null, reopens: false },
+    { quote: null, detached: null, asked: null, reopens: false },
+  ]);
+});
+
+test("[VIEW-10] a viewer who clicks the words of a thread chooses it, and it is brought into sight once", async () => {
   await mounted({ list: listed(thread({ quote: "Alpha" }), thread({ id: SECOND, quote: "Beta" })) });
-  [...document.querySelectorAll<HTMLElement>("aside li blockquote")].at(-1)?.click();
+  const seen: unknown[] = [];
+  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element, how) { seen.push([this.querySelector("blockquote")?.textContent, how]); });
+  const beta = [...document.querySelectorAll<HTMLElement>("aside li blockquote")].at(-1);
+  beta?.click();
+  const once = [...seen];
+  beta?.click();
 
   expect([...document.querySelectorAll("aside > ol > li")].map((item) => item.classList.contains("selected"))).toStrictEqual([false, true]);
+  expect([once, seen]).toStrictEqual([[["Beta", { block: "nearest" }]], [["Beta", { block: "nearest" }]]]);
 });
 
 test("[SHELL-8] a thread that gets an entry keeps its element and the entries it had", async () => {

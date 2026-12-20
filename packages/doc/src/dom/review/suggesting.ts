@@ -39,8 +39,8 @@ const suggested = (was: EditorState, { asked, author, random }: { asked: Transac
  */
 export const reviewed = (was: EditorState, { asked, random }: { asked: Transaction; random: () => number }): Transaction => {
   if (!isOwn(asked) || changeIn(asked) !== undefined) return asked;
-  const { suggesting, author } = reviewOf(was);
-  if (suggesting && author !== undefined) return suggested(was, { asked, author, random });
+  const author = reviewOf(was).suggesting;
+  if (author !== undefined) return suggested(was, { asked, author, random });
   const { storedMarks } = asked;
   settled(asked);
   return storedMarks === null ? asked : asked.setStoredMarks(storedMarks);

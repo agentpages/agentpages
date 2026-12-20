@@ -4,7 +4,7 @@ import { type EditorState, Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorProps, type EditorView } from "prosemirror-view";
 import type * as Y from "yjs";
 import { chosenLetters } from "./letters.js";
-import { type ThreadPorts, REVIEW, type Reviewing, changeIn, reviewOf } from "./state.js";
+import { type ThreadPorts, REVIEW, type Reviewing, reviewAfter, reviewOf } from "./state.js";
 
 /** Where a comment goes: the text it is on, and who tells the host of it. */
 export interface CommentPorts {
@@ -15,9 +15,9 @@ export interface CommentPorts {
 }
 
 /** The open threads on some letters, or on a cell or a block as a whole. */
-const openOn = (node: Node, open: readonly string[]): string[] => threadsOf(node).filter((thread) => open.includes(thread));
+const openOn = (node: Node, open: ReadonlySet<string>): string[] => threadsOf(node).filter((thread) => open.has(thread));
 
-const openIn = (state: EditorState): readonly string[] => reviewOf(state).threads?.open ?? [];
+const openIn = (state: EditorState): ReadonlySet<string> => new Set(reviewOf(state).threads?.open);
 
 /** The words and the cells of open threads, marked, and those of the chosen one most. */
 const highlights = (state: EditorState): DecorationSet => {
@@ -76,7 +76,7 @@ export const threads = (ports: CommentPorts, kept: Reviewing): Plugin<Reviewing>
     key: REVIEW,
     state: {
       init: () => ({ ...kept, threads: ports.commenting?.told() }),
-      apply: (edit, review) => ({ ...review, ...changeIn(edit) }),
+      apply: reviewAfter,
     },
     props: { decorations: highlights, ...(ports.commenting && choosing(ports, ports.commenting)) },
     view: (opened) => {
