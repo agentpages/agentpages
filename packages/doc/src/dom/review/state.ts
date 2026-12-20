@@ -19,12 +19,13 @@ export interface Reviewing {
   threads?: ViewThreads | undefined;
   /** Who the person is. Nothing for one who is not signed in, who cannot suggest. */
   author?: Author;
-  suggesting: boolean;
+  /** Who suggests: the person, while they do. */
+  suggesting?: Author | undefined;
 }
 
 export const REVIEW: PluginKey<Reviewing> = new PluginKey("review");
 
-export const reviewOf = (state: EditorState): Reviewing => REVIEW.getState(state) ?? { suggesting: false };
+export const reviewOf = (state: EditorState): Reviewing => REVIEW.getState(state) ?? {};
 
 const changes = new WeakMap<Transaction, Partial<Reviewing>>();
 
@@ -37,8 +38,11 @@ export const reviewing = (edit: Transaction, changed: Partial<Reviewing>): Trans
 /** How an edit changes the way the person reviews, if it does. */
 export const changeIn = (edit: Transaction): Partial<Reviewing> | undefined => changes.get(edit);
 
+/** How the person reviews after an edit. */
+export const reviewAfter = (edit: Transaction, review: Reviewing): Reviewing => ({ ...review, ...changeIn(edit) });
+
 /** An editor between two tabs: it shows nothing, and keeps how the person reviews. */
 export const between = (state: EditorState): EditorState => {
   const kept = reviewOf(state);
-  return EditorState.create({ schema: state.schema, plugins: [new Plugin({ key: REVIEW, state: { init: () => kept, apply: () => kept } })] });
+  return EditorState.create({ schema: state.schema, plugins: [new Plugin({ key: REVIEW, state: { init: () => kept, apply: reviewAfter } })] });
 };

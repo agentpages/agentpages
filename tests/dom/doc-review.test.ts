@@ -1,11 +1,11 @@
 import { blocksIn, coversIn, schema } from "@agentpages/prose";
-import { TextSelection } from "prosemirror-state";
+import { NodeSelection, TextSelection } from "prosemirror-state";
 import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
 import { commentIn, commentOnFirst, writeEdit } from "../support/body.ts";
 import { caretAfter, click, posOf } from "../support/doc-caret.ts";
 import { editingMarkdown } from "../support/doc-tables.ts";
-import { suggesting } from "../support/suggesting.ts";
+import { suggestedBy, suggesting } from "../support/suggesting.ts";
 import { answered, editing, type Editor, others, page, press, savedIn, type } from "../support/doc-editor.ts";
 import { hostThreads } from "../support/host-threads.ts";
 
@@ -67,6 +67,34 @@ test("[DOC-67] words that a person who suggests deletes stay, struck, and those 
   expect(savedIn(editor)).toBe("We ship on Friday");
 });
 
+/** An editor of "We ship" whose person suggests, and strikes a letter from the caret after "sh", going back or on. */
+const struckFromSh = async (side: -1 | 1): Promise<Editor> => {
+  const editor = await suggesting("We ship");
+  caretAfter(editor, "sh");
+  const at = editor.view.state.selection.head;
+  editor.view.dispatch(editor.view.state.tr.delete(Math.min(at, at + side), Math.max(at, at + side)));
+  return editor;
+};
+
+test.each([
+  { side: -1 as const, struck: "h", caret: "We s|hip" },
+  { side: 1 as const, struck: "i", caret: "We shi|p" },
+])("[DOC-67] a person who suggests has the caret before the letter they strike going back, and after it going on ($side)", async ({ side, struck, caret }) => {
+  const editor = await struckFromSh(side);
+
+  expect([page(editor), markedIn(editor)]).toStrictEqual([[caret], [["del", struck, "v1"]]]);
+});
+
+test("[DOC-67] [DOC-68] a picture that a person who suggests aligns stays selected", async () => {
+  const editor = await suggesting('![A dot](file:dot "The dot")\n\nAfter');
+  const { view } = editor;
+  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 0)));
+  view.dispatch(view.state.tr.setNodeAttribute(0, "align", "center"));
+  const { selection } = view.state;
+
+  expect([selection instanceof NodeSelection, selection.from, view.state.doc.child(0).attrs.align]).toStrictEqual([true, 0, null]);
+});
+
 test("[DOC-67] [PROSE-36] a paragraph that a person who suggests splits has its letters once, and is one again when that is rejected", async () => {
   const editor = await suggesting("We ship");
   caretAfter(editor, "We");
@@ -88,6 +116,16 @@ test("[DOC-67] [DOC-68] [PROSE-37] a block that a person who suggests turns into
 
   expect(proposed).toStrictEqual(["Plan|"]);
   expect(page(editor)).toStrictEqual(["# Plan|"]);
+});
+
+test("[DOC-67] letters typed into words someone suggests keep the styles the person chose for what they type next", () => {
+  const editor = editingMarkdown("We ship");
+  suggestedBy(editor, ["Ben", (edit) => edit.insert(8, schema.text(" soon"))]);
+  const { view } = editor;
+  const at = posOf(editor, "soon") + 2;
+  view.dispatch(view.state.tr.insertText("x", at).setStoredMarks([schema.marks.bold.create()]));
+
+  expect([view.state.doc.textContent, view.state.storedMarks?.map((mark) => mark.type.name)]).toStrictEqual(["We ship soxon", ["bold"]]);
 });
 
 test("[DOC-69] [DOC-70] the card at a suggestion says who made it, and lets its author withdraw it", async () => {

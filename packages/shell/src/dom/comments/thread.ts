@@ -3,7 +3,7 @@ import type { Shell, ThreadScreen } from "../../types.js";
 import { type Make, makeButton } from "../make.js";
 import type { Part } from "../part.js";
 import { createDraft } from "./draft.js";
-import { makeReactions } from "./reactions.js";
+import { reactionsOf } from "./reactions.js";
 
 /** A thread as a viewer sees it. Only a signed-in one can answer and resolve it. */
 export interface ShownThread extends ThreadScreen {
@@ -16,21 +16,28 @@ const authorOf = ({ author }: Entry): string => (author === null ? "Agent" : (au
 const timeOf = ({ createdAt }: Entry): string =>
   new Date(createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-const makeEntry = (make: Make, entry: Entry): HTMLElement =>
-  make("li", {
-    children: [
-      make("strong", { children: [authorOf(entry)] }),
-      make("time", { attributes: { datetime: entry.createdAt }, children: [timeOf(entry)] }),
-      make("p", { children: [entry.body] }),
-      make("div", {}),
-    ],
-  });
+/** Shows an entry at the end of a list, and gives the element its reactions go in. */
+const addedEntry = (make: Make, { list, slots, entry }: { list: HTMLElement; slots: HTMLElement[]; entry: Entry }): HTMLElement => {
+  const reactions = make("div", { attributes: { class: "reactions" } });
+  list.append(
+    make("li", {
+      children: [
+        make("strong", { children: [authorOf(entry)] }),
+        make("time", { attributes: { datetime: entry.createdAt }, children: [timeOf(entry)] }),
+        make("p", { children: [entry.body] }),
+        reactions,
+      ],
+    }),
+  );
+  slots.push(reactions);
+  return reactions;
+};
 
 /** The entries of a thread: those it had keep their elements, and the reactions of each are shown anew. */
-const showEntries = (make: Make, { list, entries, ...around }: { list: HTMLElement; entries: Entry[]; shell: Shell; threadId: string }): void => {
-  list.append(...entries.slice(list.children.length).map((entry) => makeEntry(make, entry)));
+const showEntries = (make: Make, { list, slots, entries, ...around }: { list: HTMLElement; slots: HTMLElement[]; entries: Entry[]; shell: Shell; threadId: string }): void => {
   entries.forEach((entry, at) => {
-    list.children[at]?.lastElementChild?.replaceWith(makeReactions(make, { ...around, entry }));
+    const reactions = slots.at(at) ?? addedEntry(make, { list, slots, entry });
+    reactions.replaceChildren(...reactionsOf(make, { ...around, entry }));
   });
 };
 
@@ -46,13 +53,15 @@ const quoteOf = ({ words, quote, anchor }: Thread): { text: string; gone: boolea
 const showQuote = (element: HTMLElement, thread: Thread): void => {
   const quote = quoteOf(thread);
   element.hidden = quote === undefined;
-  element.textContent = quote?.text ?? "";
-  element.title = quote?.gone === true ? "Its words were removed" : "";
-  element.classList.toggle("gone", quote?.gone === true);
+  if (quote === undefined) return;
+  element.textContent = quote.text;
+  element.title = quote.gone ? "Its words were removed" : "";
+  element.classList.toggle("gone", quote.gone);
 };
 
 export const createThread = (make: Make, [shell, id]: [Shell, string]): Part<ShownThread> => {
   const entries = make("ol", {});
+  const slots: HTMLElement[] = [];
   const quote = make("blockquote", {});
   const resolved = make("em", { children: ["Resolved"] });
   const detached = make("em", { children: ["Its words were removed"] });
@@ -66,7 +75,7 @@ export const createThread = (make: Make, [shell, id]: [Shell, string]): Part<Sho
   return {
     element,
     show: ({ thread, reply: draft, signedIn, selected }) => {
-      showEntries(make, { list: entries, entries: thread.entries, shell, threadId: id });
+      showEntries(make, { list: entries, slots, entries: thread.entries, shell, threadId: id });
       if (thread.status === "resolved" && resolve.ownerDocument.activeElement === resolve) element.focus();
       if (selected && !element.classList.contains("selected")) element.scrollIntoView({ block: "nearest" });
       element.classList.toggle("selected", selected);

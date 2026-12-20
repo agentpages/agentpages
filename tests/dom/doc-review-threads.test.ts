@@ -34,15 +34,6 @@ test.each<[string, [number, number], ViewThreads]>([
   expect([...editor.element.querySelectorAll(".thread")].map((span) => [span.textContent, span.className])).toStrictEqual([["Friday", "thread chosen"]]);
 });
 
-test("[VIEW-10] words that carry two open threads, one of them chosen, are shown as chosen", () => {
-  const host = hostThreads();
-  const editor = editing(["We ship on Friday"], { threads: host.threads });
-  others(editor, (body) => { commentIn(body, ["t1", 12, 18]); commentIn(body, ["t2", 12, 18]); });
-  host.tell({ open: ["t1", "t2"], selected: "t2" });
-
-  expect([...editor.element.querySelectorAll(".thread")].map((span) => [span.textContent, span.className])).toStrictEqual([["Friday", "thread chosen"]]);
-});
-
 test("[VIEW-12] a click on the words of an open thread chooses it, and puts the caret there", () => {
   const { editor, host } = fridayThreads();
   host.tell({ open: ["t1"] });

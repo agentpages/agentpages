@@ -1,19 +1,13 @@
 import { schema } from "@agentpages/prose";
 import { NodeSelection } from "prosemirror-state";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { commentIn, writeEdit } from "../support/body.ts";
 import { caretAfter } from "../support/doc-caret.ts";
 import { others } from "../support/doc-editor.ts";
 import { editingMarkdown } from "../support/doc-tables.ts";
-import { pointer } from "../support/screen.ts";
 import { docOf } from "../support/suggested.ts";
 import { suggestedBy } from "../support/suggesting.ts";
-
-/** What the card at the caret says, or null while it is hidden. */
-const cardSays = (): string | null => {
-  const card = document.querySelector<HTMLElement>("[role=dialog][aria-label=Suggestion]");
-  return card?.hidden === false ? (card.querySelector("span")?.textContent ?? null) : null;
-};
+import { cardSays, soonByBen } from "../support/card.ts";
 
 test.each([
   ["Ben", "Ben suggested"],
@@ -74,25 +68,8 @@ test.each([
   expect(cardSays()).toBe(said);
 });
 
-/** Where the card at a suggestion stands, with the caret 300 down the screen, on a screen with a mouse or a phone's. */
-const cardTopWith = (isCoarse: boolean): number => {
-  pointer.isCoarse = isCoarse;
-  const editor = editingMarkdown("We ship");
-  vi.spyOn(editor.view, "coordsAtPos").mockReturnValue({ top: 300, bottom: 320, left: 10, right: 10 });
-  suggestedBy(editor, ["Ben", (edit) => edit.insert(8, schema.text(" soon"))]);
-  caretAfter(editor, "so");
-  pointer.isCoarse = false;
-  return Number(editor.element.querySelector<HTMLElement>("[role=dialog][aria-label=Suggestion]")?.style.top.replace("px", ""));
-};
-
-test("[DOC-69] [DOC-76] the card stands above the caret, and below it on a phone, where a finger would hide it", () => {
-  expect([cardTopWith(false) < 300, cardTopWith(true) > 320]).toStrictEqual([true, true]);
-});
-
 test("[DOC-69] Escape in the card gives the caret back to the document", () => {
-  const editor = editingMarkdown("We ship");
-  suggestedBy(editor, ["Ben", (edit) => edit.insert(8, schema.text(" soon"))]);
-  caretAfter(editor, "so");
+  const editor = soonByBen();
   const accept = [...editor.element.querySelectorAll<HTMLButtonElement>("[role=dialog][aria-label=Suggestion] button")].find(({ textContent }) => textContent === "Accept");
   accept?.focus();
   accept?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));

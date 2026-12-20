@@ -24,7 +24,7 @@ const toggling = (view: EditorView, { toggle, identify }: { toggle: HTMLButtonEl
     toggle.title = "Sign in to suggest";
     return;
   }
-  view.dispatch(reviewing(view.state.tr, { author, suggesting: !isOn }));
+  view.dispatch(reviewing(view.state.tr, { author, suggesting: isOn === undefined ? author : undefined }));
 };
 
 /** The button that turns suggesting on or off, for a host that can say who the person is. */
@@ -44,16 +44,16 @@ const barOf = (view: EditorView, identify: Identify | undefined): { element: HTM
   return {
     element,
     update: () => {
-      const { suggesting } = reviewOf(view.state);
+      const isSuggesting = reviewOf(view.state).suggesting !== undefined;
       const suggestions = countOf(view.state.doc);
       for (const toggle of toggles) {
-        press(toggle, suggesting);
+        press(toggle, isSuggesting);
         toggle.hidden = !view.editable;
       }
       count.textContent = plural(suggestions);
       decisions.hidden = suggestions === 0 || !view.editable;
       element.hidden = toggles.every(({ hidden }) => hidden === true) && decisions.hidden;
-      view.dom.classList.toggle("suggesting", suggesting);
+      view.dom.classList.toggle("suggesting", isSuggesting);
     },
   };
 };

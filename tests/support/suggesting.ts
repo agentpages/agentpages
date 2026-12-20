@@ -22,3 +22,8 @@ export const suggesting = async (markdown: string): Promise<Editor> => {
 export const suggestedBy = (editor: Editor, [name, change]: [string | undefined, (edit: Transform) => Transform]): void => {
   others(editor, (body) => { writeEdit(body, proposed(change(docOf(body)), { by: { s: "sugg1", id: "v-ben", ...(name === undefined ? {} : { name }) }, random: counting() }).edit); });
 };
+
+/** Has the agent suggest an edit. */
+export const suggestedByAgent = (editor: Editor, change: (edit: Transform) => Transform): void => {
+  others(editor, (body) => { writeEdit(body, proposed(change(docOf(body)), { by: { s: "sugg2", id: "agent" }, random: counting() }).edit); });
+};
