@@ -67,7 +67,6 @@ const choosing = (ports: CommentPorts, { select }: ThreadPorts): EditorProps => 
   handleClick: (view, pos) => {
     const thread = threadAt(view.state, pos);
     if (thread !== undefined) select(thread);
-    return false;
   },
 });
 
