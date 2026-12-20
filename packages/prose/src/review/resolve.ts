@@ -1,7 +1,7 @@
 import type { Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
-import type { LetterRange } from "../edit/change.js";
 import type { Cover } from "../model/schema.js";
+import type { LetterRange } from "../edit/change.js";
 import { coversOf, spansOn } from "../model/spans.js";
 import { coversIn, isComingOrGoing, nodeFrom } from "./marks.js";
 import { setCovers } from "./settle.js";
