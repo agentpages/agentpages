@@ -62,9 +62,7 @@ export const spanIn = (value: unknown): Span => {
   if (!isSpanName(kind)) throw unreadable(`span ${String(kind)}`);
   const stray = Object.keys(given).find((name) => !Object.hasOwn(shapes.marks[kind].spec.attrs ?? {}, name));
   if (stray !== undefined) throw unreadable(`field ${stray} on a ${kind}`);
-  const mark = shapes.mark(kind, given);
-  shapes.text(" ", [mark]).check();
-  return { kind, fields: mark.attrs, over: overIn(over), runs: runsIn(String(runs)) };
+  return { kind, fields: shapes.mark(kind, given).attrs, over: overIn(over), runs: runsIn(String(runs)) };
 };
 
 /** What an entry is written from: a span, and the runs it says it of. */
@@ -116,13 +114,16 @@ export const spannedIn = (yjs: Y.Doc): ((id: Y.ID) => Spanned) => {
   };
 };
 
+/** The thread of a span, if it is a comment. */
+const threadOf = ({ kind, fields }: Cover): unknown[] => (kind === "comment" ? [fields.thread] : []);
+
 /** Leaves a thread on the first marker that has it: two people who split and join a block at once can each have said it of another. */
 const onFirst = (): ((spans: Spanned) => Spanned) => {
   const threads = new Set<unknown>();
   return (spans) => {
-    const all = spans.filter(({ kind, fields }) => kind !== "comment" || !threads.has(fields.thread));
-    for (const { kind, fields } of all) if (kind === "comment") threads.add(fields.thread);
-    return all.length === spans.length ? spans : all;
+    const all = spans.filter((span) => !threadOf(span).some((thread) => threads.has(thread)));
+    for (const thread of all.flatMap(threadOf)) threads.add(thread);
+    return all;
   };
 };
 

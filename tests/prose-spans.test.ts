@@ -48,10 +48,36 @@ test.each<[string, (client: string) => unknown]>([
   ["a `set` to what a block has and what none has", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { kind: "heading", size: 1 }, runs: `${client}.3.1` })],
   ["a `set` of an id", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { id: "a0" }, runs: `${client}.3.1` })],
   ["a `set` to a wrong value", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { kind: "poem" }, runs: `${client}.3.1` })],
+  ["an `over` that is neither `true` nor `gone`", (client) => ({ kind: "link", href: HERE, over: "yes", runs: `${client}.0.1` })],
 ])("[PROSE-34] a span with %s is refused", (...[, entryFor]) => {
   const document = writtenAs("one");
 
   expect(refusalOf(merging(document, spanning(document, (spans, client) => { spans.set("a", entryFor(client)); })))).toMatchObject({ error: "InvalidParams" });
+});
+
+test("[PROSE-34] the refusal of an entry with an `over` that is neither `true` nor `gone` names it", () => {
+  const document = writtenAs("one");
+  const update = spanning(document, (spans, client) => { spans.set("a", { kind: "link", href: HERE, over: 5, runs: `${client}.0.1` }); });
+
+  expect(refusalOf(merging(document, update))).toStrictEqual({ error: "InvalidParams", message: "The update is not one of a document: A document has no over 5." });
+});
+
+test("[PROSE-34] a thread said twice of a marker is on it once, a deletion proposed of two blocks is on both, and a link said `gone` is on no letter", () => {
+  const document = writtenAs("one\n\ntwo");
+  const yjs = docFrom(proseModel.state(document));
+  Y.applyUpdate(yjs, doneBy(document, (text, own) => {
+    spansOf(own).set("a", { kind: "comment", thread: "t1", runs: runAt(text, 3) });
+    spansOf(own).set("b", { kind: "comment", thread: "t1", runs: runAt(text, 3) });
+    spansOf(own).set("c", { kind: "link", href: HERE, over: "gone", runs: runAt(text, 2) });
+    spansOf(own).set("d", { kind: "del", s: "sugg1", by: "agent", runs: `${runAt(text, 3)} ${runAt(text, 7)}` });
+  }));
+  const blocks = blocksIn(yjs.getText(TEXT));
+  const del = { kind: "del", fields: { s: "sugg1", by: "agent", name: null } };
+
+  expect(blocks.map((block): unknown[] => [block.attrs.spans, block.content.toJSON()])).toEqual([
+    [[{ kind: "comment", fields: { thread: "t1" } }, del], [{ type: "text", text: "one" }]],
+    [[del], [{ type: "text", text: "two" }]],
+  ]);
 });
 
 test.each([{ kind: "heading" }, { alt: "A cat" }])("[PROSE-34] a `set` to what a kind of block has is taken: %o", (to) => {
