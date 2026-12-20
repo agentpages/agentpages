@@ -7,9 +7,9 @@ import { takenOver, type Unproven } from "./reproposed.js";
 import type { MergeEffect } from "./touched.js";
 import { HALF } from "./writers.js";
 
-/** A letter that stands in a text, what it reads, and the one that an update says it is a copy of. */
+/** A letter that stands in a text, what it reads or null for the half of one, and the one that an update says it is a copy of. */
 interface Copied {
-  letter: string;
+  letter: string | null;
   was: Y.ID;
 }
 
@@ -39,7 +39,7 @@ const copiedBy = (yjs: Y.Doc, { by, copy, length, client, clock }: Again): Copie
   for (let at = copy; at < copy + length; ) {
     const item = Y.getItem(yjs.store, Y.createID(by, at));
     const ids = item instanceof Y.Item && !item.deleted ? idsOf(item).filter((id) => id.clock >= copy && id.clock < copy + length) : [];
-    copied.push(ids.flatMap((id) => [readOf(item, id)].filter((letter) => letter !== null).map((letter) => ({ letter, was: Y.createID(client, clock + id.clock - copy) }))));
+    copied.push(ids.map((id) => ({ letter: readOf(item, id), was: Y.createID(client, clock + id.clock - copy) })));
     at = item.id.clock + item.length;
   }
   return copied.flat();

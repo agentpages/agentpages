@@ -1,8 +1,9 @@
-import { schema } from "@agentpages/prose";
+import { AGAIN, schema } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
 import { writeEdit } from "./support/body.ts";
 import { expect, test } from "vitest";
+import * as Y from "yjs";
 import { checkpointed, copying, copyingAll, deciding, overlapping, suggestedIn, twoProposed } from "./support/copies-suggested.ts";
 import { doneBy, type Kept, linesOf, mergedAs, writtenAs } from "./support/prose-live.ts";
 import { ANN, BEN, docOf, suggesting } from "./support/suggested.ts";
@@ -26,6 +27,23 @@ test("[PROSE-26] [PROSE-36] an entry counts up to the next one of its writer, so
 
   expect(new Set(idsIn(linesOf(document))).size).toBe(2);
   expect(linesOf(document).map((line) => line.replaceAll(/ s="\w+"/gu, ""))).toStrictEqual(['<ins by="Ben">ab</ins><ins by="Ben">cd</ins>one two']);
+});
+
+/** What Cat sends that writes two letters, and then one that copies the first letter of the document. */
+const catCopies = (document: Kept): Uint8Array =>
+  doneBy(document, (text, yjs) => {
+    const { client, clock } = Y.createRelativePositionFromTypeIndex(text, 0).item ?? Y.createID(0, 0);
+    text.insert(0, "zzo");
+    yjs.getMap(AGAIN).set(`${String(yjs.clientID)}.2`, `1.${String(client)}.${String(clock)}`);
+  });
+
+test("[PROSE-26] [PROSE-36] an entry counts up to the next one of its own writer, and not of another", () => {
+  const { document, firsts: [ab] } = twoProposed(["abxy", "cd"]);
+  mergedAs(document, { update: catCopies(document), by: CAT });
+  rejectedBefore(document, "all");
+  mergedAs(document, { update: copying(document, ["abxy", ab]), by: BEN });
+
+  expect(linesOf(document).map((line) => line.replaceAll(/ s="\w+"/gu, ""))).toStrictEqual(['<ins by="Ben">abxy</ins>zzone two']);
 });
 
 test("[PROSE-36] words of two suggestions that nobody can compare come back as two suggestions of who wrote them", () => {
