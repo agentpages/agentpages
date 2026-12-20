@@ -1,12 +1,9 @@
 import type { Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
-import type { LetterRange } from "../edit/change.js";
-import { isBlank } from "../model/places.js";
-import { nameOf } from "../model/flat.js";
 import type { Cover } from "../model/schema.js";
-import { coversOf } from "../model/spans.js";
+import type { LetterRange } from "../edit/change.js";
+import { coversOf, spansOn } from "../model/spans.js";
 import { coversIn, isComingOrGoing, nodeFrom } from "./marks.js";
-import { spansOn } from "../model/spans.js";
 import { setCovers } from "./settle.js";
 
 /** Which spans of suggestions are settled in some of a document, and whether what has one then goes. */
@@ -35,10 +32,9 @@ const endOf = ({ node, pos }: Placed): number => pos + node.nodeSize;
 
 const isIn = (placed: Placed, { from, to }: LetterRange): boolean => placed.pos >= from && endOf(placed) <= to;
 
-/** Whether a node goes with all that is in it. What a cell was filled with when its last block moved goes too. */
+/** Whether a node goes with all that is in it. */
 const isAllGoing = (placed: Placed, verdict: Verdict): boolean => {
   const { node, pos } = placed;
-  if (nameOf(node) === null && isBlank(node)) return true;
   return isIn(placed, verdict) && isGoing(node, verdict) && placedIn(node, pos).every((held) => isAllGoing(held, verdict));
 };
 

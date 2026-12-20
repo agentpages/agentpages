@@ -33,9 +33,10 @@ const stepsOf = (edits: readonly Transform[]): { step: Step; now: Node }[] =>
   edits.flatMap(({ steps, docs, doc }) => steps.map((step, at) => ({ step, now: docs[at + 1] ?? doc })));
 
 /** The document after the last of the steps that follow one and move nothing. */
-const leftBy = (steps: readonly { step: Step; now: Node }[], at: number): Node | undefined => {
-  const next = steps.findIndex(({ step }, other) => other > at && step.getMap() !== StepMap.empty);
-  return steps[(next === -1 ? steps.length : next) - 1]?.now;
+const leftBy = (steps: readonly { step: Step; now: Node }[], [{ now }, at]: [{ now: Node }, number]): Node => {
+  const later = steps.slice(at + 1);
+  const next = later.findIndex(({ step }) => step.getMap() !== StepMap.empty);
+  return later.slice(0, next === -1 ? later.length : next).reduce((_, step) => step.now, now);
 };
 
 /** What writes each step of some edits. */
@@ -44,7 +45,7 @@ const writesOfSteps = (text: Y.Text, { edits, moves, most }: Editing): TextWrite
   let now = edits[0]?.before;
   return steps.map((each, at) => {
     const was = now ?? each.now;
-    const step = asLeft(each.step, [each.now, leftBy(steps, at) ?? each.now]);
+    const step = asLeft(each.step, [each.now, leftBy(steps, [each, at])]);
     now = step.apply(was).doc ?? each.now;
     return isWhole(step, was) ? wholeWrites(text, { step, doc: was, moves }) : stepWrites(text, { was, now, map: step.getMap(), moves, most });
   });
