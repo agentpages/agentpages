@@ -34,6 +34,7 @@ test("[PROSE-34] a link is an entry that names its letters, and no attribute of 
 test.each<[string, (client: string) => unknown]>([
   ["no object", (client) => `${client}.0.1`],
   ["a kind that is none", (client) => ({ kind: "mood", runs: `${client}.0.1` })],
+  ["a kind in a list", (client) => ({ kind: ["link"], href: HERE, runs: `${client}.0.1` })],
   ["the kind of an attribute", (client) => ({ kind: "bold", runs: `${client}.0.1` })],
   ["a field missing", (client) => ({ kind: "link", runs: `${client}.0.1` })],
   ["a field more", (client) => ({ kind: "link", href: HERE, size: 1, runs: `${client}.0.1` })],
