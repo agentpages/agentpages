@@ -65,3 +65,7 @@ export const orRefusal = <T>(run: () => T): T | { refusal: ProseRefusal } => {
     throw error;
   }
 };
+
+/** What a result makes when it is not a refusal, or the refusal it is. */
+export const unlessRefused = <T extends object, U>(result: T | { refusal: ProseRefusal }, make: (made: T) => U): U | { refusal: ProseRefusal } =>
+  "refusal" in result ? result : make(result);

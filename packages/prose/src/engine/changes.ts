@@ -3,7 +3,7 @@ import type { Node } from "prosemirror-model";
 import type * as Y from "yjs";
 import { edit } from "../edit/edit.js";
 import type { EditMade } from "../edit/types.js";
-import { orRefusal, type ProseRefusal } from "../model/refusal.js";
+import { orRefusal, type ProseRefusal, unlessRefused } from "../model/refusal.js";
 import { commented } from "../review/comment.js";
 import { commentedAt } from "./anchor.js";
 
@@ -18,12 +18,8 @@ const anchored = (yjs: Y.Doc, { doc, change: { thread, anchor, names } }: { doc:
   });
 
 /** What an author's ops make of a document. */
-const opsMade = (doc: Node, { change, by, random }: { change: DocEditing; by: LiveAuthor; random: () => number }): ChangeMade => {
-  const result = edit(doc, { ...change, by, random });
-  if ("refusal" in result) return result;
-  const { text, notices, ...made } = result;
-  return { ...made, answer: { text, notices } };
-};
+const opsMade = (doc: Node, { change, by, random }: { change: DocEditing; by: LiveAuthor; random: () => number }): ChangeMade =>
+  unlessRefused(edit(doc, { ...change, by, random }), ({ text, notices, ...made }) => ({ ...made, answer: { text, notices } }));
 
 /** What a change of a Store makes of a document that Yjs holds. */
 export const asked = (yjs: Y.Doc, { doc, change, by, random }: { doc: Node; change: DocChange; by: LiveAuthor; random: () => number }): ChangeMade =>
