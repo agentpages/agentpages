@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { chartOf, drawingOf, edit, labelsOf, printMarkdown, proseModel, runsIn } from "@agentpages/prose";
+import { chartOf, drawingOf, edit, labelsOf, printMarkdown, proposed, proseModel, runsIn } from "@agentpages/prose";
+import { Transform } from "prosemirror-transform";
 import type { DocOp } from "@agentpages/protocol";
 import { atEnd as writing, fence } from "./support/markdown.ts";
 import { asking, doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, merging, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
@@ -42,6 +43,22 @@ test("[DOC-51] [PROSE-51] an agent's broken visual is refused with exact errors,
   expect(refused(doc, writing(fence("chart", '{"mark": "pie", "x": "a", "y": ["b"]}\n\na,b\nx,1')))).toMatchObject({ message: expect.stringContaining('`mark` is "pie": it is one of bar, line, area, point.') as unknown });
   expect(refused(doc, writing(fence("chart", '{"mark": "bar", "x": "a", "y": ["b"]}\n\na,b\nx,ten')))).toMatchObject({ message: expect.stringContaining('Row 1, `b`: "ten" is no number.') as unknown });
   expect(refused(doc, writing(fence("svg", '<svg>\n  <script>alert(1)</script>\n</svg>')))).toMatchObject({ message: expect.stringContaining("At line 2, column 3: <script> is no element a drawing may have.") as unknown });
+});
+
+/** A formula whose closing brace Ben suggests taking away. */
+const braceStruck = (): Transform["doc"] => {
+  const doc = written(fence("latex", String.raw`\frac{1}{2} + 3`));
+  const brace = doc.textContent.lastIndexOf("}") + 1;
+  return proposed(new Transform(doc).delete(brace, brace + 1), { by: { s: "bbbbb", id: "v-ben", name: "Ben" }, random: counting() }).edit.doc;
+};
+
+const outcomeOf = (suggest: boolean): string => {
+  const result = edit(braceStruck(), { ops: [{ op: "insert", at: { find: "3" }, side: "after", content: { text: "4" } }], suggest, by: AGENT, random: counting(), names: NAMES });
+  return "refusal" in result ? result.refusal.code : "done";
+};
+
+test("[PROSE-51] [PROSE-38] an agent's suggestion is drawn as the visual would be once every suggestion is accepted, and its edit as it is", () => {
+  expect([outcomeOf(true), outcomeOf(false)]).toStrictEqual(["visual_invalid", "done"]);
 });
 
 const withCaption = (caption: string): Kept => writtenAs(`![A dot](file:dot-png "${caption}")`);
