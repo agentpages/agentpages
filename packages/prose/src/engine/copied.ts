@@ -51,13 +51,12 @@ const heldIn =
   (id) =>
     readOf(Y.getItem(yjs.store, id), id);
 
-/** Reads what the updates that a Store keeps of a document say of some letters, or of any copy of them. */
-const writtenIn = (yjs: Y.Doc, [{ parts }, asked]: [LiveDocument, readonly Y.ID[]]): Reader => {
+/** Reads what the updates that a Store keeps of a document say of a letter, or of any copy of it. */
+const writtenIn = (yjs: Y.Doc, { parts }: LiveDocument): Reader => {
   const rootOf = rootsOf(yjs);
-  const roots = new Set(asked.map((id) => keyOf(rootOf(id))));
-  const items = parts.flatMap((part) => Y.decodeUpdate(part).structs).filter((struct): struct is Y.Item => struct instanceof Y.Item);
-  const letters = items.flatMap((item) => idsOf(item).map((id) => ({ id, root: keyOf(rootOf(id)) })).filter(({ root }) => roots.has(root)).map(({ id, root }) => ({ root, letter: readOf(item, id) })));
-  const read = new Map(letters.filter(({ letter }) => letter !== null).map(({ root, letter }) => [root, letter]));
+  const structs = parts.flatMap((part) => Y.decodeUpdate(part).structs);
+  const letters = structs.flatMap((struct) => idsOf(struct).map((id) => ({ id, letter: readOf(struct, id) })));
+  const read = new Map(letters.filter(({ letter }) => letter !== null).map(({ id, letter }) => [keyOf(rootOf(id)), letter]));
   return (id) => read.get(keyOf(rootOf(id))) ?? null;
 };
 
@@ -81,7 +80,7 @@ export const unprovenIn = (text: Y.Text, { document, by, touched }: Copying): Un
   const unread = lost.filter(({ letter }) => letter !== MARKER);
   const rootsIn = (some: readonly Copied[]): Y.ID[] => some.map(({ was }) => rootOf(was));
   if (unread.length === 0) return [];
-  const written = writtenIn(yjs, [document, unread.map(({ was }) => was)]);
+  const written = writtenIn(yjs, document);
   const told = unread.map((copy) => ({ copy, read: written(copy.was) }));
   if (told.some(({ copy: { letter }, read }) => ![null, letter].includes(read))) return null;
   const untold = rootsIn(told.filter(({ read }) => read === null).map(({ copy }) => copy));

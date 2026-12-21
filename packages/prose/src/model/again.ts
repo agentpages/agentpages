@@ -75,7 +75,7 @@ export const letterOf = (content: Y.Item["content"], offset: number): string | n
 export const isMarker = ({ letter }: Pick<Letter, "letter">): boolean => letter === null;
 
 /** The letters of an item. */
-export const idsOf = (item: Y.Item): Y.ID[] => idsIn(runOfItem(item));
+export const idsOf = (item: Pick<Y.Item, "id" | "length">): Y.ID[] => idsIn(runOfItem(item));
 
 /** The letters of an item, the first of them at a place. */
 export const lettersOf = (item: Y.Item, at: number): Letter[] => idsOf(item).map((id, offset) => ({ id, at: at + offset, letter: letterOf(item.content, offset) }));
