@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, type Kept, linesOf, mergedAs, personAt, refusalOf, writtenAs } from "./support/prose-live.ts";
 import { ANN, BEN, docOf, type Edit, suggesting } from "./support/suggested.ts";
-import { checkpointed, copying, deciding, suggestedIn, twoProposed } from "./support/copies-suggested.ts";
+import { checkpointed, copying, deciding, suggestedIn, twoProposed, undecided } from "./support/copies-suggested.ts";
 
 /** A document as a Store has it that keeps no update of it. */
 const compacted = (document: Kept): Kept => ({ ...document, parts: [proseModel.state(document)] });
@@ -45,6 +45,20 @@ test.each<[string, string, (document: Kept) => void]>([
   before(document);
 
   expect(refusalOf(proseModel.merge(document, { update: copying(document, [letters, first]), by: BEN }))).toStrictEqual(NOT_COPIES);
+});
+
+test("[PROSE-34] [PROSE-36] words whose entry an editor writes twice in one update are proposed by who wrote them, each named once", () => {
+  const { document, first } = rejectedBefore();
+  const update = doneBy(document, (text, yjs) => {
+    undecided(yjs);
+    const key = `${String(yjs.clientID)}.${String(Y.getState(yjs.store, yjs.clientID))}`;
+    text.insert(0, "ZZ");
+    for (const entry of [`1.${first}`, `2.${first}`]) yjs.getMap(AGAIN).set(key, entry);
+  });
+  mergedAs(document, { update, by: BEN });
+
+  expect(linesOf(document)).toStrictEqual([expect.stringMatching(/by="Ben">ZZ<\/ins>one two$/u)]);
+  expect([...spansOf(docFrom(proseModel.state(document))).values()]).toStrictEqual([expect.objectContaining({ kind: "ins", by: BEN.id, runs: expect.stringMatching(/^\d+\.\d+\.2$/u) as unknown })]);
 });
 
 test("[PROSE-26] an entry that an editor writes before its letters, which are the last it writes, says of them what they copy", () => {

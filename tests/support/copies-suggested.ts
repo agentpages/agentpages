@@ -25,7 +25,7 @@ export const twoProposed = ([one, other]: [string, string]): { document: Kept; f
 };
 
 /** Takes back what was decided, as an editor that undoes it does. */
-const undecided = (yjs: Y.Doc): void => {
+export const undecided = (yjs: Y.Doc): void => {
   for (const [key, entry] of spansOf(yjs)) if (isObject(entry) && entry.over === "gone") spansOf(yjs).delete(key);
 };
 
