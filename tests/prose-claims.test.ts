@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, type Kept, linesOf, mergedAs, personAt, refusalOf, writtenAs } from "./support/prose-live.ts";
 import { ANN, BEN, docOf, type Edit, suggesting } from "./support/suggested.ts";
-import { checkpointed, copying, deciding, suggestedIn } from "./support/copies-suggested.ts";
+import { checkpointed, copying, deciding, suggestedIn, twoProposed } from "./support/copies-suggested.ts";
 
 /** A document as a Store has it that keeps no update of it. */
 const compacted = (document: Kept): Kept => ({ ...document, parts: [proseModel.state(document)] });
@@ -45,6 +45,24 @@ test.each<[string, string, (document: Kept) => void]>([
   before(document);
 
   expect(refusalOf(proseModel.merge(document, { update: copying(document, [letters, first]), by: BEN }))).toStrictEqual(NOT_COPIES);
+});
+
+test("[PROSE-26] an entry that an editor writes before its letters, which are the last it writes, says of them what they copy", () => {
+  const { document, first } = suggestedIn();
+  const update = doneBy(document, (text, yjs) => {
+    yjs.getMap(AGAIN).set(`${String(yjs.clientID)}.${String(Y.getState(yjs.store, yjs.clientID) + 1)}`, `2.${first}`);
+    text.insert(0, "ab");
+  });
+  mergedAs(document, { update, by: BEN });
+
+  expect(linesOf(document)).toStrictEqual(['<ins s="sugg1" by="Ann">ab</ins>one two']);
+});
+
+test("[PROSE-26] an emoji that an update wrote into the middle of is still told by what the Store keeps, so a copy of it is taken", () => {
+  const { document, firsts: [emoji] } = twoProposed(["\u{1F600}", "z"]);
+  mergedAs(document, { update: doneBy(document, (text) => { text.insert(text.toString().indexOf("\u{1F600}") + 1, "X"); }), by: BEN });
+
+  expect(proseModel.merge(document, { update: copying(document, ["\u{1F600}", emoji]), by: BEN })).toMatchObject({ ok: true });
 });
 
 test("[PROSE-36] a block that someone else proposed stays theirs, with its words, when a person moves it", () => {
