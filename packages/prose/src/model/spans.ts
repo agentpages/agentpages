@@ -78,7 +78,7 @@ export const entryOf = ({ kind, fields, runs, over }: EntrySaid): Attrs => ({
 
 /** Whether an item is an entry of a span that only new letters get from an editor: that of a thread they are typed in, or of their suggestion. */
 export const isOfNew = (text: Y.Text, { parent, parentSub }: Y.Item): boolean => {
-  const said = parentSub !== null && parent === spansOf(yjsOf(text)) ? spansOf(yjsOf(text)).get(parentSub) : undefined;
+  const said = parent === spansOf(yjsOf(text)) ? spansOf(yjsOf(text)).get(String(parentSub)) : undefined;
   return isRecord(said) && (said[KIND] === "ins" || said[KIND] === "comment") && said.over === undefined;
 };
 
