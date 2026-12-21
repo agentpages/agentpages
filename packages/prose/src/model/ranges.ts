@@ -41,6 +41,12 @@ export const byKey = <K, T>(things: readonly T[], keyOf: (thing: T) => K): Map<K
   return found;
 };
 
+/** Finds things by what each is found by, in their order: none for what nothing is found by. */
+export const finding = <K, T>(things: readonly T[], keyOf: (thing: T) => K): ((key: K) => T[]) => {
+  const found = byKey(things, keyOf);
+  return (key) => found.get(key) ?? [];
+};
+
 /** Runs in order, those that touch as one. */
 const joined = (runs: readonly IdRun[]): IdRun[] =>
   runs.toSorted((one, other) => one.from - other.from).reduce<IdRun[]>((all, run) => {
