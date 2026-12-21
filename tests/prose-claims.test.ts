@@ -95,6 +95,18 @@ test("[PROSE-34] [PROSE-36] a block that someone else proposed stays theirs, wit
   expect(blocksOf(document)).toStrictEqual(["ins=sugg1 ab", "one two"]);
 });
 
+test("[PROSE-36] words that their author took back before a checkpoint are of the same suggestion when they undo that", () => {
+  const { document } = suggestedIn();
+  const ann = personAt(document, ANN);
+  rejecting(ann.text);
+  ann.save();
+  checkpointed(document);
+  ann.history.undo();
+  ann.save();
+
+  expect(linesOf(document)).toStrictEqual(['one t<ins s="sugg1" by="Ann">ab</ins>wo']);
+});
+
 test("[PROSE-36] an empty block that a person rejected before a checkpoint is its author's when they undo that, for no letter comes back with it", () => {
   const document = writtenAs("one two");
   mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.insert(9, schema.node("textblock", { id: "block" }))]), by: ANN });
