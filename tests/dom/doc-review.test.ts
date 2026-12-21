@@ -53,6 +53,19 @@ test("[DOC-67] [DOC-69] a person who suggests sees what they type marked as thei
   expect(page(editor)).toStrictEqual(["We ship|"]);
 });
 
+test("[DOC-67] a person who turns suggesting off changes the document itself again", async () => {
+  const editor = await suggesting("We ship");
+  const isPressed = (): (string | null)[] => [...editor.element.querySelectorAll("button")].filter(({ textContent }) => textContent === "Suggesting").map((button) => button.getAttribute("aria-pressed"));
+  const on = isPressed();
+  click(editor, "Suggesting");
+  await answered(editor);
+  caretAfter(editor, "ship");
+  await type(editor, "s");
+
+  expect([on, isPressed()]).toStrictEqual([["true"], ["false"]]);
+  expect([editor.view.state.doc.textContent, editor.element.querySelector("ins")]).toStrictEqual(["We ships", null]);
+});
+
 test("[DOC-67] words that a person who suggests deletes stay, struck, and those they proposed themselves go", async () => {
   const editor = await suggesting("We ship on Friday");
   selectWords(editor, " on Friday");
