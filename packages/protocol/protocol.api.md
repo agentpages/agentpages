@@ -15,6 +15,9 @@ export type Actor = {
 };
 
 // @public
+export const AGENT: LiveAuthor;
+
+// @public
 export const alike: (names: readonly string[], wanted: string) => string[];
 
 // @public
@@ -664,6 +667,9 @@ export interface DocEditing {
     ops: DocOp[];
     suggest?: boolean;
 }
+
+// @public
+export const DocEditingSchema: Schema<DocEditing>;
 
 // @public (undocumented)
 export interface DocEditParams {

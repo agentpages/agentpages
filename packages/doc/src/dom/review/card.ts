@@ -1,3 +1,4 @@
+import { AGENT } from "@agentpages/protocol";
 import { NodeSelection, Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { createFloating, type Floating } from "../menus/floating.js";
@@ -19,7 +20,7 @@ const proposedBy = ({ kind, to }: Suggestion): string => {
 
 const authorOf = ({ by, name }: Suggestion, me: string | undefined): string => {
   if (by === me) return "You";
-  return by === "agent" ? "Agent" : name;
+  return by === AGENT.id ? "Agent" : name;
 };
 
 const isTouch = (): boolean => matchMedia("(pointer: coarse)").matches;

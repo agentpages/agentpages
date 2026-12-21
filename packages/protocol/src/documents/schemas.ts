@@ -147,6 +147,9 @@ const ReadingSchema: Raw<DocReading> = v.pipe(
 
 const EditingSchema: Raw<DocEditing> = v.object({ ops: OpsSchema, suggest: v.exactOptional(v.boolean()), names: NamesSchema });
 
+/** The ops of an edit, with the names that they may use. */
+export const DocEditingSchema: Schema<DocEditing> = sealed(EditingSchema);
+
 const CommentingSchema = v.object({ thread: v.string(), anchor: AnchorSchema, names: NamesSchema });
 
 const isThread = (input: unknown): boolean => typeof input === "object" && input !== null && "thread" in input;

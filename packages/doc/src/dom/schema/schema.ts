@@ -1,5 +1,5 @@
 import { type AtomName, type BlockName, depthOf, type DocSchema, isKind, type MarkName, schema as base, type TablePart } from "@agentpages/prose";
-import { BLOCK_ATTRIBUTE } from "@agentpages/protocol";
+import { AGENT, BLOCK_ATTRIBUTE } from "@agentpages/protocol";
 import { type Attrs, type DOMOutputSpec, DOMSerializer, type Mark, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
 import { proposalsOf } from "./proposals.js";
 import { TABLE_SHOWN } from "../tables/schema.js";
@@ -88,7 +88,7 @@ const NODES: Record<BlockName | TablePart | AtomName | "doc" | "text", NodeSpec>
 };
 
 /** Who proposed some letters, for the style sheet and for a person who points at them. */
-const suggestedBy = ({ attrs: { s, by, name } }: Mark): Attrs => ({ "data-s": String(s), "data-by": String(by), title: by === "agent" ? "The agent" : String(name ?? "Someone") });
+const suggestedBy = ({ attrs: { s, by, name } }: Mark): Attrs => ({ "data-s": String(s), "data-by": String(by), title: by === AGENT.id ? "The agent" : String(name ?? "Someone") });
 
 const MARKS: Record<MarkName, MarkSpec> = {
   link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), ...NEW_TAB }, 0] },
