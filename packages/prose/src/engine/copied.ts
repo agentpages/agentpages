@@ -9,14 +9,18 @@ import { HALF } from "./writers.js";
 
 /** A letter that stands in a text, what it reads or null for the half of one, and the one that an update says it is a copy of. */
 interface Copied {
-  letter: string | null;
+  letter: Read;
   was: Y.ID;
 }
 
 /** What says what a letter reads, or null where it does not know. */
-type Reader = (id: Y.ID) => string | null;
+type Reader = (id: Y.ID) => Read;
 
-const MARKER = "marker";
+/** What every marker reads, as no letter does. */
+const MARKER = Y.ContentType;
+
+/** What a letter or an atom reads, or that it is a marker. */
+type Read = string | typeof MARKER | null;
 
 /** What an update or a document holds from a clock on, with nothing in it where that is forgotten or skipped. */
 interface Struct {
@@ -25,7 +29,7 @@ interface Struct {
 }
 
 /** What a letter, an atom or a marker reads that a struct holds. */
-const readOf = ({ id, content }: Struct, { clock }: Y.ID): string | null => {
+const readOf = ({ id, content }: Struct, { clock }: Y.ID): Read => {
   if (content instanceof Y.ContentType) return MARKER;
   const letter = letterOf(content, clock - id.clock);
   return letter === HALF ? null : letter;
@@ -61,7 +65,7 @@ const writtenIn = (yjs: Y.Doc, { parts }: LiveDocument): Reader => {
   const rootOf = rootsOf(yjs);
   const structs = parts.flatMap((part) => Y.decodeUpdate(part).structs);
   const letters = structs.flatMap((struct) => idsOf(struct).map((id) => ({ id, letter: readOf(struct, id) })));
-  const read = new Map(letters.filter(({ letter }) => letter !== null).map(({ id, letter }) => [keyOf(rootOf(id)), letter]));
+  const read = new Map<string, Read>(letters.filter(({ letter }) => letter !== null).map(({ id, letter }) => [keyOf(rootOf(id)), letter]));
   return (id) => read.get(keyOf(rootOf(id))) ?? null;
 };
 
