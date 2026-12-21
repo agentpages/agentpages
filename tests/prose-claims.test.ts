@@ -14,24 +14,63 @@ const withBlock: Edit = (edit) => edit.insert(9, schema.node("textblock", { id: 
 
 const rejecting = (text: Y.Text): void => { deciding(text, ["sugg1", false]); };
 
+/** Ben rejects the word. */
+const rejectedByBen = (document: Kept): void => { mergedAs(document, { update: doneBy(document, rejecting), by: BEN }); };
+
 /** That document, after Ben rejected the word and the Store made a checkpoint. */
 const rejectedBefore = (): ReturnType<typeof suggestedIn> => {
   const { document, first } = suggestedIn();
-  mergedAs(document, { update: doneBy(document, rejecting), by: BEN });
+  rejectedByBen(document);
   checkpointed(document);
   return { document, first };
 };
 
 const NOT_COPIES = { error: "InvalidParams", message: expect.stringContaining("others than they read") as unknown };
 
-test.each<[string, (document: Kept) => void]>([
-  ["stand", () => {}],
-  ["are gone, while the Store has what was written", (document) => { mergedAs(document, { update: doneBy(document, rejecting), by: BEN }); }],
-])("[PROSE-26] [PROSE-36] letters that someone else says are copies of proposed ones, and read otherwise, are refused when those %s", (_, before) => {
+test.each<[string, string, (document: Kept) => void]>([
+  ["stand", "ZZ", () => {}],
+  ["are gone, while the Store has what was written", "ZZ", rejectedByBen],
+  ["are gone, while the Store has what was written, and one of them reads as its letter", "aZ", rejectedByBen],
+  [
+    "are gone, while the Store has what was written and a checkpoint after that",
+    "ZZ",
+    (document) => {
+      const written = proseModel.state(document);
+      rejectedByBen(document);
+      document.parts = [written, proseModel.state(document)];
+    },
+  ],
+])("[PROSE-26] [PROSE-36] letters that someone else says are copies of proposed ones, and read otherwise, are refused when those %s", (...[, letters, before]) => {
   const { document, first } = suggestedIn();
   before(document);
 
-  expect(refusalOf(proseModel.merge(document, { update: copying(document, ["ZZ", first]), by: BEN }))).toStrictEqual(NOT_COPIES);
+  expect(refusalOf(proseModel.merge(document, { update: copying(document, [letters, first]), by: BEN }))).toStrictEqual(NOT_COPIES);
+});
+
+test("[PROSE-36] a block that someone else proposed stays theirs, with its words, when a person moves it", () => {
+  const document = writtenAs("one two");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, withBlock]), by: ANN });
+  const moved = doneBy(document, (text) => {
+    const edit = docOf(text);
+    const block = edit.doc.child(1);
+    writeEdit(text, edit.delete(9, 9 + block.nodeSize).insert(0, block));
+  });
+  mergedAs(document, { update: moved, by: BEN });
+
+  expect(blocksOf(document)).toStrictEqual(["ins=sugg1 ab", "one two"]);
+});
+
+test("[PROSE-36] an empty block that a person rejected before a checkpoint is its author's when they undo that, for no letter comes back with it", () => {
+  const document = writtenAs("one two");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.insert(9, schema.node("textblock", { id: "block" }))]), by: ANN });
+  const ben = personAt(document, BEN);
+  deciding(ben.text, ["sugg1", false]);
+  ben.save();
+  checkpointed(document);
+  ben.history.undo();
+  ben.save();
+
+  expect(blocksOf(document)).toStrictEqual(["one two", "ins=sugg1"]);
 });
 
 test("[PROSE-36] words that are said to be copies of proposed ones which nobody can compare are proposed by who wrote them", () => {
