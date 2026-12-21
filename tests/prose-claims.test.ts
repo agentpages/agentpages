@@ -60,12 +60,12 @@ test("[PROSE-26] an entry that an editor writes before its letters, which are th
 
 test("[PROSE-26] an emoji that an update wrote into the middle of is still told by what the Store keeps, so a copy of it is taken", () => {
   const { document, firsts: [emoji] } = twoProposed(["\u{1F600}", "z"]);
-  mergedAs(document, { update: doneBy(document, (text) => { text.insert(text.toString().indexOf("\u{1F600}") + 1, "X"); }), by: BEN });
+  mergedAs(document, { update: doneBy(document, (text) => { text.insert(7, "X"); }), by: BEN });
 
   expect(proseModel.merge(document, { update: copying(document, ["\u{1F600}", emoji]), by: BEN })).toMatchObject({ ok: true });
 });
 
-test("[PROSE-36] a block that someone else proposed stays theirs, with its words, when a person moves it", () => {
+test("[PROSE-34] [PROSE-36] a block that someone else proposed stays theirs, with its words, when a person moves it, whose editor says nothing of it in `spans`", () => {
   const document = writtenAs("one two");
   mergedAs(document, { update: suggesting(document, ["sugg1", ANN, withBlock]), by: ANN });
   const moved = doneBy(document, (text) => {
@@ -73,8 +73,11 @@ test("[PROSE-36] a block that someone else proposed stays theirs, with its words
     const block = edit.doc.child(1);
     writeEdit(text, edit.delete(9, 9 + block.nodeSize).insert(0, block));
   });
+  const [before, sent] = [docFrom(proseModel.state(document)), docFrom(proseModel.state(document))];
+  Y.applyUpdate(sent, moved);
   mergedAs(document, { update: moved, by: BEN });
 
+  expect(spansOf(sent).toJSON()).toStrictEqual(spansOf(before).toJSON());
   expect(blocksOf(document)).toStrictEqual(["ins=sugg1 ab", "one two"]);
 });
 
