@@ -6,4 +6,5 @@ tests/dom/doc-leaving.test.ts
 tests/dom/doc-paste.test.ts
 tests/dom/doc-rules.test.ts
 tests/dom/doc-view.test.ts
+tests/mutation-deadline.test.ts
 tests/mutation-plan.test.ts

@@ -5,6 +5,7 @@ import { commonTokens, declareFactoryPlugin, type Injector, type PluginContext, 
 import { type DryRunOptions, type DryRunResult, DryRunStatus, type ErrorMutantRunResult, type MutantRunOptions, type MutantRunResult, MutantRunStatus, type TestRunner } from "@stryker-mutator/api/test-runner";
 import { strykerPlugins as vitestPlugins } from "@stryker-mutator/vitest-runner";
 import { learn, leaveUnfinished, mutantName, type Outcome, remembered, TESTS } from "./memory.ts";
+import { firstToNotice, UNREACHED } from "./notice.ts";
 import { fileOf, isTimed, likeliestFirst, noticedBefore, type Timed, timeOf } from "./order.ts";
 import { inputsOf, isOnChangedLine, readScope, stillCovers } from "./scope.ts";
 
@@ -49,8 +50,6 @@ const DEADLINE = Number(process.env.MUTATION_DEADLINE ?? Infinity);
 
 const RUN = process.env.MUTATION_RUN ?? "";
 
-const UNREACHED: MutantRunResult = { status: MutantRunStatus.Error, errorMessage: "Unfinished: the run stopped before this mutant." };
-
 const resultOf = (noticedBy: string): MutantRunResult =>
   noticedBy.endsWith("#") ? { status: MutantRunStatus.Timeout, reason: "As before" } : { status: MutantRunStatus.Killed, killedBy: [noticedBy], failureMessage: "As before", nrOfTests: 0 };
 
@@ -72,11 +71,6 @@ const heldBy = (thread: Worker): Promise<number> =>
     ({ used_heap_size: heap, external_memory: outside }) => heap + outside,
     () => 0,
   );
-
-interface Noticed {
-  result: MutantRunResult;
-  noticedBy?: string;
-}
 
 /** Runs the tests of a mutant one file at a time, the likeliest to notice it first, and stops at the first that does. */
 class LikeliestTestFirst implements TestRunner {
@@ -117,12 +111,13 @@ class LikeliestTestFirst implements TestRunner {
       learn(before);
       return resultOf(before.noticedBy);
     }
-    if (Date.now() > DEADLINE) {
-      leaveUnfinished();
-      return UNREACHED;
-    }
     const started = performance.now();
-    const { result, noticedBy } = await this.#firstToNotice(options, this.#batches(options, { source, mutant }));
+    const trial = { run: (batch: Timed[]) => this.#runUnlessEndless(options, batch), isOver: () => Date.now() > DEADLINE };
+    const { result, noticedBy } = await firstToNotice(this.#batches(options, { source, mutant }), trial);
+    if (result === UNREACHED) {
+      leaveUnfinished();
+      return result;
+    }
     const noticed = noticedBy === undefined ? {} : { noticedBy, inputs: this.#inputsOf(options, noticedBy) };
     const outcome: Outcome = { source, mutant, ms: Math.round(performance.now() - started), run: RUN, ...noticed };
     learn(outcome);
@@ -162,16 +157,6 @@ class LikeliestTestFirst implements TestRunner {
     const tests = testFilter === undefined ? this.#tests : this.#tests.filter(({ id }) => wanted.has(id));
     const here = this.#outcomes.filter((outcome) => outcome.source === source);
     return [...noticedBefore(tests, here.filter((outcome) => outcome.mutant === mutant)), ...likeliestFirst(tests, here)];
-  }
-
-  /** A file that cannot be loaded stops nothing: Stryker leaves such a mutant out of its score, so a test that fails is looked for in the other files. */
-  async #firstToNotice(options: MutantRunOptions, [batch = [], ...rest]: Timed[][]): Promise<Noticed> {
-    const result = await this.#runUnlessEndless(options, batch);
-    if (result.status === MutantRunStatus.Killed) return { result, noticedBy: String(result.killedBy[0]) };
-    if (result.status === MutantRunStatus.Timeout) return { result, noticedBy: `${fileOf(String(batch[0]?.id))}#` };
-    if (rest.length === 0) return { result };
-    const later = await this.#firstToNotice(options, rest);
-    return later.result.status === MutantRunStatus.Survived ? { result } : later;
   }
 
   async #runUnlessEndless(options: MutantRunOptions, batch: Timed[]): Promise<MutantRunResult> {
