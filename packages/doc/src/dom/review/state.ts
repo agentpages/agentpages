@@ -23,7 +23,7 @@ export interface Reviewing {
   suggesting?: Author | undefined;
 }
 
-export const REVIEW: PluginKey<Reviewing> = new PluginKey("review");
+export const REVIEW: PluginKey<Reviewing> = new PluginKey();
 
 export const reviewOf = (state: EditorState): Reviewing => REVIEW.getState(state) ?? {};
 

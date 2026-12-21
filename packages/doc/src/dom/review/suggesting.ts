@@ -43,5 +43,5 @@ export const reviewed = (was: EditorState, { asked, random }: { asked: Transacti
   if (author !== undefined) return suggested(was, { asked, author, random });
   const { storedMarks } = asked;
   settled(asked);
-  return storedMarks === null ? asked : asked.setStoredMarks(storedMarks);
+  return asked.setStoredMarks(storedMarks);
 };
