@@ -49,6 +49,22 @@ test.each(LIES)("[PROSE-26] an update that says %s is refused, and the document 
   expect(blocksOf(document)).toStrictEqual(["words"]);
 });
 
+test("[PROSE-19] a block that one change takes out, puts back under another name and then names as it was is written again of the one it was", () => {
+  const document = writtenAs("one\n\ntwo");
+  const first = idAt(docFrom(proseModel.state(document)).getText(TEXT), 0);
+  const update = doneBy(document, (text) => {
+    const edit = new Transform(schema.node("doc", null, blocksIn(text)));
+    const one = edit.doc.child(0);
+    edit.delete(0, one.nodeSize);
+    const end = edit.doc.content.size;
+    writeEdit(text, edit.insert(end, one.type.create({ ...one.attrs, id: "other" }, one.content)).setNodeAttribute(end, "id", one.attrs.id));
+  });
+  mergedInto(document, update);
+
+  expect(blocksOf(document)).toStrictEqual(["two", "one"]);
+  expect([...againOf(docFrom(proseModel.state(document))).values()]).toContain(`3.${keyOf(first)}`);
+});
+
 test("[PROSE-26] what is said of letters written again is said once: an update that changes or deletes it is refused", () => {
   const document = writtenAs("words");
   mergedInto(document, saying([document, "w"], ({ own, other }) => [keyOf(own), `1.${keyOf(other)}`]));
