@@ -73,10 +73,10 @@ interface Putting extends Omit<TextWrite, "act"> {
 }
 
 /** A write of some letters that answers them with their spans, and also says which they are written again for, if they are. */
-const saying = (text: Y.Text, [{ covers, act, ...write }, original, length]: [Putting, Y.ID | undefined, number]): TextWrite => {
+const saying = (text: Y.Text, [{ covers, act, ...write }, original]: [Putting, Y.ID | undefined]): TextWrite => {
   const yjs = yjsOf(text);
   if (original === undefined) return { ...write, act: () => [{ ids: writtenBy(yjs, act), covers }] };
-  return { ...write, bytes: write.bytes + ENTRY, act: () => [{ ids: writtenAgain(yjs, [act, { length, original }]), covers }] };
+  return { ...write, bytes: write.bytes + ENTRY, act: () => [{ ids: writtenAgain(yjs, [act, original]), covers }] };
 };
 
 const spanInserted = (text: Y.Text, span: Span): TextWrite => {
@@ -86,7 +86,7 @@ const spanInserted = (text: Y.Text, span: Span): TextWrite => {
     if (typeof letters === "string") text.insert(at, letters, attributes);
     else text.insertEmbed(at, embedOf(letters), attributes);
   };
-  return saying(text, [{ bytes: bytesOfSpan(span), covers: spansOn(marks), act }, span.again, widthOf(letters)]);
+  return saying(text, [{ bytes: bytesOfSpan(span), covers: spansOn(marks), act }, span.again]);
 };
 
 const spanOf = ([at, token]: [number, Token]): Span[] => ("letter" in token ? [{ at, letters: token.letter, marks: token.marks, again: token.again }] : []);
@@ -109,7 +109,7 @@ export const weightOfAll = (tokens: readonly Token[]): number =>
 const markerInserted = (text: Y.Text, [at, token]: [number, Token]): TextWrite[] => {
   if (!("node" in token)) return [];
   const { node, again } = token;
-  return [saying(text, [{ bytes: bytesOfSpanned(node), uncut: uncutOf(node), covers: coversOf(node), act: () => { text.insertEmbed(at, new Y.Map(entriesOf(node))); } }, again, 1])];
+  return [saying(text, [{ bytes: bytesOfSpanned(node), uncut: uncutOf(node), covers: coversOf(node), act: () => { text.insertEmbed(at, new Y.Map(entriesOf(node))); } }, again])];
 };
 
 /** Inserts the marker of a block and then its letters before it, so that no letter is ever without a block. */

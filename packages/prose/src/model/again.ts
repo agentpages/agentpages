@@ -163,11 +163,11 @@ export const writtenBy = (yjs: Y.Doc, write: () => void): Y.ID[] => {
   return writtenSince(yjs, since);
 };
 
-/** Writes letters, says at once which they are written again for, and answers them. */
-export const writtenAgain = (yjs: Y.Doc, [write, { length, original }]: [() => void, { length: number; original: Y.ID }]): Y.ID[] => {
+/** Writes letters, says at once which they are written again for, the first of them for one and so on, and answers them. */
+export const writtenAgain = (yjs: Y.Doc, [write, original]: [() => void, Y.ID]): Y.ID[] => {
   const ids = writtenBy(yjs, write);
-  const [first] = ids;
-  if (first !== undefined) entryOf(yjs, { by: first.client, copy: first.clock, length, client: original.client, clock: original.clock }).act();
+  const copies = ids.map((now, at) => ({ now, was: Y.createID(original.client, original.clock + at) }));
+  for (const again of runsOf(copies)) entryOf(yjs, again).act();
   return ids;
 };
 
