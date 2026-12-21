@@ -18,11 +18,16 @@ type Reader = (id: Y.ID) => string | null;
 
 const MARKER = "marker";
 
+/** What an update or a document holds from a clock on, with nothing in it where that is forgotten or skipped. */
+interface Struct {
+  id: Y.ID;
+  content?: Y.Item["content"];
+}
+
 /** What a letter, an atom or a marker reads that a struct holds. */
-const readOf = (struct: Y.Item | Y.GC | Y.Skip | undefined, { clock }: Y.ID): string | null => {
-  if (!(struct instanceof Y.Item)) return null;
-  if (struct.content instanceof Y.ContentType) return MARKER;
-  const letter = letterOf(struct.content, clock - struct.id.clock);
+const readOf = ({ id, content }: Struct, { clock }: Y.ID): string | null => {
+  if (content instanceof Y.ContentType) return MARKER;
+  const letter = letterOf(content, clock - id.clock);
   return letter === HALF ? null : letter;
 };
 

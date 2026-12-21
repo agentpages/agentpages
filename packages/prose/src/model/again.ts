@@ -67,7 +67,7 @@ export interface Letter {
 const isChipEmbed = (embed: object): embed is { kind: ChipName } => "kind" in embed && CHIPS.some((chip) => chip === embed.kind);
 
 /** What a letter reads, or an atom says. A chip says only its kind: it stays the same whatever it points to now. */
-export const letterOf = (content: Y.Item["content"], offset: number): string | null => {
+export const letterOf = (content: Y.Item["content"] | undefined, offset: number): string | null => {
   if (content instanceof Y.ContentString) return content.str.charAt(offset);
   return content instanceof Y.ContentEmbed ? JSON.stringify(isChipEmbed(content.embed) ? content.embed.kind : content.embed) : null;
 };
