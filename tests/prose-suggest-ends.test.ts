@@ -44,9 +44,9 @@ test("[PROSE-36] a cell that a change puts in another place of its row keeps the
 
 test("[PROSE-36] a row that a change moves to another table keeps the suggestions on it", () => {
   const moving = schema.node("row", { id: "r1", spans: BEN }, [cell("c0", "b0")]);
-  const tables = [schema.node("table", { id: "t0" }, [schema.node("row", { id: "r0" }, [cell("c0", "a0")]), moving]), schema.node("table", { id: "t1" }, [schema.node("row", { id: "r2" }, [cell("c0", "c2")])])];
-  const edit = new Transform(schema.node("doc", null, tables));
-  edit.insert(tables[0].nodeSize + 1, moving).delete(1 + tables[0].child(0).nodeSize, tables[0].nodeSize - 1);
+  const first = schema.node("table", { id: "t0" }, [schema.node("row", { id: "r0" }, [cell("c0", "a0")]), moving]);
+  const edit = new Transform(schema.node("doc", null, [first, schema.node("table", { id: "t1" }, [schema.node("row", { id: "r2" }, [cell("c0", "c2")])])]));
+  edit.insert(first.nodeSize + 1, moving).delete(1 + first.child(0).nodeSize, first.nodeSize - 1);
   settled(edit);
 
   expect([edit.doc.textContent, coversIn(edit.doc.child(1).child(0)).length]).toStrictEqual(["a0b0c2", 1]);
