@@ -65,6 +65,20 @@ test("[PROSE-19] a block that one change takes out, puts back under another name
   expect([...againOf(docFrom(proseModel.state(document))).values()]).toContain(`3.${keyOf(first)}`);
 });
 
+test("[PROSE-19] a block that the change which moves it gives its id to another as well is written again of the one it was", () => {
+  const document = writtenAs("one\n\ntwo\n\nthree");
+  const second = idAt(docFrom(proseModel.state(document)).getText(TEXT), 4);
+  const update = doneBy(document, (text) => {
+    const edit = new Transform(schema.node("doc", null, blocksIn(text)));
+    const [one, two] = [edit.doc.child(0), edit.doc.child(1)];
+    edit.setNodeAttribute(0, "id", two.attrs.id).delete(one.nodeSize, one.nodeSize + two.nodeSize);
+    writeEdit(text, edit.insert(edit.doc.content.size, two));
+  });
+  mergedInto(document, update);
+
+  expect([...againOf(docFrom(proseModel.state(document))).values()]).toContain(`3.${keyOf(second)}`);
+});
+
 test("[PROSE-26] what is said of letters written again is said once: an update that changes or deletes it is refused", () => {
   const document = writtenAs("words");
   mergedInto(document, saying([document, "w"], ({ own, other }) => [keyOf(own), `1.${keyOf(other)}`]));
