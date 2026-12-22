@@ -8,8 +8,11 @@ import { randomIn, recorded, textOf, writing } from "./fold.js";
 import { decisionTooLarge, tooLargeFor } from "./large.js";
 import { editWritten } from "./making.js";
 
-/** A refusal of the model, as a verdict. */
-export const refusedWith = (refusal: ProseRefusal): LiveVerdict<never> => ({ ok: false, refusal });
+const refusedWith = (refusal: ProseRefusal): LiveVerdict<never> => ({ ok: false, refusal });
+
+/** What a result makes, as a verdict, or the refusal it is. */
+export const verdictOf = <T extends object, U>(result: T | { refusal: ProseRefusal }, make: (made: T) => U): LiveVerdict<U> =>
+  "refusal" in result ? refusedWith(result.refusal) : { ok: true, value: make(result) };
 
 /** What an agent changes of a document, or the thread that someone starts on it. */
 export const editOf: LiveModel["edit"] = (document, { edit: asked, by, maxUpdateBytes }) => {
