@@ -11,8 +11,8 @@ interface Placed {
   parent: Node;
 }
 
-/** How something came into a document: typed among what was there, as a block of its own, or from another place. */
-type Coming = "typed" | "new" | "moved";
+/** How something that a step put in whole came into a document: as a block of its own, or from another place. Letters typed among what was there came neither way. */
+type Coming = "new" | "moved" | undefined;
 
 /** What a step put into a document. */
 interface Arrival extends LetterRange {
@@ -62,9 +62,8 @@ const endSettled = (edit: Transform, { pos, ending, isNew }: { pos: number; endi
   setCovers(edit, [pos, [...(isNew ? [] : covers.filter((cover) => !isComingOrGoing(cover))), ...ending]]);
 };
 
-/** How something came: as a whole, if the step put it in whole, or else typed among what was there. */
 const comingOf = (placed: Placed, { from, to, isKnown }: Arrival): Coming => {
-  if (placed.pos < from || placed.pos + placed.node.nodeSize > to) return "typed";
+  if (placed.pos < from || placed.pos + placed.node.nodeSize > to) return undefined;
   return isKnown(placed) ? "moved" : "new";
 };
 
