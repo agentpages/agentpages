@@ -63,7 +63,6 @@ export const reviewBar = (identify: Identify | undefined): Plugin =>
     view: (view) => {
       const bar = barOf(view, identify);
       view.dom.before(bar.element);
-      bar.update();
       return { update: bar.update, destroy: () => { bar.element.remove(); } };
     },
   });
