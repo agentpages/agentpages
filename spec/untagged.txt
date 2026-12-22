@@ -8,3 +8,4 @@ tests/dom/doc-rules.test.ts
 tests/dom/doc-view.test.ts
 tests/mutation-deadline.test.ts
 tests/mutation-plan.test.ts
+tests/mutation-resume.test.ts

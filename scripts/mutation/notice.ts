@@ -15,10 +15,11 @@ export interface Trial {
 }
 
 /**
- * Runs the batches in order and stops at the first that notices the mutant. Out of time, it stops before the next batch with {@link UNREACHED}.
+ * Runs the batches in order and stops at the first that notices the mutant. Out of time, it stops before the next batch with {@link UNREACHED}. With no batch, the mutant survives.
  * A file that cannot be loaded stops nothing: Stryker leaves such a mutant out of its score, so a test that fails is looked for in the other files.
  */
-export const firstToNotice = async ([batch = [], ...rest]: Timed[][], trial: Trial): Promise<Noticed> => {
+export const firstToNotice = async ([batch, ...rest]: Timed[][], trial: Trial): Promise<Noticed> => {
+  if (batch === undefined) return { result: { status: MutantRunStatus.Survived, nrOfTests: 0 } };
   if (trial.isOver()) return { result: UNREACHED };
   const result = await trial.run(batch);
   if (result.status === MutantRunStatus.Killed) return { result, noticedBy: String(result.killedBy[0]) };
