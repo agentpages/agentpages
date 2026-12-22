@@ -1,9 +1,7 @@
 import { schema } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import { editing, type Editor, mounted, reset } from "../support/doc-editor.ts";
-import { suggestedBy, suggestedByAgent } from "../support/suggesting.ts";
-
-const ANN = { get: () => Promise.resolve({ ok: true as const, value: { id: "v1", name: "Ann" } }) };
+import { ANN, suggestedBy, suggestedByAgent } from "../support/suggesting.ts";
 
 const barIn = ({ element }: Editor): HTMLElement => {
   const bar = element.querySelector<HTMLElement>("[role=toolbar][aria-label=Review]");

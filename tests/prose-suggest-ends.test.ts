@@ -1,7 +1,7 @@
-import { coversIn, schema, settled } from "@agentpages/prose";
-import type { Node } from "prosemirror-model";
-import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
+import { Transform } from "prosemirror-transform";
+import type { Node } from "prosemirror-model";
+import { coversIn, schema, settled } from "@agentpages/prose";
 
 const BEN = [{ kind: "ins", fields: { s: "bbbbb", by: "v-ben", name: null } }];
 

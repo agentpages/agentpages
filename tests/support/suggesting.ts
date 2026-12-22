@@ -7,7 +7,8 @@ import { editingMarkdown } from "./doc-tables.ts";
 import { counting } from "./prose.ts";
 import { docOf } from "./suggested.ts";
 
-const ANN = { get: () => Promise.resolve({ ok: true as const, value: { id: "v1", name: "Ann" } }) };
+/** A host that says the person is Ann. */
+export const ANN = { get: () => Promise.resolve({ ok: true as const, value: { id: "v1", name: "Ann" } }) };
 
 /** An editor of some Markdown, whose person suggests. */
 export const suggesting = async (markdown: string): Promise<Editor> => {
