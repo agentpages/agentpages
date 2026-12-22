@@ -62,8 +62,9 @@ const endSettled = (edit: Transform, { pos, ending, isNew }: { pos: number; endi
   setCovers(edit, [pos, [...(isNew ? [] : covers.filter((cover) => !isComingOrGoing(cover))), ...ending]]);
 };
 
-const comingOf = (placed: Placed, [{ from, to, isKnown }, around]: [Arrival, Coming]): Coming => {
-  if (placed.pos < from || placed.pos + placed.node.nodeSize > to) return around;
+/** How something came: as a whole, if the step put it in whole, or else typed among what was there. */
+const comingOf = (placed: Placed, { from, to, isKnown }: Arrival): Coming => {
+  if (placed.pos < from || placed.pos + placed.node.nodeSize > to) return "typed";
   return isKnown(placed) ? "moved" : "new";
 };
 
@@ -75,19 +76,24 @@ const markerSettled = ({ edit, from, placeOf, mine }: Arrival, { node, pos, comi
   else if (node.isTextblock && pos < from) endSettled(edit, { pos: at, ending: mine, isNew: false });
 };
 
-/** Settles what a step put into a node, which it may have ended in two. */
-const insideSettled = (parent: Node, { start, arrival, around }: { start: number; arrival: Arrival; around: Coming }): void => {
+/** The textblock that letters at a position are in. Only a cell is told by what holds it, so the document stands for that. */
+const blockAt = (doc: Node, pos: number): Placed => {
+  const $pos = doc.resolve(pos);
+  return { node: $pos.parent, pos: $pos.before(), parent: doc };
+};
+
+/** Settles letters as their block came. */
+const inlineSettled = (arrival: Arrival, { node, pos, now }: { node: Node; pos: number; now: Node }): void => {
   const { from, to, rangeOf } = arrival;
-  parent.forEach((node, offset) => {
-    const [pos, end] = [start + offset, start + offset + node.nodeSize];
-    if (end <= from || pos >= to) return;
-    if (node.isInline) {
-      if (around !== "moved") lettersSettled(arrival, { ...rangeOf({ from: Math.max(from, pos), to: Math.min(to, end) }), coming: around });
-      return;
-    }
-    const coming = comingOf({ node, pos, parent }, [arrival, around]);
-    markerSettled(arrival, { node, pos, coming });
-    insideSettled(node, { start: pos + 1, arrival, around: coming });
+  const around = comingOf(blockAt(now, pos), arrival);
+  if (around !== "moved") lettersSettled(arrival, { ...rangeOf({ from: Math.max(from, pos), to: Math.min(to, pos + node.nodeSize) }), coming: around });
+};
+
+/** Settles what a step put into a document, which it may have ended in two. */
+const insideSettled = (now: Node, arrival: Arrival): void => {
+  now.nodesBetween(arrival.from, arrival.to, (...[node, pos, parent]) => {
+    if (node.isInline) inlineSettled(arrival, { node, pos, now });
+    else markerSettled(arrival, { node, pos, coming: comingOf({ node, pos, parent: parent ?? now }, arrival) });
   });
 };
 
@@ -115,7 +121,7 @@ export const stepSettled = (edit: Transform, { at, mine }: { at: number; mine: S
   const [known, left] = [keysIn(edit.before), keysIn(edit.doc)];
   const isKnown = (placed: Placed): boolean => nameOf(placed.node) !== null && (known.get(keyOf(placed)) ?? 0) >= Math.max(1, left.get(keyOf(placed)) ?? 0);
   const [last, end] = [textAt(was, step.to), textAt(now, range.to)];
-  insideSettled(now, { start: 0, arrival: { ...range, edit, placeOf, rangeOf, isKnown, mine }, around: "typed" });
+  insideSettled(now, { ...range, edit, placeOf, rangeOf, isKnown, mine });
   const pos = end === undefined ? undefined : placeOf(end.node, end.pos);
   if (last !== undefined && end !== undefined && pos !== undefined) endSettled(edit, { pos, ending: coversOf(last.node).filter(isComingOrGoing), isNew: !known.has(keyOf({ ...end, parent: now })) });
 };
