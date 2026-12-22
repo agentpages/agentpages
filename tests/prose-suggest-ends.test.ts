@@ -25,8 +25,13 @@ test("[PROSE-36] letters typed in a cell leave the suggestion on its table", () 
   expect([edit.doc.textContent, coversIn(edit.doc.child(0)).length]).toStrictEqual(["axabb", 1]);
 });
 
-test("[PROSE-36] a block split in two ends as it did: the suggestion on its end goes with the second", () => {
-  const edit = new Transform(schema.node("doc", null, [block("a0", "one two")])).split(4);
+const plain = (id: string, text: string): Node => schema.node("textblock", { id }, [schema.text(text)]);
+
+test.each([
+  ["a block split in two ends as it did: the suggestion on its end goes with the second", () => new Transform(schema.node("doc", null, [block("a0", "one two")])).split(4)],
+  ["a block that one step puts in and a later one takes out leaves the suggestions on the block after it", () => new Transform(schema.node("doc", null, [plain("a0", "one"), block("a1", "two")])).insert(5, plain("x0", "new")).delete(5, 10)],
+])("[PROSE-36] %s", (_, made) => {
+  const edit = made();
   settled(edit);
 
   expect(edit.doc.children.map((node) => coversIn(node).length)).toStrictEqual([0, 1]);
@@ -67,12 +72,4 @@ test("[PROSE-36] what a change pastes at the end of a block takes the suggestion
   settled(edit);
 
   expect(edit.doc.children.map((node) => [node.textContent, node.children.filter(({ marks }) => marks.length > 0).length])).toStrictEqual([["onexy", 0], ["two", 0], ["zzhree", 0]]);
-});
-
-test("[PROSE-36] a block that one step puts in and a later one takes out leaves the suggestions on the block after it", () => {
-  const edit = new Transform(schema.node("doc", null, [schema.node("textblock", { id: "a0" }, [schema.text("one")]), block("a1", "two")]));
-  edit.insert(5, schema.node("textblock", { id: "x0" }, [schema.text("new")])).delete(5, 10);
-  settled(edit);
-
-  expect(edit.doc.children.map((node) => coversIn(node).length)).toStrictEqual([0, 1]);
 });
