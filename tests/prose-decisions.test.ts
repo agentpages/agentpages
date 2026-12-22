@@ -246,3 +246,22 @@ test.each([["accept", false], ["reject", true]] as const)("[PROSE-38] an agent's
 
   expect(mergedInto(document, person)?.notices).toStrictEqual(["Someone else had decided the other way on a suggestion first, and that decision stands."]);
 });
+
+/** What an editor sends that moves the second of three blocks to the end and types "x" after its words. */
+const movedLastAndTyped = (document: Kept): Uint8Array =>
+  doneBy(document, (text) => {
+    const edit = docOf(text);
+    const [one, moved] = [edit.doc.child(0), edit.doc.child(1)];
+    edit.delete(one.nodeSize, one.nodeSize + moved.nodeSize).insert(edit.doc.content.size, moved);
+    writeEdit(text, edit.insert(edit.doc.content.size - 1, schema.text("x")));
+  });
+
+test("[PROSE-38] [PROSE-27] a rejection takes away a proposed block that someone moved meanwhile, and what they typed in it gets a named block of its own", () => {
+  const document = suggested(([first = ""]) => ({ op: "insert", at: { blocks: [first] }, side: "after", content: { markdown: "New line" } }));
+  const rejecting = deciding(document, false);
+  mergedInto(document, movedLastAndTyped(document));
+
+  expect(mergedInto(document, rejecting)?.notices).toStrictEqual(['Words that no block of text held were given a paragraph: "x"']);
+  expect(blocksOf(document).slice(-1)).toStrictEqual(["x"]);
+  expect(new Set(idsOf(document)).size).toBe(blocksOf(document).length);
+});

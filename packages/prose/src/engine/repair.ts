@@ -4,7 +4,7 @@ import type * as Y from "yjs";
 import { onceEach } from "../model/copies.js";
 import { type Housed, housedAgain } from "../model/homes.js";
 import type { Merged } from "./arrived.js";
-import { areClaims, claimsSettled } from "./claims.js";
+import { claimsSettled } from "./claims.js";
 import { randomIn, textOf, writing } from "./fold.js";
 import { mended } from "./mended.js";
 import { restoreWritten } from "./restored.js";
@@ -27,7 +27,7 @@ export const repaired = (yjs: Y.Doc, { document, merged: { blocks, isNew, claims
     () => {
       const told = claimsSettled(yjs, claims);
       const isCut = onceEach(textOf(yjs));
-      const notices = isCut || blocks || areClaims(claims) ? told.concat(mended(yjs, { random: randomIn(yjs, document), isNew })) : told;
+      const notices = isCut || blocks || claims.isOutlived ? told.concat(mended(yjs, { random: randomIn(yjs, document), isNew })) : told;
       housedAgain(textOf(yjs), housed);
       return notices;
     },
