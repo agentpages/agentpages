@@ -5,6 +5,7 @@ import { edit } from "../edit/edit.js";
 import { schema } from "../model/schema.js";
 import { checked } from "./checked.js";
 import { randomFrom } from "./digest.js";
+import { refusedWith } from "./editing.js";
 import { unwritten } from "./fold.js";
 import { editWritten } from "./making.js";
 
@@ -19,7 +20,7 @@ const tabOf = (markdown: string, losses: readonly string[]): LiveVerdict<LiveImp
   const editing = checked(DocEditingSchema, { ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown } }], names: NO_NAMES });
   if (!editing.ok) return editing;
   const result = edit(schema.node("doc"), { ...editing.value, random, by: AGENT });
-  if ("refusal" in result) return { ok: false, refusal: result.refusal };
+  if ("refusal" in result) return refusedWith(result.refusal);
   const yjs = unwritten();
   yjs.clientID = Math.floor(random() * 2 ** 31);
   editWritten(yjs, result);

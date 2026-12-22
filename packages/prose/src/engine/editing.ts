@@ -8,7 +8,8 @@ import { randomIn, recorded, textOf, writing } from "./fold.js";
 import { decisionTooLarge, tooLargeFor } from "./large.js";
 import { editWritten } from "./making.js";
 
-const refusedWith = (refusal: ProseRefusal): LiveVerdict<never> => ({ ok: false, refusal });
+/** A refusal of the model, as a verdict. */
+export const refusedWith = (refusal: ProseRefusal): LiveVerdict<never> => ({ ok: false, refusal });
 
 /** What an agent changes of a document, or the thread that someone starts on it. */
 export const editOf: LiveModel["edit"] = (document, { edit: asked, by, maxUpdateBytes }) => {
