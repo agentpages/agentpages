@@ -2,11 +2,14 @@ import { Fragment, Mark, type Node } from "prosemirror-model";
 import type { Transaction } from "prosemirror-state";
 import { ReplaceStep } from "prosemirror-transform";
 
+/** Whether two fragments differ: then both ends of what differs are found. */
+const isFound = <A, B>(found: [A | null, B | null]): found is [A, B] => !found.includes(null);
+
 /** Replaces what differs between what is at a position of the editor and what a node holds. */
 export const contentReplaced = (tr: Transaction, [from, was, now]: [number, Fragment, Node]): void => {
-  const start = was.findDiffStart(now.content);
-  const end = was.findDiffEnd(now.content);
-  if (start === null || end === null) return;
+  const found: [number | null, { a: number; b: number } | null] = [was.findDiffStart(now.content), was.findDiffEnd(now.content)];
+  if (!isFound(found)) return;
+  const [start, end] = found;
   const overlap = Math.max(0, start - Math.min(end.a, end.b));
   tr.step(new ReplaceStep(from + start, from + end.a + overlap, now.slice(start, end.b + overlap)));
 };
@@ -24,8 +27,8 @@ export const wordsReplaced = (tr: Transaction, [from, was, now]: [number, Fragme
   contentReplaced(tr, [from, unmarked(was), now.copy(unmarked(now.content))]);
   now.forEach((node, offset) => {
     const [start, end] = [from + offset, from + offset + node.nodeSize];
-    const isOther: boolean[] = [];
-    tr.doc.nodesBetween(start, end, ({ isInline, marks }) => { isOther.push(isInline && !Mark.sameSet(marks, node.marks)); });
-    if (isOther.includes(true)) remarked(tr, [start, end, node.marks]);
+    const isOther = new Set<boolean>();
+    tr.doc.nodesBetween(start, end, ({ isInline, marks }) => { isOther.add(isInline && !Mark.sameSet(marks, node.marks)); });
+    if (isOther.has(true)) remarked(tr, [start, end, node.marks]);
   });
 };

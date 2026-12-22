@@ -1,9 +1,11 @@
+import { spansOf, yjsOf } from "@agentpages/prose";
 import type { ViewThreads } from "@agentpages/protocol";
 import { afterEach, expect, test, vi } from "vitest";
+import type * as Y from "yjs";
 import { commentIn, commentOnAt } from "../support/body.ts";
 import { posOf } from "../support/doc-caret.ts";
 import { clickAfter, clickWords } from "../support/doc-clicks.ts";
-import { answered, editing, type Editor, mounted, others, press, reset } from "../support/doc-editor.ts";
+import { answered, editing, type Editor, mounted, others, press, reset, spansOf as styled, type } from "../support/doc-editor.ts";
 import { editingMarkdown } from "../support/doc-tables.ts";
 import { hostThreads } from "../support/host-threads.ts";
 
@@ -130,4 +132,19 @@ test("[VIEW-11] the keys to comment do nothing with only a caret in words", asyn
   await answered(editor);
 
   expect([handled, host.composed]).toStrictEqual([false, []]);
+});
+
+/** Says again everything a map says. */
+const saidAgain = (map: Y.Map<unknown>): void => {
+  for (const [key, value] of map.entries()) map.set(key, value);
+};
+
+test("[DOC-56] a style the person chose to type with stays chosen when others say again what is said of the letters", async () => {
+  const editor = editing(["We ship|", "Later"]);
+  others(editor, (body) => { commentIn(body, ["t1", 10, 15]); });
+  press(editor, "Ctrl-b");
+  others(editor, (body) => { saidAgain(spansOf(yjsOf(body))); });
+  await type(editor, "x");
+
+  expect(styled(editor, 0)).toStrictEqual([["We ship"], ["x", "bold"]]);
 });
