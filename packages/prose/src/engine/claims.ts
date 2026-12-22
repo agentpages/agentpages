@@ -43,6 +43,8 @@ export const forgedIn = ({ astray }: FalseClaims): LiveRefusal | undefined =>
     .filter(({ isRestated }) => !isRestated)
     .map(({ span: { kind, fields } }): LiveRefusal => ({ error: "InvalidParams", code: "not_author", message: `The update adds \`${kind}\` to suggestion ${String(fields.s)} in the name of someone else.` }))[0];
 
+export const areClaims = ({ contest, astray, unproven, isOutlived }: FalseClaims): boolean => isOutlived || contest.opposed.length + astray.length + unproven.length > 0;
+
 /** Takes back what does not hold, and says what of it the person should know. */
 export const claimsSettled = (yjs: Y.Doc, { contest, astray, unproven, isOutlived }: FalseClaims): string[] => {
   const told = contestSettled(textOf(yjs), contest);

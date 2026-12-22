@@ -59,12 +59,13 @@ const without = (some: readonly HeldPiece[], others: readonly HeldPiece[]): Held
  * step takes out and puts in again what it leaves as it is, and a piece can stand twice between two steps: what goes
  * once more than it comes is gone. Two blocks may have one id until the Store, or the same change, gives one another.
  */
-const pairedIn = ({ gone, come }: Moves): [HeldPiece, HeldPiece][] => {
+const pairedIn = ({ gone, come, since }: Moves): [HeldPiece, HeldPiece][] => {
   const [left, named] = [finding(without(gone.toReversed(), come).toReversed(), ({ piece }) => piece.key), finding(come, markerOf)];
-  return without(come, gone).flatMap((now): [HeldPiece, HeldPiece][] => {
-    const was = named(markerOf(now)).map(({ piece }) => left(piece.key)).find(({ length }) => length > 0)?.shift();
-    return was === undefined ? [] : [[was, now]];
-  });
+  return without(come, gone).flatMap((now) =>
+    lastOf(now).filter(isSince(since)).flatMap((id): [HeldPiece, HeldPiece][] => {
+      const was = named(keyOf(id)).map(({ piece }) => left(piece.key)).find(({ length }) => length > 0)?.shift();
+      return was === undefined ? [] : [[was, now]];
+    }));
 };
 
 /** The letters, atoms and markers that a change took out and put in again, which is all Yjs knows of a move or of another day for a date. Those that stay are no copies. */
