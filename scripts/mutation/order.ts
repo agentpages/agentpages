@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Outcome } from "./memory.ts";
 
 export interface Timed {
@@ -42,3 +43,12 @@ export const noticedBefore = (tests: Timed[], outcomes: Outcome[]): Timed[][] =>
     })
     .filter((batch) => batch.length > 0);
 };
+
+/** Names a batch by its file and its tests, so that a later run knows the batch when the order of the batches changed. */
+export const batchName = (batch: Timed[]): string => {
+  const ids = batch.map(({ id }) => id).toSorted();
+  return `${fileOf(String(ids[0]))}#${createHash("sha256").update(JSON.stringify(ids)).digest("base64url").slice(0, 16)}`;
+};
+
+/** The batches left of a mutant, once those it passed in a run that stopped before deciding it are left out. */
+export const notPassed = (batches: Timed[][], passed: Set<string>): Timed[][] => batches.filter((batch) => !passed.has(batchName(batch)));
