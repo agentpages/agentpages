@@ -76,3 +76,11 @@ test("[DOC-69] Escape in the card gives the caret back to the document", () => {
 
   expect(document.activeElement).toBe(editor.view.dom);
 });
+
+test("[DOC-69] the card goes with its editor", () => {
+  const editor = soonByBen();
+  const shown = cardSays();
+  editor.view.destroy();
+
+  expect([shown, document.querySelectorAll("[role=dialog][aria-label=Suggestion]").length]).toStrictEqual(["Ben suggested", 0]);
+});
