@@ -8,7 +8,7 @@ import { isComingOrGoing, markOf } from "./marks.js";
 interface Placed {
   node: Node;
   pos: number;
-  parent: Node | null;
+  parent: Node;
 }
 
 /** How something came into a document: typed among what was there, as a block of its own, or from another place. */
@@ -29,16 +29,19 @@ interface Arrival extends LetterRange {
 const nameOf = ({ attrs }: Node): unknown => attrs.column ?? attrs.id;
 
 /** What a block, a row or a cell is the same by. A block that is written anew can be of another type. */
-const keyOf = ({ node, parent }: Placed): string => (node.type.name === "cell" ? `${String(parent?.attrs.id)} ${String(nameOf(node))}` : String(nameOf(node)));
+const keyOf = ({ node, parent }: Placed): string => (node.type.name === "cell" ? `${String(parent.attrs.id)} ${String(nameOf(node))}` : String(nameOf(node)));
 
 /** What the blocks, rows and cells of a document are the same by, and how many are: two that people made at once can have one name for a moment. */
 const keysIn = (doc: Node): Map<string, number> => {
   const keys = new Map<string, number>();
-  doc.descendants((...[node, pos, parent]) => {
-    const key = keyOf({ node, pos, parent });
-    if (!node.isInline) keys.set(key, (keys.get(key) ?? 0) + 1);
-    return !node.isTextblock;
-  });
+  const count = (parent: Node): void => {
+    parent.forEach((node) => {
+      const key = keyOf({ node, pos: 0, parent });
+      if (!node.isInline) keys.set(key, (keys.get(key) ?? 0) + 1);
+      count(node);
+    });
+  };
+  count(doc);
   return keys;
 };
 
@@ -68,11 +71,11 @@ const comingOf = (placed: Placed, [{ from, to, isKnown }, around]: [Arrival, Com
 };
 
 /** A block that comes whole has the spans of what it comes with. One that the step began the end of ends with them. */
-const markerSettled = ({ edit, from, to, placeOf, mine }: Arrival, { node, pos, coming }: { node: Node; pos: number; coming: Coming }): void => {
+const markerSettled = ({ edit, from, placeOf, mine }: Arrival, { node, pos, coming }: { node: Node; pos: number; coming: Coming }): void => {
   const at = placeOf(node, pos);
   if (at === undefined) return;
   if (coming === "new") setCovers(edit, [at, mine]);
-  else if (node.isTextblock && pos < from && pos + node.nodeSize <= to) endSettled(edit, { pos: at, ending: mine, isNew: false });
+  else if (node.isTextblock && pos < from) endSettled(edit, { pos: at, ending: mine, isNew: false });
 };
 
 /** Settles what a step put into a node, which it may have ended in two. */
@@ -117,7 +120,7 @@ export const stepSettled = (edit: Transform, { at, mine }: { at: number; mine: S
   const [last, end] = [textAt(was, step.to), textAt(now, range.to)];
   insideSettled(now, { start: 0, arrival: { ...range, edit, placeOf, rangeOf, isKnown, mine }, around: "typed" });
   const pos = end === undefined ? undefined : placeOf(end.node, end.pos);
-  if (last !== undefined && end !== undefined && pos !== undefined) endSettled(edit, { pos, ending: coversOf(last.node).filter(isComingOrGoing), isNew: !known.has(keyOf({ ...end, parent: null })) });
+  if (last !== undefined && end !== undefined && pos !== undefined) endSettled(edit, { pos, ending: coversOf(last.node).filter(isComingOrGoing), isNew: !known.has(keyOf({ ...end, parent: now })) });
 };
 
 /**
