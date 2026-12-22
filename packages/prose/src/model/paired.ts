@@ -41,7 +41,9 @@ export const againIn = (pieces: readonly Piece[], { before }: Moves): Token[] =>
   });
 
 /** The marker that a piece ends with, or is. It stays when letters of the piece change, or its name. */
-const markerOf = ({ ids }: HeldPiece): string => ids.slice(-1).map(keyOf).join();
+const lastOf = ({ ids }: HeldPiece): Y.ID[] => ids.slice(-1);
+
+const markerOf = (held: HeldPiece): string => lastOf(held).map(keyOf).join();
 
 /** A piece and its name. */
 const markOf = (held: HeldPiece): string => `${held.piece.key} ${markerOf(held)}`;
@@ -60,7 +62,7 @@ const without = (some: readonly HeldPiece[], others: readonly HeldPiece[]): Held
 const pairedIn = ({ gone, come, since }: Moves): [HeldPiece, HeldPiece][] => {
   const [left, named] = [finding(without(gone.toReversed(), come).toReversed(), ({ piece }) => piece.key), finding(come, markerOf)];
   return without(come, gone).flatMap((now) =>
-    now.ids.slice(-1).filter(isSince(since)).flatMap((id): [HeldPiece, HeldPiece][] => {
+    lastOf(now).filter(isSince(since)).flatMap((id): [HeldPiece, HeldPiece][] => {
       const was = named(keyOf(id)).map(({ piece }) => left(piece.key)).find(({ length }) => length > 0)?.shift();
       return was === undefined ? [] : [[was, now]];
     }));
