@@ -4,7 +4,7 @@ import type { Worker } from "node:worker_threads";
 import { commonTokens, declareFactoryPlugin, type Injector, type PluginContext, PluginKind, tokens } from "@stryker-mutator/api/plugin";
 import { type DryRunOptions, type DryRunResult, DryRunStatus, type ErrorMutantRunResult, type MutantRunOptions, type MutantRunResult, MutantRunStatus, type TestRunner } from "@stryker-mutator/api/test-runner";
 import { strykerPlugins as vitestPlugins } from "@stryker-mutator/vitest-runner";
-import { isPassed, learn, leaveUnfinished, mutantName, type Outcome, type Passed, remembered, TESTS } from "./memory.ts";
+import { isPassed, learn, leaveUnfinished, mutantName, type Outcome, passedOn, type Place, remembered, TESTS } from "./memory.ts";
 import { firstToNotice, UNREACHED } from "./notice.ts";
 import { batchName, fileOf, isTimed, likeliestFirst, noticedBefore, notPassed, type Timed, timeOf } from "./order.ts";
 import { inputsOf, isOnChangedLine, readScope, stillCovers } from "./scope.ts";
@@ -43,12 +43,16 @@ const textOf = ({ fileName, location: { start, end } }: Mutant): string => {
 
 const nameOf = (mutant: Mutant): string => mutantName(mutant.mutatorName, mutant.replacement, textOf(mutant));
 
+const atOf = ({ location: { start } }: Mutant): string => `${start.line + 1}:${start.column}`;
+
 const linesOf = ({ location: { start, end } }: Mutant): [number, number] => [start.line + 1, end.line + 1];
 
 /** When a run stops testing mutants, so that its job ends in time to remember what it decided. */
 const DEADLINE = Number(process.env.MUTATION_DEADLINE ?? Infinity);
 
 const RUN = process.env.MUTATION_RUN ?? "";
+
+const COMMIT = process.env.MUTATION_COMMIT ?? "";
 
 const resultOf = (noticedBy: string): MutantRunResult =>
   noticedBy.endsWith("#") ? { status: MutantRunStatus.Timeout, reason: "As before" } : { status: MutantRunStatus.Killed, killedBy: [noticedBy], failureMessage: "As before", nrOfTests: 0 };
@@ -111,18 +115,17 @@ class LikeliestTestFirst implements TestRunner {
       learn(before);
       return resultOf(before.noticedBy);
     }
-    const passed = this.#stillPassed(options, { source, mutant });
-    passed.forEach(learn);
-    const batches = notPassed(this.#batches(options, { source, mutant }), new Set(passed.map(({ passed: name }) => name)));
-    const started = performance.now();
-    const trial = { run: (batch: Timed[]) => this.#runAndLearnPassed(options, { source, mutant, batch }), isOver: () => Date.now() > DEADLINE };
+    const place = { source, mutant, at: atOf(options.activeMutant), commit: COMMIT };
+    const batches = notPassed(this.#batches(options, { source, mutant }), passedOn(this.#outcomes, place));
+    const unpassedMs: number[] = [];
+    const trial = { run: (batch: Timed[]) => this.#runAndLearnPassed(options, { place, batch, unpassedMs }), isOver: () => Date.now() > DEADLINE };
     const { result, noticedBy } = await firstToNotice(batches, trial);
     if (result === UNREACHED) {
       leaveUnfinished();
       return result;
     }
     const noticed = noticedBy === undefined ? {} : { noticedBy, inputs: this.#inputsOf(options, noticedBy) };
-    const outcome: Outcome = { source, mutant, ms: Math.round(performance.now() - started), run: RUN, ...noticed };
+    const outcome: Outcome = { source, mutant, at: place.at, ms: unpassedMs.reduce((sum, ms) => sum + ms, 0), run: RUN, ...noticed };
     learn(outcome);
     this.#outcomes.push(outcome);
     return result;
@@ -162,17 +165,13 @@ class LikeliestTestFirst implements TestRunner {
     return [...noticedBefore(tests, here.filter((outcome) => outcome.mutant === mutant)), ...likeliestFirst(tests, here)];
   }
 
-  /** The batches a mutant passed in a run that stopped before deciding it, whose source and tests are as they were then. */
-  #stillPassed(options: MutantRunOptions, { source, mutant }: Pick<Outcome, "source" | "mutant">): Passed[] {
-    const passed = this.#outcomes.filter(isPassed).filter((outcome) => outcome.source === source && outcome.mutant === mutant);
-    return passed.filter(({ passed: name, inputs }) => inputs === this.#inputsOf(options, name));
-  }
-
-  async #runAndLearnPassed(options: MutantRunOptions, { source, mutant, batch }: Pick<Outcome, "source" | "mutant"> & { batch: Timed[] }): Promise<MutantRunResult> {
+  /** Runs a batch and learns at once that the mutant passed it, so that a run stopped by the deadline or by Stryker's timeout loses none of that. The time of the other batches is for the decision. */
+  async #runAndLearnPassed(options: MutantRunOptions, { place, batch, unpassedMs }: { place: Place; batch: Timed[]; unpassedMs: number[] }): Promise<MutantRunResult> {
     const started = performance.now();
     const result = await this.#runUnlessEndless(options, batch);
-    const passed = batchName(batch);
-    if (result.status === MutantRunStatus.Survived) learn({ source, mutant, ms: Math.round(performance.now() - started), run: RUN, passed, inputs: this.#inputsOf(options, passed) });
+    const ms = Math.round(performance.now() - started);
+    if (result.status === MutantRunStatus.Survived) learn({ ...place, ms, run: RUN, passed: batchName(batch) });
+    else unpassedMs.push(ms);
     return result;
   }
 

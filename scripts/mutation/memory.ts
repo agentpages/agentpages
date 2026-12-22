@@ -5,7 +5,8 @@ import path from "node:path";
 /**
  * What the tests of one mutant took, and the test that noticed it. A test file that failed as a whole, or never ended, has no name after its `#`.
  * `inputs` names the source and the test files that noticed it as they were then; `run` is the run that tested it.
- * An outcome with `passed` decides nothing: it names a batch of tests, by its file and its tests after the `#`, that ran with a mutant not yet decided and did not notice it.
+ * `at` is the line and column of the mutant, which tells apart mutants of one name.
+ * An outcome with `passed` decides nothing: it names a batch of tests, by its file and its tests after the `#`, that ran on `commit` with a mutant not yet decided and did not notice it.
  */
 export interface Outcome {
   source: string;
@@ -14,7 +15,9 @@ export interface Outcome {
   noticedBy?: string;
   inputs?: string;
   run?: string;
+  at?: string;
   passed?: string;
+  commit?: string;
 }
 
 /** How long one run of Stryker took on the clock, and what the tests of the mutants it tested took. */
@@ -66,24 +69,47 @@ export const learnRun = (run: Run & { id: string }): void => {
 
 const learnedFiles = (): string[] => filesIn(LEARNED).filter((file) => !isOfRuns(file));
 
-export type Passed = Outcome & { passed: string };
+export type Passed = Outcome & { passed: string; at: string; commit: string };
 
-export const isPassed = (outcome: Outcome): outcome is Passed => outcome.passed !== undefined;
+export const isPassed = (outcome: Outcome): outcome is Passed => outcome.passed !== undefined && outcome.at !== undefined && outcome.commit !== undefined;
 
-/** A decided mutant needs no record of the batches it passed: its decision took their time already. */
-const withoutPassedOfDecided = (outcomes: Outcome[]): Outcome[] => {
-  const decided = new Set(outcomes.filter((outcome) => !isPassed(outcome)).map(({ mutant }) => mutant));
-  return outcomes.filter((outcome) => !isPassed(outcome) || !decided.has(outcome.mutant));
+/** Where a mutant was on a commit. */
+export type Place = Pick<Passed, "source" | "mutant" | "at" | "commit">;
+
+const placeOf = ({ source, mutant, at }: Pick<Outcome, "source" | "mutant" | "at">): string => JSON.stringify([source, mutant, at]);
+
+/** The batches that the mutant at a place passed on a commit. A later commit may change what they notice, so they count only for the same one. */
+export const passedOn = (outcomes: Outcome[], here: Place): Set<string> =>
+  new Set(outcomes.filter(isPassed).filter((outcome) => placeOf(outcome) === placeOf(here) && outcome.commit === here.commit).map(({ passed }) => passed));
+
+const onePerBatch = (outcomes: Outcome[]): Outcome[] => [...new Map(outcomes.map((outcome) => [isPassed(outcome) ? JSON.stringify([placeOf(outcome), outcome.commit, outcome.passed]) : outcome, outcome])).values()];
+
+const withPassedTime = (decision: Outcome, passed: Passed[]): Outcome => ({ ...decision, ms: passed.filter((outcome) => placeOf(outcome) === placeOf(decision)).reduce((sum, { ms }) => sum + ms, decision.ms) });
+
+/** Each batch a mutant passed once, and the batches of a decided mutant folded into its decision, which then took their time too. */
+export const settled = (outcomes: Outcome[]): Outcome[] => {
+  const unique = onePerBatch(outcomes);
+  const passed = unique.filter(isPassed);
+  const decided = new Set(unique.filter((outcome) => !isPassed(outcome)).map(placeOf));
+  return unique.filter((outcome) => !isPassed(outcome) || !decided.has(placeOf(outcome))).map((outcome) => (isPassed(outcome) ? outcome : withPassedTime(outcome, passed)));
 };
 
-const forgetPassedOfDecided = (): void => {
+/** What a run that stopped early keeps as it was known: what it did not decide, and the batches passed by a mutant it did not decide. */
+export const unreachedOf = (known: Outcome[], learned: Outcome[]): Outcome[] => {
+  const decisions = learned.filter((outcome) => !isPassed(outcome));
+  const names = new Set(decisions.map(({ mutant }) => mutant));
+  const places = new Set(decisions.map(placeOf));
+  return known.filter((outcome) => (isPassed(outcome) ? !places.has(placeOf(outcome)) : !names.has(outcome.mutant)));
+};
+
+const settle = (): void => {
   learnedFiles().forEach((file) => {
-    writeFileSync(file, withoutPassedOfDecided(outcomesIn(file)).map((outcome) => `${JSON.stringify(outcome)}\n`).join(""));
+    writeFileSync(file, settled(outcomesIn(file)).map((outcome) => `${JSON.stringify(outcome)}\n`).join(""));
   });
 };
 
 /** What this run tested itself, as opposed to what it kept from before. */
-export const testedIn = (run: string): Outcome[] => learnedFiles().flatMap((file) => withoutPassedOfDecided(outcomesIn(file))).filter((outcome) => outcome.run === run);
+export const testedIn = (run: string): Outcome[] => learnedFiles().flatMap(outcomesIn).filter((outcome) => outcome.run === run);
 
 /** Marks the run as stopped before it tested every mutant. */
 export const leaveUnfinished = (): void => {
@@ -94,8 +120,7 @@ export const leaveUnfinished = (): void => {
 const keepUnreached = (): void => {
   learnedFiles().forEach((file) => {
     const known = path.join(KNOWN, path.relative(LEARNED, file));
-    const reached = new Set(outcomesIn(file).map(({ mutant }) => mutant));
-    const unreached = existsSync(known) ? outcomesIn(known).filter(({ mutant }) => !reached.has(mutant)) : [];
+    const unreached = existsSync(known) ? unreachedOf(outcomesIn(known), outcomesIn(file)) : [];
     unreached.forEach((outcome) => {
       appendFileSync(file, `${JSON.stringify(outcome)}\n`);
     });
@@ -116,7 +141,7 @@ export const learning = (run: () => string[]): string[] => {
   const problems = run();
   const isUnfinished = existsSync(UNFINISHED);
   if (isUnfinished) keepUnreached();
-  forgetPassedOfDecided();
+  settle();
   cpSync(LEARNED, KNOWN, { recursive: true });
   return isUnfinished ? [...problems, "Unfinished: the time ran out. What this run decided is remembered, and the next run goes on from there."] : problems;
 };
