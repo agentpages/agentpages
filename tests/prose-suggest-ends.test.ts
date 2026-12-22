@@ -31,3 +31,13 @@ test("[PROSE-36] a block split in two ends as it did: the suggestion on its end 
 
   expect(edit.doc.children.map((node) => coversIn(node).length)).toStrictEqual([0, 1]);
 });
+
+test("[PROSE-36] a cell that a change puts in another place of its row keeps the suggestions on it", () => {
+  const moving = schema.node("cell", { column: "c1", spans: BEN }, [schema.node("textblock", { id: "x0" }, [schema.text("xy")])]);
+  const row = schema.node("row", { id: "r0" }, [cell("c0", "a0"), moving]);
+  const edit = new Transform(schema.node("doc", null, [schema.node("table", { id: "t0" }, [row])]));
+  edit.delete(row.nodeSize - moving.nodeSize, row.nodeSize).insert(2, moving);
+  settled(edit);
+
+  expect([edit.doc.textContent, coversIn(edit.doc.child(0).child(0).child(0)).length]).toStrictEqual(["xya0", 1]);
+});

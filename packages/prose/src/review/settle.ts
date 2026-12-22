@@ -34,14 +34,11 @@ const keyOf = ({ node, parent }: Placed): string => (node.type.name === "cell" ?
 /** What the blocks, rows and cells of a document are the same by, and how many are: two that people made at once can have one name for a moment. */
 const keysIn = (doc: Node): Map<string, number> => {
   const keys = new Map<string, number>();
-  const count = (parent: Node): void => {
-    parent.forEach((node) => {
-      const key = keyOf({ node, pos: 0, parent });
-      if (!node.isInline) keys.set(key, (keys.get(key) ?? 0) + 1);
-      count(node);
-    });
-  };
-  count(doc);
+  doc.descendants((...[node, pos, parent]) => {
+    const key = keyOf({ node, pos, parent: parent ?? doc });
+    keys.set(key, (keys.get(key) ?? 0) + 1);
+    return !node.isTextblock;
+  });
   return keys;
 };
 
