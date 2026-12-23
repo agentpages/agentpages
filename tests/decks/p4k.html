@@ -1,0 +1,163 @@
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#05080c}
+section{position:relative;width:1920px;height:1080px;overflow:hidden;background:#0a0e14;color:#e8edf2;font-family:"Avenir Next","Helvetica Neue",sans-serif;margin-bottom:0}
+.mono{font-family:Menlo,"Courier New",monospace}
+.cond{font-family:"Avenir Next Condensed","DIN Condensed",sans-serif}
+.grid{position:absolute;inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:60px 60px}
+.tag{position:absolute;left:110px;top:70px;font:600 26px Menlo,monospace;letter-spacing:.12em;color:#ffb347;text-transform:uppercase}
+h2{position:absolute;left:110px;top:112px;font:700 64px/1.1 "Avenir Next Condensed","Avenir Next",sans-serif;letter-spacing:-.01em;color:#fff}
+.foot{position:absolute;right:110px;bottom:50px;font:26px Menlo,monospace;color:#5d6b7a}
+.s1 .big{position:absolute;left:110px;top:300px;font:700 230px/0.92 "Avenir Next Condensed","DIN Condensed",sans-serif;letter-spacing:-.02em;color:#fff}
+.s1 .big em{font-style:normal;color:#ffb347}
+.s1 .sub{position:absolute;left:116px;top:790px;font:400 52px "Avenir Next",sans-serif;color:#9fb0c0}
+.s1 .sub b{color:#fff;font-weight:600}
+.s1 .rule{position:absolute;left:116px;top:740px;width:220px;height:8px;background:#ffb347}
+.s4 .code{position:absolute;left:110px;top:250px;width:1000px;height:590px;background:#0f1620;border:2px solid #243242;border-radius:14px;padding:44px 48px;font:500 36px/1.62 Menlo,monospace;color:#c8d4e0;white-space:pre}
+.s4 .code .k{color:#ff7a90}.s4 .code .f{color:#6ad4ff}.s4 .code .hl{background:#ffb34726;display:block;margin:0 -48px;padding:0 48px 0 42px;border-left:6px solid #ffb347}
+.s4 .lessons{position:absolute;left:1200px;top:250px;width:610px}
+.s4 .lesson{margin-bottom:110px}
+.s4 .lesson .n{font:700 30px Menlo,monospace;color:#ffb347}
+.s4 .lesson .t{font:700 54px/1.1 "Avenir Next Condensed","Avenir Next",sans-serif;color:#fff;margin-top:6px}
+.s4 .lesson .d{font:400 30px/1.35 "Avenir Next",sans-serif;color:#8ea0b2;margin-top:8px}
+.cap{position:absolute;left:110px;top:900px;font:26px Menlo,monospace;color:#5d6b7a}
+</style>
+
+<section class="s1">
+<div class="grid"></div>
+<div class="tag">Relay / architecture talk</div>
+<div class="big">Exactly once<br>is <em>a lie</em></div>
+<div class="rule"></div>
+<div class="sub">How Relay delivers <b>2 billion messages a day</b></div>
+<svg style="position:absolute;right:0;top:0" width="520" height="1080" viewBox="0 0 520 1080">
+<g stroke="#ffb347" stroke-width="3" fill="none" opacity=".9">
+<path d="M520 160 H330 L270 220 V420 L330 480 H520" />
+<path d="M520 560 H400 L350 610 V820 L400 870 H520" opacity=".5"/>
+</g>
+<g fill="#ffb347"><circle cx="270" cy="320" r="12"/><circle cx="350" cy="715" r="12"/></g>
+</svg>
+<div class="foot">01 / 04</div>
+</section>
+
+<section class="s2">
+<div class="grid"></div>
+<div class="tag">The path of one message</div>
+<h2>Every hop is retryable. Every effect is deduped.</h2>
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" style="position:absolute;inset:0" font-family="Avenir Next,Helvetica Neue,sans-serif">
+<defs>
+<marker id="a" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M0 0 L18 9 L0 18 z" fill="#8ea0b2"/></marker>
+<marker id="o" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M0 0 L18 9 L0 18 z" fill="#ffb347"/></marker>
+<marker id="c" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M0 0 L18 9 L0 18 z" fill="#6ad4ff"/></marker>
+</defs>
+<g stroke-width="3" fill="#0f1620" stroke="#2c3e52">
+<rect x="100" y="480" width="240" height="140" rx="12"/>
+<rect x="470" y="480" width="240" height="140" rx="12"/>
+<rect x="840" y="480" width="240" height="140" rx="12"/>
+<rect x="1580" y="480" width="240" height="140" rx="12"/>
+</g>
+<rect x="1210" y="480" width="240" height="140" rx="12" fill="#1a2433" stroke="#6ad4ff" stroke-width="4"/>
+<rect x="1210" y="770" width="240" height="140" rx="12" fill="#0f1620" stroke="#6ad4ff" stroke-width="3" stroke-dasharray="10 8"/>
+<rect x="1210" y="190" width="240" height="140" rx="12" fill="#0f1620" stroke="#ffb347" stroke-width="3" stroke-dasharray="10 8"/>
+<g fill="#fff" font-size="36" font-weight="700" text-anchor="middle">
+<text x="220" y="560">Clients</text>
+<text x="590" y="540">Edge</text><text x="590" y="582">gateway</text>
+<text x="960" y="540">Partitioned</text><text x="960" y="582">log</text>
+<text x="1330" y="560">Dispatcher</text>
+<text x="1700" y="540">Subscriber</text><text x="1700" y="582">webhooks</text>
+<text x="1330" y="850">Dedupe store</text>
+<text x="1330" y="270">Retry</text><text x="1330" y="312">queue</text>
+</g>
+<g stroke="#8ea0b2" stroke-width="4" marker-end="url(#a)">
+<line x1="340" y1="550" x2="468" y2="550"/>
+<line x1="710" y1="550" x2="838" y2="550"/>
+<line x1="1080" y1="550" x2="1208" y2="550"/>
+<line x1="1450" y1="550" x2="1578" y2="550"/>
+</g>
+<g fill="#8ea0b2" font-size="26" text-anchor="middle" font-family="Menlo,monospace">
+<text x="405" y="525">send</text>
+<text x="775" y="525">append</text>
+<text x="1145" y="525">read</text>
+<text x="1515" y="525">POST</text>
+</g>
+<g stroke="#6ad4ff" stroke-width="4" marker-end="url(#c)">
+<line x1="1290" y1="620" x2="1290" y2="768"/>
+<line x1="1370" y1="768" x2="1370" y2="622"/>
+</g>
+<g fill="#6ad4ff" font-size="26" font-family="Menlo,monospace">
+<text x="1272" y="700" text-anchor="end">claim key</text>
+<text x="1388" y="700">mark done</text>
+</g>
+<g stroke="#ffb347" stroke-width="4" marker-end="url(#o)">
+<path d="M1290 478 V332"/>
+<path d="M1370 332 V478" />
+</g>
+<g fill="#ffb347" font-size="26" font-family="Menlo,monospace">
+<text x="1272" y="415" text-anchor="end">on failure</text>
+<text x="1388" y="415">redeliver</text>
+</g>
+<path d="M1580 620 C1560 720 1520 560 1452 330" stroke="none" fill="none"/>
+<text x="110" y="990" font-size="34" fill="#9fb0c0">Failure never loses a message. The dedupe store makes the retry safe.</text>
+</svg>
+<div class="foot">02 / 04</div>
+</section>
+
+<section class="s3">
+<div class="grid"></div>
+<div class="tag">When a webhook times out</div>
+<h2>The retry carries the same key.</h2>
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" style="position:absolute;inset:0" font-family="Avenir Next,Helvetica Neue,sans-serif">
+<defs>
+<marker id="a" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M0 0 L18 9 L0 18 z" fill="#c8d4e0"/></marker>
+<marker id="o" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="18" refX="16" refY="9" orient="auto"><path d="M0 0 L18 9 L0 18 z" fill="#ffb347"/></marker>
+</defs>
+<g fill="#1a2433" stroke="#2c3e52" stroke-width="3">
+<rect x="220" y="240" width="280" height="80" rx="12"/>
+<rect x="820" y="240" width="280" height="80" rx="12"/>
+<rect x="1420" y="240" width="280" height="80" rx="12"/>
+</g>
+<g fill="#fff" font-size="36" font-weight="700" text-anchor="middle">
+<text x="360" y="293">Dispatcher</text><text x="960" y="293">Dedupe store</text><text x="1560" y="293">Subscriber</text>
+</g>
+<g stroke="#2c3e52" stroke-width="3" stroke-dasharray="4 10">
+<line x1="360" y1="320" x2="360" y2="1010"/><line x1="960" y1="320" x2="960" y2="1010"/><line x1="1560" y1="320" x2="1560" y2="1010"/>
+</g>
+<rect x="400" y="500" width="1100" height="90" rx="12" fill="#ffb34720" stroke="#ffb347" stroke-width="3"/>
+<g stroke="#c8d4e0" stroke-width="4" marker-end="url(#a)">
+<line x1="360" y1="390" x2="956" y2="390"/>
+<line x1="360" y1="470" x2="1556" y2="470"/>
+<line x1="360" y1="680" x2="1556" y2="680"/>
+<line x1="360" y1="900" x2="956" y2="900"/>
+</g>
+<line x1="1556" y1="790" x2="364" y2="790" stroke="#c8d4e0" stroke-width="4" stroke-dasharray="14 8" marker-end="url(#a)"/>
+<g font-size="34" fill="#fff" font-weight="600">
+<text x="400" y="372">1  claim key</text>
+<text x="400" y="452">2  POST</text>
+<text x="400" y="662">4  retry with the same key</text>
+<text x="400" y="772">5  200</text>
+<text x="400" y="882">6  mark done</text>
+</g>
+<text x="950" y="558" font-size="34" font-weight="700" fill="#ffb347" text-anchor="middle">3  timeout after 5 s</text>
+<g fill="#ffb347"><circle cx="1556" cy="470" r="8" opacity="0"/></g>
+<text x="1000" y="372" font-size="26" fill="#6ad4ff" font-family="Menlo,monospace">key unseen: claimed</text>
+<text x="1000" y="882" font-size="26" fill="#6ad4ff" font-family="Menlo,monospace">effect applied once</text>
+</svg>
+<div class="foot">03 / 04</div>
+</section>
+
+<section class="s4">
+<div class="grid"></div>
+<div class="tag">Lessons</div>
+<h2>Make duplicates harmless.</h2>
+<div class="code"><span class="k">async function</span> <span class="f">handle</span>(msg) {
+  <span class="k">await</span> db.<span class="f">tx</span>(<span class="k">async</span> (tx) =&gt; {
+<span class="hl">    <span class="k">if</span> (<span class="k">await</span> tx.<span class="f">seen</span>(msg.key)) <span class="k">return</span>;</span><span class="hl">    <span class="k">await</span> tx.<span class="f">apply</span>(msg);</span><span class="hl">    <span class="k">await</span> tx.<span class="f">remember</span>(msg.key);</span>  });
+  <span class="k">return</span> <span class="f">ack</span>(msg);
+}</div>
+<div class="cap">idempotent handler</div>
+<div class="lessons">
+<div class="lesson"><div class="n">01</div><div class="t">Give every message a key</div></div>
+<div class="lesson"><div class="n">02</div><div class="t">Store the key with the effect</div></div>
+<div class="lesson"><div class="n">03</div><div class="t">Let retries be boring</div></div>
+</div>
+<div class="foot">04 / 04</div>
+</section>

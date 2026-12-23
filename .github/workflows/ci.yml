@@ -145,6 +145,14 @@ jobs:
       - name: Let Chromium have its sandbox
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: pnpm test:browser
+      - name: Keep the traces of failed tries, also of those a retry passed
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-reports
+          path: reports/browser
+          if-no-files-found: ignore
+          retention-days: 14
   check:
     if: always()
     needs: [plan, quick, mutation, store, browser]

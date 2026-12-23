@@ -1,10 +1,10 @@
 import * as v from "valibot";
 import { OpIdSchema, PageIdSchema } from "../common/inputs.js";
-import { closed, CountSchema, described, IdSchema, oneOf, type Raw, TimestampSchema, told } from "../common/schemas.js";
+import { closed, CountSchema, described, IdSchema, MARK_FIELDS, oneOf, OrdinalSchema, type Raw, TimestampSchema, told } from "../common/schemas.js";
 import { sealed } from "../common/seal.js";
 import type { Schema } from "../common/validate.js";
 import { listedOps } from "./listed-ops.js";
-import { AnchorSchema, BlockIdSchema, BlocksSchema, OrdinalSchema, PlacesSchema, QuoteSchema, SoughtSchema, TabSchema } from "./targets.js";
+import { AnchorSchema, BlockIdSchema, BlocksSchema, PlacesSchema, QuoteSchema, SoughtSchema, TabSchema } from "./targets.js";
 import { DOC_FORMATS, type DocEditParams, type DocReadParams, type DocTools } from "./tools.js";
 import type {
   DocChange,
@@ -88,10 +88,7 @@ const look = {
 
 const styles = {
   bold: v.exactOptional(described(v.boolean(), "Set with `true`, and taken away with `false`.")),
-  italic: v.exactOptional(v.boolean()),
-  underline: v.exactOptional(v.boolean()),
-  strike: v.exactOptional(v.boolean()),
-  code: v.exactOptional(v.boolean()),
+  ...MARK_FIELDS,
   highlight: v.exactOptional(ColorSchema),
   color: v.exactOptional(described(ColorSchema, "Of words, and in a `set` of cells.")),
   link: v.exactOptional(described(told(v.union([v.string(), v.literal(false)]), "an address, # and the id of a heading, or false"), "An address, or `#` and the id of a heading.")),

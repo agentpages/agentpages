@@ -29,11 +29,11 @@ const answer = await store.call({ tool: "pages_publish", input, principal: { kin
 
 `call` answers a tool call of an agent. `host` answers an operation a host runs for a viewer, and `view` a method a view calls on its host, both under the `requestId` the host chose. An `Answer` is a result, a failure of the spec, or `unknown-method` for what the Store does not have. `createStore` throws when its capability is not one of section 3 of the spec, its `baseUrl` is not a URL, or its `actorKey` is shorter than 32 bytes. `capability` is what the Store advertises, and `tools` the tools it lists. All the Store knows is in the storage. In memory it keeps the 1024 compiled schemas it used last, and which views are present.
 
-This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods, the document tools, the board tools, `identity/get`, the files tools and methods, and `presence_set`. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. A Store given a `renderer` advertises its limits as `render` and lists `pages_render`. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` or below the base64 length of `maxFileBytes` or of `maxUpdateBytes`, when `maxWaitMs` is not below `requestTimeoutMs`, or when the capability names a model that `models` lacks.
+This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods, the document tools, the deck tools, the board tools, `identity/get`, the files tools and methods, and `presence_set`. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. A Store given a `renderer` advertises its limits as `render` and lists `pages_render`. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` or below the base64 length of `maxFileBytes` or of `maxUpdateBytes`, when `maxWaitMs` is not below `requestTimeoutMs`, or when the capability names a model that `models` lacks, or the two of decks without `decks`.
 
 ## Ports
 
-A Store depends on nine interfaces, and on nothing else outside the protocol. With a tenth it renders pages.
+A Store depends on nine interfaces, and on nothing else outside the protocol. With a tenth it renders pages, and with an eleventh it edits decks.
 
 | Port | What it gives the Store | Adapter here |
 |---|---|---|
@@ -48,6 +48,7 @@ A Store depends on nine interfaces, and on nothing else outside the protocol. Wi
 | `SchemaCompiler` | Whether a JSON Schema is valid, and whether data matches it | `ajvSchemaCompiler` |
 | `Model` | What the bytes of a live collection mean. A map holds one for each name a type can declare. Its contract is its doc comment in `@agentpages/protocol` | |
 | `Renderer` | A picture of a page, taken in a browser | |
+| `DeckEditor` | What ops write to the documents of a deck, and what its views say. Its type is in `@agentpages/protocol` | `createDeckEditor` of [@agentpages/deck](../deck/README.md) |
 
 Who makes a request is not a port but a value the transport passes: a `Principal`. Agents and viewers share one namespace of subjects. The page link a viewer presents is the `url` in the input of a host operation, or the `url` beside the params of a view method, and nowhere else. It names the page, and makes the viewer a link holder when it is the page's current one. What a view sends is never trusted to name a page. A `render` principal is the browser that renders one page: it reads that page whatever its access, changes nothing, and is anonymous to the page.
 
@@ -99,6 +100,8 @@ A commit folds each live document it changes, lets the model change it, and save
 
 `doc_edit` and `doc_read` name a tab, whose text is the document of `body` with its id. They read the tabs, the lists of choices and the people of the page in the same transaction, and give the model those names with the ops or the view, so chips are written and read under the names there are now. `me` is the viewer that the owner of the page is on it. `edit` and `read` of a `Store` are the ground of the tools that edit documents. An edit takes the same path as a commit, as an op whose update the model makes: inside the Store, `edited` in `src/live/edit.ts` runs it in the transaction of any request, and `shown` in `src/live/read.ts` reads.
 
+A deck is many documents. `deck_edit` reads all of them, has the `DeckEditor` say what to write to each, and makes that one commit. What the text of an edit says is put together in [src/decks/edit.ts](src/decks/edit.ts) alone.
+
 ## Files
 
 A files operation is declared once, as a state operation is. A file is two rows under its page: its `FileInfo`, and its bytes as the storage takes them, so a list reads no bytes and deleting the page deletes its files with it. `maxFileBytes` is the largest value the storage must take. A put decodes the `blob` once, and what the Store remembers of it is the `FileInfo` alone. The Store keeps `name` and `mimeType` as they came and serves no file by URL.
@@ -126,6 +129,7 @@ With every remembered request the Store writes a note of when, in the same trans
 | `holds` | The requests that wait, and the limit of them |
 | `pages`, `types`, `state`, `identity`, `files`, `comments`, `render` | The operations, and the keys and records of what they store |
 | `documents` | What `doc_edit` and `doc_read` answer, over `live` |
+| `decks` | What `deck_edit` and `deck_read` answer, over the `DeckEditor` |
 | `boards` | What `board_edit` and `board_read` answer, over `live` |
 | `ops` | The table of operations, and `createStore` |
 | `memory`, `schema` | The adapters |

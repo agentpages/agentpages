@@ -2,7 +2,7 @@ import type { Attrs, Mark, Node, NodeType } from "prosemirror-model";
 import * as Y from "yjs";
 import { idsAt, yjsOf } from "./again.js";
 import { KIND, SPANS } from "./names.js";
-import { ATOM_NAMES, type AtomName, type BlockName, type DocSchema, isRecord, type MarkName, schema, type SpanMark, type SpanName, type TablePart } from "./schema.js";
+import { ATOM_NAMES, type AtomName, type BlockName, type DocSchema, isRecord, type LookMarkName, type MarkName, schema, type SpanMark, type SpanName, type TablePart } from "./schema.js";
 import { isSpanName, type Spanned, stretchesIn } from "./spans.js";
 import { unreadable, valid } from "./unreadable.js";
 
@@ -46,7 +46,7 @@ interface Marked extends Omit<Loose, "marker"> {
 }
 
 /** Whether a mark is an attribute of letters in a Yjs text. */
-const isFormat = (name: string): name is Exclude<MarkName, SpanMark> => Object.hasOwn(schema.marks, name) && !isSpanName(name);
+const isFormat = (name: string): name is Exclude<MarkName | LookMarkName, SpanMark> => Object.hasOwn(schema.marks, name) && !isSpanName(name);
 
 const isSpanMark = (name: SpanName): name is SpanMark => Object.hasOwn(schema.marks, name);
 
@@ -164,9 +164,7 @@ const atomIn = (embed: unknown, { into, marks }: { into: DocSchema; marks: reado
 };
 
 /** Reads an atom that an update brings. */
-export const checkAtom = (embed: unknown): void => {
-  atomIn(embed, { into: schema, marks: [] }).check();
-};
+export const readAtom = (embed: unknown): Node => atomIn(embed, { into: schema, marks: [] });
 
 /** Letters or an atom, with their marks. */
 const wordsIn =
