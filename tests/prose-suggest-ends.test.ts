@@ -98,3 +98,11 @@ test("[PROSE-36] a block with no id comes as a new block, though the one that it
 
   expect(edit.doc.children.map((node) => [node.textContent, coversIn(node).length])).toStrictEqual([["one", 0], ["new", 0]]);
 });
+
+test("[PROSE-36] a block that a later step writes anew as another type, under its id, is not given the end of the block that an earlier step joined to it", () => {
+  const edit = new Transform(schema.node("doc", null, [plain("a0", "one"), block("a1", "two")])).delete(3, 7);
+  edit.replaceWith(0, edit.doc.child(0).nodeSize, schema.node("divider", { id: "a0" }));
+  settled(edit);
+
+  expect(edit.doc.children.map((node) => [node.type.name, coversIn(node).length])).toStrictEqual([["divider", 0]]);
+});
