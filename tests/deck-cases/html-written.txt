@@ -1,0 +1,81 @@
+<section><ul><li style="margin-top:20px">a</li><li style="margin-top:8px">b</li></ul></section>
+<section>
+  <ul style="row-gap:8px"><li>a</li><li>b</li></ul>
+</section>
+---
+<section><ul><li style="margin-bottom:8px">a</li><li style="margin-bottom:20px">b</li></ul></section>
+<section>
+  <ul style="row-gap:8px"><li>a</li><li>b</li></ul>
+</section>
+---
+<section><ul><li style="margin-top:auto">a</li><li style="margin-top:auto">b</li></ul></section>
+<section>
+  <ul><li>a</li><li>b</li></ul>
+</section>
+---
+<section><ul><li style="margin-top:0">a</li><li style="margin-top:0">b</li></ul></section>
+<section>
+  <ul><li>a</li><li>b</li></ul>
+</section>
+---
+<style>li{margin-top:8px}</style><section><ul><li>a</li><li>b</li></ul><ul><li>c</li><li>d</li></ul></section>
+<section>
+  <ul style="row-gap:8px"><li>a</li><li>b</li></ul>
+  <ul style="row-gap:8px"><li>c</li><li>d</li></ul>
+</section>
+---
+<section><ul><li style="padding:0">a</li></ul></section>
+<section>
+  <ul><li>a</li></ul>
+</section>
+---
+<section><ul><li data-x="1">a</li></ul></section>
+<section>
+  <ul><li>a</li></ul>
+</section>
+NOTICE data-x is not kept on a slide and is left out.
+---
+<section><ul style="list-style-type:square"><li>a</li></ul></section>
+<section>
+  <ul><li>a</li></ul>
+</section>
+NOTICE list-style-type: square is left out: a <ul> has dots and an <ol> has numbers.
+---
+<section><div style="list-style-type:square">a</div></section>
+<section>
+  <div>a</div>
+</section>
+---
+<section><ol style="list-style-type:disc"><li>a</li></ol></section>
+<section>
+  <ol><li>a</li></ol>
+</section>
+NOTICE list-style-type: disc is left out: a <ul> has dots and an <ol> has numbers.
+---
+<section><ol style="list-style-type:decimal"><li>a</li></ol></section>
+<section>
+  <ol><li>a</li></ol>
+</section>
+---
+<section><ul style="list-style-type:circle"><li>a</li></ul></section>
+<section>
+  <ul><li>a</li></ul>
+</section>
+---
+<section><ul style="list-style-type:decimal"><li>a</li></ul></section>
+<section>
+  <ul><li>a</li></ul>
+</section>
+NOTICE list-style-type: decimal is left out: a <ul> has dots and an <ol> has numbers.
+---
+<section><p id="a">x</p><line from="a.top" to="10.5, -2"></section>
+<section>
+  <p id="a">x</p>
+  <line from="a.top" to="10.5,-2">
+</section>
+---
+<section><p id="a">x</p><line from="a" to="3,4"></section>
+<section>
+  <p id="a">x</p>
+  <line from="a" to="3,4">
+</section>

@@ -1,0 +1,14 @@
+<section><ul><li style="margin-top:8px">a</li><li style="margin-top:20px">b</li><li style="margin-top:8px">c</li></ul></section>
+style_value line 1, column 92, <li>: The items of a list have one space between all of them. Set row-gap on the list
+---
+<section><ul><li style="padding:4px">a</li></ul></section>
+style_value line 1, column 25, <li>: padding on <li> is not kept: an item of a list holds words and their look. Set row-gap for the space between items, or use list-style: none on the list for items that are boxes
+---
+<section><ul><li foo="1">a</li></ul></section>
+attribute_unknown line 1, column 18, <li>: There is no foo here. It takes id, class, style
+---
+<section transition="spin" lang="en"><p>x</p></section>
+attribute_value line 1, column 10, <section>: transition is "spin", and takes none, fade, push, move
+---
+<section><p id="a">x</p><line from="a b" to="1,2"></section>
+attribute_value line 1, column 31, <line>: from is "a b", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320

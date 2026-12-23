@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { type HtmlResult, writeSlide, writeTheme } from "@agentpages/deck";
+import { NO_THEME } from "./deck-html.js";
 
 const folder = new URL("../deck-cases/", import.meta.url);
 
@@ -13,3 +15,10 @@ export const casesOf = (name: string): readonly (readonly [html: string, result:
     .trimEnd()
     .split("\n---\n")
     .map((one) => [one.slice(0, one.indexOf("\n")), one.slice(one.indexOf("\n") + 1)]);
+
+/** All that a result holds, as HTML without the ids that were made up, and its notices. */
+export const writtenOf = ({ slides, contents, added, notices }: HtmlResult): string => {
+  const theme = { ...NO_THEME, ...added };
+  const html = [writeTheme(theme).replace("<style>\n\n</style>", ""), ...slides.map((slide) => writeSlide(slide, { theme, contents }))];
+  return [...html, ...notices.map((notice) => `NOTICE ${notice}`)].join("\n").trim().replaceAll(/ id="n\d+"/gu, "");
+};

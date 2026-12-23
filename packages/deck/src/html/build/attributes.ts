@@ -21,8 +21,7 @@ const INSTEAD: Readonly<Record<string, string>> = {
 
 const unknownAttribute = (name: string, known: readonly string[]): string => {
   if (/^on/iu.test(name)) return `A slide runs no script, so ${name} is not kept. Leave it out`;
-  const takes = known.length === 0 ? `It takes ${OF_ALL.join(", ")}` : `It takes ${[...OF_ALL, ...known].join(", ")}`;
-  return `There is no ${name} here. ${Object.hasOwn(INSTEAD, name) ? String(INSTEAD[name]) : takes}`;
+  return `There is no ${name} here. ${Object.hasOwn(INSTEAD, name) ? String(INSTEAD[name]) : `It takes ${[...OF_ALL, ...known].join(", ")}`}`;
 };
 
 /** Refuses each attribute that nothing reads. One that tells a slide nothing is left out, with a notice. */
@@ -53,16 +52,16 @@ const FILE = /^file:(.+)$/u;
 
 const file = (property: "file" | "poster"): Reading => ({ property, read: (text) => FILE.exec(text)?.[1] ?? text, allowed: "file: and the id of a file, such as file:k3f9a" });
 
-const END = /^([\w-]+)(?:\.(top|right|bottom|left))?$/u;
-const POINT = /^(-?\d{1,6}(?:\.\d{1,3})?), ?(-?\d{1,6}(?:\.\d{1,3})?)$/u;
+const END = /^(?<element>[\w-]+)(?:\.(?<side>top|right|bottom|left))?$/u;
+const POINT = /^(?<x>-?\d{1,6}(?:\.\d{1,3})?), ?(?<y>-?\d{1,6}(?:\.\d{1,3})?)$/u;
 
 const isSide = (side: string | undefined): side is "top" | "right" | "bottom" | "left" => side === "top" || side === "right" || side === "bottom" || side === "left";
 
-const endOf = (text: string): LineEnd | string => {
-  const [, x, y] = POINT.exec(text) ?? [];
-  if (x !== undefined && y !== undefined) return { x: Number(x), y: Number(y) };
-  const [, element, side] = END.exec(text) ?? [];
-  if (element === undefined) return text;
+/** An end that is no point names an element, which is refused when it is no id. */
+const endOf = (text: string): LineEnd => {
+  const point = POINT.exec(text)?.groups;
+  if (point !== undefined) return { x: Number(point["x"]), y: Number(point["y"]) };
+  const { element = text, side } = END.exec(text)?.groups ?? {};
   return isSide(side) ? { element, side } : { element };
 };
 

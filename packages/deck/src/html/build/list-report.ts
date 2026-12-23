@@ -17,10 +17,10 @@ export const gapOf = (making: HtmlMaking, items: readonly HtmlBox[]): LookEntry 
       return entry === undefined || isOutside || entry.value === "auto" ? [] : [entry];
     }),
   );
-  const [first] = gaps;
-  const other = gaps.find(({ value }) => value !== first?.value);
+  const [first, ...rest] = gaps;
+  const other = rest.find(({ value }) => value !== first?.value);
   if (other?.declaration !== undefined) refuseGap(making, other.declaration);
-  return first === undefined || first.value === INITIAL["row-gap"] ? undefined : { ...first, isOwn: false };
+  return first && { ...first, isOwn: false };
 };
 
 const refuseGap = ({ faults }: HtmlMaking, { place, element, name }: NonNullable<LookEntry["declaration"]>): void => {
@@ -29,11 +29,11 @@ const refuseGap = ({ faults }: HtmlMaking, { place, element, name }: NonNullable
 
 const isOfItem = (name: string): boolean => [...WORD_LOOK, ...INHERITED, ...GAPS, "position"].some((one) => one === name);
 
-const MARKS: Readonly<Record<string, RegExp>> = { ul: /^(?:disc|circle)$/u, ol: /^decimal$/u };
+const MARKS = { ul: /^(?:disc|circle)$/u, ol: /^decimal$/u };
 
-/** Says which mark of a list is none that a slide has. */
+/** Says which mark of a list, a `<ul>` or an `<ol>`, is none that a slide has. */
 export const reportMark = ({ notices }: HtmlMaking, { node: { tag }, look: { environment: { mark } } }: HtmlBox): void => {
-  if (MARKS[tag]?.test(mark) === false) notices.add(`list-style-type: ${mark} is left out: a <ul> has dots and an <ol> has numbers.`);
+  if (!(tag === "ol" ? MARKS.ol : MARKS.ul).test(mark)) notices.add(`list-style-type: ${mark} is left out: a <ul> has dots and an <ol> has numbers.`);
 };
 
 /** Refuses what an item of a list, or a list in one, cannot have. */
