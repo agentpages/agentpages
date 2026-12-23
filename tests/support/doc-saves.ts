@@ -4,6 +4,11 @@ import { answered, box, editing, type Editor, MAX_UPDATE_BYTES, reset } from "./
 import { type Kept, mergedInto, readText } from "./prose-live.ts";
 import { inTurn } from "./store.ts";
 
+/** Writes letters at the cursor in one change. */
+export const insert = ({ view }: Pick<Editor, "view">, letters: string): void => {
+  view.dispatch(view.state.tr.insertText(letters));
+};
+
 /** The Store takes so many saves, one after the other. */
 export const answeredAll = (editor: Editor, saves: number): Promise<unknown> =>
   inTurn(Array.from({ length: saves }), async () => {

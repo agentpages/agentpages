@@ -328,6 +328,9 @@ export const isItem: (node: Node_2) => boolean;
 export const isKind: (node: Node_2, ...kinds: Kind[]) => boolean;
 
 // @public
+export const isLaterPart: (transaction: Y.Transaction) => boolean;
+
+// @public
 export const isOfNew: (text: Y.Text, input: Y.Item) => boolean;
 
 // @public

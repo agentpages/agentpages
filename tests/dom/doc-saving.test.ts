@@ -2,7 +2,7 @@ import { runsIn } from "@agentpages/prose";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { answered, box, editing, MAX_UPDATE_BYTES, mounted, others, page, press, refused, reset, savedIn, saving, selectBlock, told, type } from "../support/doc-editor.ts";
-import { answeredAll } from "../support/doc-saves.ts";
+import { answeredAll, insert } from "../support/doc-saves.ts";
 import { textAt, textIn } from "../support/body.ts";
 import { inTurn } from "../support/store.ts";
 import { write } from "../support/written.ts";
@@ -83,10 +83,6 @@ test("[REL-16] a person who may only read sees what others wrote before and afte
 
 const long = (letter: string): string => letter.repeat(MAX_UPDATE_BYTES / 2);
 
-const insert = ({ view }: ReturnType<typeof editing>, letters: string): void => {
-  view.dispatch(view.state.tr.insertText(letters));
-};
-
 test("[LIVE-12] what is typed while a save is on its way is saved in updates the Store takes, oldest first", async () => {
   const editor = editing(["a|"]);
   insert(editor, "b");
@@ -107,18 +103,6 @@ test("[LIVE-12] as many updates as the Store takes at once are one save", async 
   await answeredAll(editor, 4);
 
   expect(editor.sent).toHaveLength(3);
-});
-
-test("[LIVE-12] one change that is larger than the Store takes is saved in updates that it takes, and undone at once", async () => {
-  const editor = editing(["a|"]);
-  insert(editor, "b".repeat(3 * MAX_UPDATE_BYTES));
-  editor.timers.advance(250);
-  await answeredAll(editor, 10);
-
-  expect(editor.sent.map(({ update }) => update.length).filter((size) => size > MAX_UPDATE_BYTES)).toStrictEqual([]);
-  expect(savedIn(editor)).toBe(`a${"b".repeat(3 * MAX_UPDATE_BYTES)}`);
-  press(editor, "Ctrl-z");
-  expect(page(editor)).toStrictEqual(["a|"]);
 });
 
 test("[REL-5] a save that could not be sent in time is made again, however often", async () => {

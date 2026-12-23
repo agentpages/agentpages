@@ -114,6 +114,12 @@ const goesWith = (last: YjsWrite, [{ bytes, whole, block }, left]: [YjsWrite, nu
   return (block === last.block ? bytes : (block?.bytes ?? bytes)) <= left;
 };
 
+/** The transactions that make a part of a change after the first. */
+const laterParts = new WeakSet<Y.Transaction>();
+
+/** Whether a transaction makes a part of a change after the first, which is undone with the parts before it. */
+export const isLaterPart = (transaction: Y.Transaction): boolean => laterParts.has(transaction);
+
 /** Makes changes in order, as many at once as fit. Each is asked for once those before it are made. */
 export const allWritten = (yjs: Y.Doc, [writes, { origin, most, closing }]: [Iterable<YjsWrite>, Writing]): void => {
   const all = writes[Symbol.iterator]();
@@ -128,5 +134,11 @@ export const allWritten = (yjs: Y.Doc, [writes, { origin, most, closing }]: [Ite
     }
     closing?.();
   };
-  while (next.done !== true) yjs.transact(group, origin);
+  let parts = 0;
+  const part = (transaction: Y.Transaction): void => {
+    if (parts > 0) laterParts.add(transaction);
+    parts += 1;
+    group();
+  };
+  while (next.done !== true) yjs.transact(part, origin);
 };

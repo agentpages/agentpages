@@ -1,4 +1,4 @@
-import { isOfNew, sayRedone, spansOf, threadsHeld, undoneNow, weightOf, yjsOf } from "@agentpages/prose";
+import { isLaterPart, isOfNew, sayRedone, spansOf, threadsHeld, undoneNow, weightOf, yjsOf } from "@agentpages/prose";
 import { keymap } from "prosemirror-keymap";
 import type { Command, Plugin } from "prosemirror-state";
 import * as Y from "yjs";
@@ -9,6 +9,9 @@ const TOGETHER_MS = 500;
 
 type StackItem = Y.UndoManager["undoStack"][number];
 
+/** Whether a change comes so soon after the one before it that it is undone with it, as each part of a change after the first does. */
+const isTogether = (transaction: Y.Transaction, last: number): boolean => isLaterPart(transaction) || Date.now() - last < TOGETHER_MS;
+
 /** Whether a change is undone or redone with the one before it. */
 const joined = new WeakMap<StackItem, boolean | undefined>();
 
@@ -17,19 +20,21 @@ const joined = new WeakMap<StackItem, boolean | undefined>();
  * than the Store takes. What is said of letters that go stays said, for who moved them meanwhile kept them.
  */
 const historyOf = ({ text, most }: Bound): Y.UndoManager => {
-  let weight = 0;
+  let [weight, last] = [0, 0];
   let isJoined: boolean | undefined;
   const manager = new Y.UndoManager([text, spansOf(yjsOf(text))], {
     trackedOrigins: new Set([BINDING]),
     deleteFilter: (item) => !isOfNew(text, item),
-    captureTimeout: TOGETHER_MS,
+    captureTimeout: Infinity,
     captureTransaction: (transaction) => {
       if (transaction.origin !== BINDING) return true;
       const added = weightOf(transaction);
-      const isTogether = Date.now() - manager.lastChange < TOGETHER_MS;
-      isJoined = isTogether && added > 0 && weight + added > most;
-      if (isJoined) manager.stopCapturing();
-      weight = isTogether && !isJoined ? weight + added : added;
+      const isSoon = isTogether(transaction, last);
+      const isOver = added > 0 && weight + added > most;
+      if (!isSoon || isOver) manager.stopCapturing();
+      isJoined = isSoon && isOver;
+      weight = isSoon && !isOver ? weight + added : added;
+      last = Date.now();
       return true;
     },
   });
