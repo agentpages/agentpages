@@ -3,8 +3,8 @@ import { Parser } from "htmlparser2";
 /** An element of some HTML that has an id, and where in it that stands. */
 export interface NamedSlot {
   name: string;
-  classes: string;
-  style: string;
+  classes: string | undefined;
+  style: string | undefined;
   /** From its first letter to after its last. */
   start: number;
   end: number;
@@ -21,7 +21,7 @@ export const slotsIn = (html: string): NamedSlot[] => {
   const open: (NamedSlot | undefined)[] = [];
   const parser: Parser = new Parser(
     {
-      onopentag: (tag, { id, class: classes = "", style = "" }) => {
+      onopentag: (tag, { id, class: classes, style }) => {
         const depth = open.filter((one) => one !== undefined).length;
         const innerStart = parser.endIndex + 1;
         open.push(id === undefined || tag === "section" ? undefined : { name: id, classes, style, depth, start: parser.startIndex, innerStart, innerEnd: innerStart, end: innerStart });
