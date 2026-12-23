@@ -79,3 +79,217 @@ NOTICE list-style-type: decimal is left out: a <ul> has dots and an <ol> has num
   <p id="a">x</p>
   <line from="a" to="3,4">
 </section>
+---
+<section><div style="display:grid;place-items:center"> <p>x</p> </div></section>
+<section>
+  <div style="display:flex; justify-content:center; align-items:center">
+    <p>x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;align-content:center"><p>x</p></div></section>
+<section>
+  <div style="display:flex; align-items:center">
+    <p>x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;align-content:center;justify-content:end"><p>x</p></div></section>
+<section>
+  <div style="display:flex; justify-content:end; align-items:center">
+    <p>x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;align-items:end;align-content:center"><p>x</p></div></section>
+<section>
+  <div style="display:flex; align-items:end">
+    <p>x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;justify-items:5px"><p>x</p></div></section>
+<section>
+  <div style="display:flex">
+    <p>x</p>
+  </div>
+</section>
+---
+<style>.g{display:grid;place-items:center}</style><section><div class="g"><p>x</p></div><div class="g"><p>y</p></div></section>
+<style>
+.g{align-items:center}
+</style>
+<section>
+  <div class="g" style="display:flex; justify-content:center">
+    <p>x</p>
+  </div>
+  <div class="g" style="display:flex; justify-content:center">
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="display:inline-flex;justify-items:center"><p>x</p><p>y</p></div></section>
+<section>
+  <div style="width:fit-content; display:flex">
+    <p>x</p>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="display:inline-grid;place-items:center"><p>x</p></div></section>
+<section>
+  <div style="display:flex; justify-content:center; align-items:center">
+    <p>x</p>
+  </div>
+</section>
+---
+<style>.g{justify-content:center}</style><section><div class="g" style="display:grid;justify-items:center"><p>x</p></div><div class="g" style="display:grid;justify-items:center"><p>y</p></div></section>
+<section>
+  <div style="display:flex; justify-content:center">
+    <p>x</p>
+  </div>
+  <div style="display:flex; justify-content:center">
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;place-items:center"><img src="file:dusk" alt=""></div></section>
+<section>
+  <div style="display:flex; justify-content:center; align-items:center">
+    <img src="file:dusk" alt="">
+  </div>
+</section>
+---
+<section><div style="display:grid;place-items:center"><span style="display:inline-block;width:10px">x</span></div></section>
+<section>
+  <div style="display:flex; justify-content:center; align-items:center">
+    <div style="width:10px">x</div>
+  </div>
+</section>
+---
+<section><div style="display:grid;place-items:center">words</div></section>
+<section>
+  <div style="display:flex; justify-content:center; align-items:center">words</div>
+</section>
+---
+<style>.g{display:grid;justify-items:center;justify-content:center}</style><section><div class="g"><p>x</p></div><div class="g"><p>y</p></div></section>
+<section>
+  <div style="display:flex; justify-content:center">
+    <p>x</p>
+  </div>
+  <div style="display:flex; justify-content:center">
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;justify-items:5px;justify-content:end"><p>x</p></div></section>
+<section>
+  <div style="display:flex; justify-content:end">
+    <p>x</p>
+  </div>
+</section>
+---
+<style>.g{display:flex}</style><section><div class="g" style="display:grid;place-items:center"><p>x</p></div><div class="g"><p>y</p></div></section>
+<style>
+.g{display:flex}
+</style>
+<section>
+  <div class="g" style="justify-content:center; align-items:center">
+    <p>x</p>
+  </div>
+  <div class="g">
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;place-items:center"><p style="flex:1">x</p></div></section>
+<section>
+  <div style="display:flex; justify-content:center; align-items:center">
+    <p style="flex:1">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;place-items:center"><p style="align-self:end">x</p></div></section>
+<section>
+  <div style="display:flex; justify-content:center; align-items:center">
+    <p style="align-self:end">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;place-items:center"><p style="margin:auto">x</p></div></section>
+<section>
+  <div style="display:flex; justify-content:center; align-items:center">
+    <p style="margin:auto">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;place-items:center"><b>x</b> </div></section>
+<section>
+  <div style="display:flex; justify-content:center; align-items:center">
+    <div style="font-weight:700">x</div>
+  </div>
+</section>
+---
+<section><p><b><sub>x</sub></b> y</p></section>
+<section>
+  <p><b><sub>x</sub></b> y</p>
+</section>
+---
+<section><p><b><span style="margin-left:4px">a</span><span style="margin-left:4px">b</span></b></p></section>
+<section>
+  <p><b><span style="margin-left:4px">a</span><span style="margin-left:4px">b</span></b></p>
+</section>
+---
+<section><p><b><span style="margin-right:4px">a</span><span style="margin-right:4px">b</span></b></p></section>
+<section>
+  <p><b><span style="margin-right:4px">a</span><span style="margin-right:4px">b</span></b></p>
+</section>
+---
+<section><p><b><span style="color:#ff0000">a</span><span style="color:#ff0000">b</span></b></p></section>
+<section>
+  <p><b style="color:#ff0000">ab</b></p>
+</section>
+---
+<section><p><b><span style="color:#ff0000">a</span><span style="color:#0000ff">b</span></b></p></section>
+<section>
+  <p><b><span style="color:#ff0000">a</span><span style="color:#0000ff">b</span></b></p>
+</section>
+---
+<section><p>a <b><span style="color:#ff0000">b</span></b> c</p></section>
+<section>
+  <p>a <b style="color:#ff0000">b</b> c</p>
+</section>
+---
+<section><p>a<span style="white-space:pre-wrap">b\nc</span></p></section>
+<section>
+  <p>a<span style="white-space:pre-wrap">b
+c</span></p>
+</section>
+---
+<section><p>a<b style="white-space:pre-wrap">b\nc</b></p></section>
+<section>
+  <p>a<b style="white-space:pre-wrap">b
+c</b></p>
+</section>
+---
+<section><p>a<span style="white-space:nowrap">b<br>c</span></p></section>
+<section>
+  <p>a<span style="white-space:nowrap">b<br>c</span></p>
+</section>
+---
+<section><p>a<b style="white-space:nowrap">b<br>c</b></p></section>
+<section>
+  <p>a<b style="white-space:nowrap">b<br>c</b></p>
+</section>
+---
+<section><p style="position:relative;z-index:2">a</p><p style="height:10px">b</p></section>
+<section>
+  <p style="position:relative; z-index:2">a</p>
+  <p style="position:relative; height:10px">b</p>
+</section>
+---
+<section><p style="position:relative;z-index:0">a</p><p style="height:10px">b</p></section>
+<section>
+  <p style="position:relative; z-index:1">a</p>
+  <p style="position:relative; height:10px">b</p>
+</section>

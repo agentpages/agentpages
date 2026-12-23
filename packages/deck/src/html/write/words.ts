@@ -1,6 +1,5 @@
 import type { Style } from "../../properties/styles.js";
 import type { SlideWords } from "../content.js";
-import { keyOf } from "../look/base.js";
 import { escaped } from "./escape.js";
 import { type Attributes, element, styleText } from "./tags.js";
 
@@ -13,21 +12,17 @@ const TAGS: Readonly<Record<Mark, string>> = { href: "a", bold: "b", italic: "i"
 
 const tagOf = (mark: Mark, { script }: SlideWords): string => (mark === "script" && script === "sub" ? "sub" : TAGS[mark]);
 
-const hasSpace = ({ look }: SlideWords): boolean => look?.["margin-left"] !== undefined || look?.["margin-right"] !== undefined;
+type Group = [SlideWords, ...SlideWords[]];
 
-/** The look that all of some words have, which is then said once around them. */
-const commonLook = (runs: readonly SlideWords[]): Style | undefined => {
-  const [first, ...more] = runs;
-  if (first === undefined || more.some(({ look }) => keyOf(look ?? {}) !== keyOf(first.look ?? {}))) return undefined;
-  return more.length > 0 && hasSpace(first) ? undefined : first.look;
-};
+/** The look of words that are one run, which is then said once around them. Runs that stand together with the same marks and look are one, unless each has space of its own beside it. */
+const commonLook = (group: Readonly<Group>): Style | undefined => (group.length === 1 ? group[0].look : undefined);
 
 /** Runs that stand together and have the same of one mark. */
-const groupedBy = (mark: Mark, runs: readonly SlideWords[]): SlideWords[][] => {
-  const groups: SlideWords[][] = [];
+const groupedBy = (mark: Mark, runs: readonly SlideWords[]): Group[] => {
+  const groups: Group[] = [];
   for (const run of runs) {
     const last = groups.at(-1);
-    if (last !== undefined && last[0]?.[mark] === run[mark]) last.push(run);
+    if (last !== undefined && last[0][mark] === run[mark]) last.push(run);
     else groups.push([run]);
   }
   return groups;
@@ -62,9 +57,9 @@ const marked = (runs: readonly SlideWords[], { marks, isPre }: { marks: readonly
 };
 
 /** Some words in the tag of a mark, if they have it. The innermost tag says what they look like. */
-const wrapped = (group: readonly SlideWords[], { mark, rest, isPre }: { mark: Mark; rest: readonly Mark[]; isPre: boolean }): string => {
+const wrapped = (group: Readonly<Group>, { mark, rest, isPre }: { mark: Mark; rest: readonly Mark[]; isPre: boolean }): string => {
   const [first] = group;
-  if (first?.[mark] === undefined) return marked(group, { marks: rest, isPre });
+  if (first[mark] === undefined) return marked(group, { marks: rest, isPre });
   const look = group.some((run) => isMarked(run, rest)) ? undefined : commonLook(group);
   const inner = marked(look === undefined ? group : withoutLook(group), { marks: rest, isPre: isPre || isPreLook(look) });
   const attributes: Attributes = { ...(mark === "href" && { href: first.href }), style: look && styleText(look) };

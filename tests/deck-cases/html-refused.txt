@@ -12,3 +12,6 @@ attribute_value line 1, column 10, <section>: transition is "spin", and takes no
 ---
 <section><p id="a">x</p><line from="a b" to="1,2"></section>
 attribute_value line 1, column 31, <line>: from is "a b", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><div style="display:grid;place-items:center"><p>x</p><p>y</p></div></section>
+style_unknown line 1, column 35, <div>: justify-items is not kept. Use a flex group with align-items, or align-self on each
