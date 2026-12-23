@@ -73,3 +73,28 @@ test("[PROSE-36] what a change pastes at the end of a block takes the suggestion
 
   expect(edit.doc.children.map((node) => [node.textContent, node.children.filter(({ marks }) => marks.length > 0).length])).toStrictEqual([["onexy", 0], ["two", 0], ["zzhree", 0]]);
 });
+
+const THREAD = schema.marks.comment.create({ thread: "t1" });
+
+test("[PROSE-36] words with a thread typed right after the letters of a block that the same change put in keep their thread", () => {
+  const edit = new Transform(schema.node("doc", null, [plain("a0", "one")])).insert(5, plain("x0", "ab")).insert(8, schema.text("cd", [THREAD]));
+  settled(edit);
+
+  expect(edit.doc.child(1).children.map((letters) => [letters.text, letters.marks.length])).toStrictEqual([["ab", 0], ["cd", 1]]);
+});
+
+test("[PROSE-36] a copy of a block, which has its id until the Store gives it another, comes as a new block with no suggestion of another on it", () => {
+  const first = block("a0", "one");
+  const edit = new Transform(schema.node("doc", null, [first, plain("a1", "two")])).insert(first.nodeSize, first);
+  settled(edit);
+
+  expect(edit.doc.children.map((node) => coversIn(node).length)).toStrictEqual([1, 0, 0]);
+});
+
+test("[PROSE-36] a block with no id comes as a new block, though the one that it takes the place of had none either", () => {
+  const unnamed = schema.node("textblock", { id: null }, [schema.text("two")]);
+  const edit = new Transform(schema.node("doc", null, [plain("a0", "one"), unnamed])).replaceWith(5, 5 + unnamed.nodeSize, schema.node("textblock", { id: null, spans: BEN }, [schema.text("new")]));
+  settled(edit);
+
+  expect(edit.doc.children.map((node) => [node.textContent, coversIn(node).length])).toStrictEqual([["one", 0], ["new", 0]]);
+});

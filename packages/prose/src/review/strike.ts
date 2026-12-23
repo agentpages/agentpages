@@ -77,9 +77,9 @@ export const replaced = (proposing: Proposing, { from, to, slice }: Replacing): 
   const { edit, by, kept } = proposing;
   const size = edit.doc.content.size;
   const end = struck(proposing, { from: placeIn(proposing, [from, 1]), to: placeIn(proposing, [to, from === to ? 1 : -1]) });
-  const step = edit.steps.length;
+  const [step, was] = [edit.steps.length, edit.doc];
   edit.replace(end, end, slice);
-  stepSettled(edit, { at: step, mine: [coverOf(by, { kind: "ins" })] });
+  stepSettled(edit, { at: step, was, mine: [coverOf(by, { kind: "ins" })] });
   splitKept(proposing, { at: end, slice });
   const grown = slice.size - (to - from);
   const within = kept.filter(({ at }) => at > from && at < to).reduce((sum, { size: held }) => sum + held, 0);

@@ -96,18 +96,25 @@ const insideSettled = (now: Node, arrival: Arrival): void => {
   });
 };
 
-const textAt = (doc: Node, pos: number): Omit<Placed, "parent"> | undefined => {
-  const $pos = doc.resolve(pos);
-  return $pos.parent.isTextblock ? { node: $pos.parent, pos: $pos.before() } : undefined;
+const textAt = (doc: Node, pos: number): Node | undefined => {
+  const { parent } = doc.resolve(pos);
+  return parent.isTextblock ? parent : undefined;
+};
+
+/** The block that a step ends in ends as the one it ended in did. What follows the step in that one follows it in this. */
+const endKept = (arrival: Arrival, { last, now, known }: { last: Node; now: Node; known: Map<string, number> }): void => {
+  const end = blockAt(now, arrival.to);
+  const pos = arrival.placeOf(end.node, end.pos);
+  if (pos !== undefined) endSettled(arrival.edit, { pos, ending: coversOf(last).filter(isComingOrGoing), isNew: !known.has(keyOf(end)) });
 };
 
 /**
  * Makes the spans right of what a step of an edit put in, which is part of a suggestion or of none. The block that the
  * step ends in still ends as it did.
  */
-export const stepSettled = (edit: Transform, { at, mine }: { at: number; mine: Spanned }): void => {
-  const [step, was, now, later] = [edit.steps[at], edit.docs[at], edit.docs[at + 1] ?? edit.doc, edit.mapping.slice(at + 1)];
-  if (!(step instanceof ReplaceStep) || was === undefined) return;
+export const stepSettled = (edit: Transform, { at, was, mine }: { at: number; was: Node; mine: Spanned }): void => {
+  const [step, now, later] = [edit.steps[at], edit.docs[at + 1] ?? edit.doc, edit.mapping.slice(at + 1)];
+  if (!(step instanceof ReplaceStep)) return;
   const range = { from: step.from, to: step.from + step.slice.size };
   const placeOf = (node: Node, pos: number): number | undefined => {
     const [place, found] = [later.map(pos), edit.doc.nodeAt(later.map(pos))];
@@ -119,10 +126,9 @@ export const stepSettled = (edit: Transform, { at, mine }: { at: number; mine: S
   };
   const [known, left] = [keysIn(edit.before), keysIn(edit.doc)];
   const isKnown = (placed: Placed): boolean => nameOf(placed.node) !== null && (known.get(keyOf(placed)) ?? 0) >= Math.max(1, left.get(keyOf(placed)) ?? 0);
-  const [last, end] = [textAt(was, step.to), textAt(now, range.to)];
-  insideSettled(now, { ...range, edit, placeOf, rangeOf, isKnown, mine });
-  const pos = end === undefined ? undefined : placeOf(end.node, end.pos);
-  if (last !== undefined && end !== undefined && pos !== undefined) endSettled(edit, { pos, ending: coversOf(last.node).filter(isComingOrGoing), isNew: !known.has(keyOf({ ...end, parent: now })) });
+  const [last, arrival] = [textAt(was, step.to), { ...range, edit, placeOf, rangeOf, isKnown, mine }];
+  insideSettled(now, arrival);
+  if (last !== undefined) endKept(arrival, { last, now, known });
 };
 
 /**
@@ -131,5 +137,5 @@ export const stepSettled = (edit: Transform, { at, mine }: { at: number; mine: S
  * of words has neither.
  */
 export const settled = (edit: Transform): void => {
-  for (const at of edit.steps.keys()) stepSettled(edit, { at, mine: [] });
+  edit.docs.forEach((was, at) => { stepSettled(edit, { at, was, mine: [] }); });
 };
