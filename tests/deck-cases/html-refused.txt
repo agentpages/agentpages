@@ -15,3 +15,27 @@ attribute_value line 1, column 31, <line>: from is "a b", and takes the id of an
 ---
 <section><div style="display:grid;place-items:center"><p>x</p><p>y</p></div></section>
 style_unknown line 1, column 35, <div>: justify-items is not kept. Use a flex group with align-items, or align-self on each
+---
+<style>:root{--a:#ff0000;--b:#0000ff}p{color:var(--ink)}</style><section><p>x</p></section>
+token_none line 1, column 40, p: color: var(--ink) is not set: there are --a, --b
+---
+<section><aside><div>a<div>b</div></div></aside><p>x</p></section>
+words_box line 1, column 17, <div>: Notes are paragraphs of words: write <p> in the <aside>. For a box on the slide, use a <div>
+---
+<section><svg viewBox="0 0 1 1"><path d="M0 0" foo="1"/></svg></section>
+drawing_form line 1, column 48, <path>: A drawing has no foo. Its look is in attributes such as fill, fill-opacity, fill-rule, stroke, stroke-width, stroke-opacity, stroke-dasharray, stroke-dashoffset, stroke-linecap, stroke-linejoin, stroke-miterlimit, opacity
+---
+<section><svg viewBox="0 0 1 1"><path d="M0 0" style="fill:url(https://a.test/b.svg#c)"/></svg></section>
+drawing_form line 1, column 55, <path>: fill leads out of the drawing. It takes only #id, of something in the same <svg>
+---
+<style>path{fill:url(https://a.test/b.svg#c)}</style><section><svg viewBox="0 0 1 1"><path d="M0 0"/></svg></section>
+drawing_form line 1, column 86, <path>: fill leads out of the drawing. It takes only #id, of something in the same <svg>
+---
+<section><svg viewBox="0 0 1 1"><path d="M0 0" style="transform:spin"/></svg></section>
+drawing_form line 1, column 55, <path>: transform of <path> is not kept in a drawing. Write it as an attribute, such as transform="rotate(20 960 540)"
+---
+<section><svg viewBox="0 0 1 1"><path d="M0 0" style="mix-blend-mode:multiply"/></svg></section>
+drawing_form line 1, column 55, <path>: mix-blend-mode of <path> is not kept in a drawing. There are fill, fill-opacity, fill-rule, stroke, stroke-width, stroke-opacity, stroke-dasharray, stroke-dashoffset, stroke-linecap, stroke-linejoin, stroke-miterlimit, opacity, clip-path, clip-rule, mask, font-family, font-size, font-weight, font-style, text-anchor, dominant-baseline, letter-spacing, stop-color, stop-opacity, marker-start, marker-mid, marker-end, vector-effect, paint-order, visibility
+---
+<section><svg viewBox="0 0 1 1"><path d="M0 0" style="filter:spin"/></svg></section>
+drawing_form line 1, column 55, <path>: filter of <path> is not kept in a drawing. There are fill, fill-opacity, fill-rule, stroke, stroke-width, stroke-opacity, stroke-dasharray, stroke-dashoffset, stroke-linecap, stroke-linejoin, stroke-miterlimit, opacity, clip-path, clip-rule, mask, font-family, font-size, font-weight, font-style, text-anchor, dominant-baseline, letter-spacing, stop-color, stop-opacity, marker-start, marker-mid, marker-end, vector-effect, paint-order, visibility

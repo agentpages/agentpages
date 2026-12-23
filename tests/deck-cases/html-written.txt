@@ -293,3 +293,112 @@ c</b></p>
   <p style="position:relative; z-index:1">a</p>
   <p style="position:relative; height:10px">b</p>
 </section>
+---
+<style>p{color:var(--nope, var(--a))}</style><section><p style="--a:#ff0000">x</p></section>
+<section>
+  <p style="color:#ff0000">x</p>
+</section>
+---
+<style>p{color:var(--nope, #00ff00)}</style><section><p>x</p></section>
+<section>
+  <p style="color:#00ff00">x</p>
+</section>
+---
+<style>:root{--f:"Inter Tight", sans-serif}p{font:700 20px var(--f)}</style><section><p>x</p></section>
+<style>
+:root{--f:"Inter Tight", sans-serif}
+</style>
+<section>
+  <p style="font-family:var(--f); font-size:20px; font-weight:700">x</p>
+</section>
+---
+<style>:root{--f:"Inter Tight", sans-serif}</style><section><svg viewBox="0 0 10 10"><text font-family="var(--f), serif">x</text></svg></section>
+<style>
+:root{--f:"Inter Tight", sans-serif}
+</style>
+<section>
+  <svg viewBox="0 0 10 10"><text font-family="&quot;Inter Tight&quot;, sans-serif, serif">x</text></svg>
+</section>
+---
+<style>:root{--f:"Inter Tight", sans-serif}</style><section><svg viewBox="0 0 10 10"><text font-family="var(--f)">x</text></svg></section>
+<style>
+:root{--f:"Inter Tight", sans-serif}
+</style>
+<section>
+  <svg viewBox="0 0 10 10"><text font-family="var(--f)">x</text></svg>
+</section>
+---
+<style>p{font-family:var(--nope, "A B", serif)}</style><section><p>x</p></section>
+<section>
+  <p style="font-family:'A B', serif">x</p>
+</section>
+---
+<style>p{margin:var(--nope, 1px 2px)}</style><section><p>x</p></section>
+<section>
+  <p style="margin:1px 2px">x</p>
+</section>
+---
+<body style="color:#ff0000"><div><section><p>x</p></section></div></body>
+<section style="color:#ff0000">
+  <p>x</p>
+</section>
+---
+<body style="background:#ff0000"><div><section><p>x</p></section></div></body>
+<section style="background:#ff0000">
+  <p>x</p>
+</section>
+---
+<section><aside>a<p>b</p>c</aside><p>x</p></section>
+<section>
+  <p>x</p>
+  <aside><p>a</p><p>b</p><p>c</p></aside>
+</section>
+---
+<section><svg viewBox="0 0 1 1"><path d="M0 0" style="transform:none"/></svg></section>
+<section>
+  <svg viewBox="0 0 1 1"><path d="M0 0" transform="none"/></svg>
+</section>
+---
+<section><svg viewBox="0 0 1 1"><path d="M0 0" style="transform:rotate(2deg)"/></svg></section>
+<section>
+  <svg viewBox="0 0 1 1"><path d="M0 0" transform="rotate(2)"/></svg>
+</section>
+---
+<section><svg viewBox="0 0 1 1"><path d="M0 0" style="color:shiny"/></svg></section>
+<section>
+  <svg viewBox="0 0 1 1"><path d="M0 0"/></svg>
+</section>
+---
+<section><svg viewBox="0 0 1 1"><path d="M0 0" style="fill:shiny"/></svg></section>
+<section>
+  <svg viewBox="0 0 1 1"><path d="M0 0" fill="shiny"/></svg>
+</section>
+---
+<section><svg viewBox="0 0 1 1"><path d="M0 0" style="mix-blend-mode:normal"/></svg></section>
+<section>
+  <svg viewBox="0 0 1 1"><path d="M0 0"/></svg>
+</section>
+---
+<section><svg viewBox="0 0 1 1"><path d="M0 0" style="text-decoration:none"/></svg></section>
+<section>
+  <svg viewBox="0 0 1 1"><path d="M0 0"/></svg>
+</section>
+---
+<section><div>x</div><section><p>y</p></section></section>
+<section>
+  <div>x</div>
+  <div>
+    <p>y</p>
+  </div>
+</section>
+---
+<body style="background:#ff0000"><section style="background:#0000ff"><p>x</p></section></body>
+<section style="background:#0000ff">
+  <p>x</p>
+</section>
+---
+<section><aside>a<div>b</div>c<p>d</p></aside><p>x</p></section>
+<section>
+  <p>x</p>
+  <aside><p>a</p><p>b</p><p>c</p><p>d</p></aside>
+</section>
