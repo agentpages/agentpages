@@ -19,7 +19,7 @@ export { againOf, yjsOf } from "./model/again.js";
 export { type Difference, differenceOf } from "./model/between.js";
 export { insertBlocks } from "./model/writes.js";
 export { weightOf } from "./model/weight.js";
-export type { Writing } from "./model/writing.js";
+export { isLaterPart, type Writing } from "./model/writing.js";
 export { type Hunk, hunksBetween, lettersIn } from "./model/letters.js";
 export { hashOf } from "./model/hash.js";
 export { freshId, repairIds } from "./model/ids.js";
