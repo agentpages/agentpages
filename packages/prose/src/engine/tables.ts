@@ -5,6 +5,7 @@ import { isBlank, isTable } from "../model/places.js";
 import { squared } from "../model/tables/square.js";
 import { broughtIn } from "./brought.js";
 import { documentIn, textOf } from "./fold.js";
+import { straysHomed } from "./strays.js";
 import { writtenAndSaid } from "./write.js";
 
 const TABLES_MENDED = "Rows and columns that people changed at once were made whole again.";
@@ -21,7 +22,8 @@ const isRest = (node: Node, before: Node | undefined): boolean => isEnd(node) ||
 export const tablesMended = (yjs: Y.Doc, { naming, isNew }: { naming: Naming; isNew?: ((id: Y.ID) => boolean) | undefined }): string[] => {
   const [was, text] = [documentIn(yjs), textOf(yjs)];
   const squaring = { brought: isNew === undefined ? new Set<string>() : broughtIn(text, isNew), random: naming.random };
-  const stay = was.children.filter((node, at) => !isRest(node, was.children[at - 1]));
+  const nodes = isNew === undefined ? was.children : straysHomed(text, isNew);
+  const stay = nodes.filter((node, at) => !isRest(node, nodes[at - 1]));
   const blocks = stay.flatMap((node) => (isTable(node) ? squared(node, squaring).map((one) => identified(one, naming)) : [node]));
   const now = was.type.create(was.attrs, blocks);
   if (now.eq(was)) return [];

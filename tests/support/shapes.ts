@@ -5,73 +5,26 @@ import { numberIn, typeBlocks } from "./spec.ts";
 
 /** Section 2.1 of the spec: the rule a field follows, by its name. Every number is a count unless named here. */
 const FIELD_RULES: Record<string, RuleName> = {
-  collection: "id",
-  id: "id",
-  typeId: "id",
-  threadId: "id",
-  fileId: "id",
-  format: "id",
-  part: "id",
-  requestId: "id",
-  frame: "id",
-  pageId: "uuid",
-  opId: "uuid",
-  viewId: "uuid",
-  key: "id",
-  updatedAt: "timestamp",
-  createdAt: "timestamp",
-  at: "timestamp",
-  title: "name",
-  name: "name",
-  mimeType: "name",
-  description: "description",
-  quote: "description",
-  body: "body",
-  guides: "body",
-  topic: "id",
-  topics: "id",
-  blob: "base64",
-  update: "base64",
-  state: "base64",
-  limit: "limit",
-  cursor: "cursor",
-  "agentpages/frames/open.url": "frameUrl",
-  "Capability.version": "version",
-  "DocQuote.find": "quote",
-  "DocView.text": "quote",
-  "NewBoardElement.at": "coordinate",
-  "BoardProperties.size": "boardSide",
-  "BoardProperties.text": "boardText",
-  "BoardProperties.points": "points",
-  "BoardProperties.file": "id",
-  "BoardProperties.alt": "description",
-  "BoardPoint.x": "coordinate",
-  "BoardPoint.y": "coordinate",
-  "BoardSpot.x": "coordinate",
-  "BoardSpot.y": "coordinate",
-  "BoardSpot.gap": "gap",
-  "BoardArrange.gap": "gap",
-  "BoardArrange.columns": "columns",
-  "BoardBox.x": "coordinate",
-  "BoardBox.y": "coordinate",
-  "BoardBox.w": "span",
-  "BoardBox.h": "span",
-  "boxes.x": "whole",
-  "boxes.y": "whole",
-  "boxes.w": "whole",
-  "boxes.h": "whole",
-  "BoardFinding.elements": "id",
-  "BoardFinding.element": "id",
-  "BoardFinding.line": "id",
-  "BoardFinding.size": "boardSide",
-  "BoardView.text": "quote",
-  "where.text": "quote",
-  "viewport.width": "side",
-  "viewport.height": "side",
-  "crop.x": "share",
-  "crop.y": "share",
-  "crop.width": "share",
-  "crop.height": "share",
+  collection: "id", id: "id", typeId: "id", threadId: "id", entryId: "id", fileId: "id", format: "id", part: "id", requestId: "id", frame: "id", key: "id", topic: "id", topics: "id",
+  pageId: "uuid", opId: "uuid", viewId: "uuid",
+  updatedAt: "timestamp", createdAt: "timestamp", at: "timestamp",
+  title: "name", name: "name", mimeType: "name",
+  description: "description", quote: "description", "BoardProperties.alt": "description",
+  body: "body", guides: "body",
+  blob: "base64", update: "base64", state: "base64",
+  limit: "limit", cursor: "cursor",
+  "agentpages/frames/open.url": "frameUrl", "Capability.version": "version",
+  "ViewThreads.tab": "id", "CommentsCompose.tab": "id",
+  "DocQuote.find": "quote", "DocView.text": "quote", "BoardView.text": "quote", "where.text": "quote",
+  "NewBoardElement.at": "coordinate", "BoardPoint.x": "coordinate", "BoardPoint.y": "coordinate", "BoardSpot.x": "coordinate", "BoardSpot.y": "coordinate", "BoardBox.x": "coordinate", "BoardBox.y": "coordinate",
+  "BoardProperties.size": "boardSide", "BoardFinding.size": "boardSide",
+  "BoardProperties.text": "boardText", "BoardProperties.points": "points", "BoardProperties.file": "id",
+  "BoardSpot.gap": "gap", "BoardArrange.gap": "gap", "BoardArrange.columns": "columns",
+  "BoardBox.w": "span", "BoardBox.h": "span",
+  "boxes.x": "whole", "boxes.y": "whole", "boxes.w": "whole", "boxes.h": "whole",
+  "BoardFinding.elements": "id", "BoardFinding.element": "id", "BoardFinding.line": "id",
+  "viewport.width": "side", "viewport.height": "side",
+  "crop.x": "share", "crop.y": "share", "crop.width": "share", "crop.height": "share",
 };
 
 /** Sections 5.7 and 5.8: the id of a block or an element is what the Store finds it by, and any text can be looked for. */
@@ -79,7 +32,7 @@ const UNRULED = new Set(["DocView.id", "BoardView.id"]);
 
 /** Sections 5.7 and 5.8: the types whose fields are all there are. */
 const CLOSED = new Set([
-  "DocTarget", "DocQuote", "DocBlocks", "DocPlaces", "DocContent", "DocOp", "DocView",
+  "DocTarget", "DocQuote", "DocBlocks", "DocPlaces", "DocLetters", "DocAnchor", "DocContent", "DocOp", "DocView",
   "BoardPoint", "BoardBox", "BoardProperties", "NewBoardElement", "BoardTarget", "where", "BoardSpot", "BoardArrange", "BoardOp", "to", "BoardView",
 ]);
 
@@ -92,9 +45,10 @@ const OF_THEIR_OWN = new Set(["boxes"]);
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", guides: "id", exports: "exportFormat" };
 
-/** Sections 5.4 and 5.5: a thread has at least one entry, a render at most so many diagnostics. */
+/** Sections 5.4 and 5.5: a thread has at least one entry, a reaction someone, a render at most so many diagnostics. */
 const LIST_BOUNDS: Record<string, Bounds> = {
   entries: { min: 1, max: Infinity },
+  by: { min: 1, max: Infinity },
   diagnostics: { min: 0, max: numberIn(/At most (\d+) diagnostics are returned/u) },
 };
 
@@ -109,6 +63,7 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   blob: "string",
   baseVersion: "number",
   threadId: "string",
+  entryId: "string",
   fileId: "string",
   format: "string",
   part: "string",
@@ -188,10 +143,14 @@ const objectOf = (members: TSSignature[], parent: string): Shape =>
 const literalValue = (node: TSType | undefined): unknown =>
   node?.type === "TSLiteralType" && node.literal.type === "Literal" ? node.literal.value : undefined;
 
+/** Section 5.6: what a host asks for a viewer is held to what the tool takes. */
+const ASKED = new Set(["DocAnchor"]);
+
 const declaredAs = (name: string, parent: string): Shape => {
   const declared = declarations.get(name);
   if (declared === undefined) return OPAQUE;
-  return Array.isArray(declared) ? objectOf(declared, parent) : shapeOf(declared, parent);
+  const shape = Array.isArray(declared) ? objectOf(declared, parent) : shapeOf(declared, parent);
+  return ASKED.has(name) ? asInput(shape) : shape;
 };
 
 /** The types that are being read, one in the other. One that is in itself is read again when it is used. */
@@ -233,6 +192,16 @@ const compositeOf = (node: TSType, parent: string): Shape => {
   if (node.type === "TSLiteralType") return literal(literalValue(node));
   if (node.type === "TSTypeLiteral") return objectOf(node.members, parent);
   if (node.type === "TSTypeReference") return referenceOf(node, parent);
+  return wrappedOf(node, parent);
+};
+
+/** A type in brackets, or a tuple of types of fixed length. */
+const wrappedOf = (node: TSType, parent: string): Shape => {
+  if (node.type === "TSParenthesizedType") return shapeOf(node.typeAnnotation, parent);
+  if (node.type === "TSTupleType") {
+    const items = node.elementTypes.flatMap((item) => ("type" in item && item.type.startsWith("TS") && item.type !== "TSNamedTupleMember" && item.type !== "TSOptionalType" && item.type !== "TSRestType" ? [shapeOf(item, parent)] : []));
+    return array(union(items), { min: items.length, max: items.length });
+  }
   throw new Error(`The spec uses ${node.type}, which these tests do not understand.`);
 };
 

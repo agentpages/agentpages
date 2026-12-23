@@ -1,9 +1,12 @@
-import { edit, type EditResult, ATOM_LETTER, parseMarkdown, read, repairIds, schema } from "@agentpages/prose";
+import { edit, type EditResult, ATOM_LETTER, complete, parseMarkdown, read, schema } from "@agentpages/prose";
 import { DOC_COLORS, DOC_KINDS, type DocNames, type DocOp, type DocView } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import { expect } from "vitest";
+
+/** The author of what an agent writes. */
+export const AGENT = { id: "agent" };
 
 /** Numbers from 0 to 1 that are the same on every run. */
 export const counting = (): (() => number) => {
@@ -23,7 +26,7 @@ export const docFrom = (markdown: string): Node => docOf(parseMarkdown(markdown)
 
 export const withIds = (doc: Node, random: () => number): Node => {
   const transform = new Transform(doc);
-  repairIds(transform, random);
+  complete(transform, random);
   return transform.doc;
 };
 
@@ -40,7 +43,7 @@ type Refused = Extract<EditResult, { refusal: object }>;
 
 /** An edit that must work. */
 export const done = (doc: Node, ...ops: DocOp[]): Done & { doc: Node } => {
-  const result = edit(doc, { ops, random: counting(), names: NAMES });
+  const result = edit(doc, { ops, random: counting(), names: NAMES, by: AGENT });
   if ("refusal" in result) throw new Error(result.refusal.message);
   result.transform.doc.check();
   return { ...result, doc: result.transform.doc };
@@ -48,7 +51,7 @@ export const done = (doc: Node, ...ops: DocOp[]): Done & { doc: Node } => {
 
 /** An edit that must not. */
 export const refused = (doc: Node, ...ops: DocOp[]): Refused["refusal"] => {
-  const result = edit(doc, { ops, random: counting(), names: NAMES });
+  const result = edit(doc, { ops, random: counting(), names: NAMES, by: AGENT });
   if ("text" in result) throw new Error(`It did: ${result.text}`);
   return result.refusal;
 };

@@ -142,8 +142,11 @@ test("[DOC-35] large checks new row id against existing table and enforces exact
   const md = `| a |\n|---|\n| 1 |\n\n| ${"y".repeat(400)} |\n|---|\n| 2 |`;
   const op = { op: "replace" as const, target: { find: "a" }, content: { markdown: "x".repeat(300) } };
   const names = { me: "", people: [], enums: [], tabs: [] };
-  expect(proseModel.edit(writtenAs(md), { edit: { ops: [op], names }, maxUpdateBytes: 1292 })).toMatchObject({ ok: false, refusal: { code: "row_too_large" } });
-  expect(proseModel.edit(writtenAs(md), { edit: { ops: [op], names }, maxUpdateBytes: 1293 }).ok).toBe(true);
+  expect(proseModel.edit(writtenAs(md), { edit: { ops: [op], names }, by: { id: "agent" }, maxUpdateBytes: 1292 })).toMatchObject({ ok: false, refusal: { code: "row_too_large" } });
+  expect(proseModel.edit(writtenAs(md), { edit: { ops: [op], names }, by: { id: "agent" }, maxUpdateBytes: 1293 }).ok).toBe(true);
+  const doc = writtenAs("| a |\n|---|\n| 1 |");
+  const row1 = proseModel.edit(doc, { edit: [{ op: "insert", at: { blocks: [String(blocksIn(docFrom(proseModel.state(doc)).getText(TEXT))[0]?.attrs.id)], row: 1 }, side: "before", content: { markdown: `| ${"x".repeat(80)} |` } }], by: { id: "agent" }, maxUpdateBytes: 120 });
+  expect(row1.ok).toBe(false);
 });
 
 test("[DOC-26] [PROSE-19] table end keys distinguish tables and table moves record around markers only in single saves", () => {

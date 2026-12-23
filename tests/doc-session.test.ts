@@ -1,42 +1,19 @@
-import { createDocSession, type DocSession, type DocStatus } from "@agentpages/doc";
+import { createDocSession } from "@agentpages/doc";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { type Letters, linesIn, textAt, writeIn } from "./support/body.ts";
+import { type Letters, linesIn, textAt } from "./support/body.ts";
 import { type ManualTimers, manualTimers } from "./support/bridge.ts";
+import { add, type Desk, desksOf } from "./support/doc-desk.ts";
 import { accepted, fakeLive, type FakeLive } from "./support/fake-live.ts";
-import { type LiveDoc, liveDoc, type Person } from "./support/live-doc.ts";
+import type { LiveDoc, Person } from "./support/live-doc.ts";
 import { call, inTurn, op, PAGE } from "./support/store.ts";
-
-interface Desk {
-  session: DocSession;
-  body: Y.Text | null;
-  status?: DocStatus;
-}
-
-const desks = (...viewers: number[]): Promise<LiveDoc<Desk>> =>
-  liveDoc<Desk>({
-    viewers,
-    random: () => 0.5,
-    open: (tools) => {
-      const session = createDocSession({ ...tools, access: "write" }, "main");
-      const desk: Desk = { session, body: null };
-      session.watch((body, status) => {
-        Object.assign(desk, { body, status });
-      });
-      return desk;
-    },
-  });
 
 const read = ({ opened }: Person<Desk>): string[] => linesIn(opened.body);
 
 const textOf = ({ opened }: Person<Desk>, at: number): Letters => textAt(opened.body, at);
 
-const add = ({ opened }: Person<Desk>, block: [string, string]): void => {
-  writeIn(opened.body, block);
-};
-
 const two = async (): Promise<{ doc: LiveDoc<Desk>; ann: Person<Desk>; ben: Person<Desk> }> => {
-  const doc = await desks(0, 1);
+  const doc = await desksOf({ viewers: [0, 1] });
   const [ann, ben] = doc.people;
   if (ann === undefined || ben === undefined) throw new Error("Nobody came.");
   add(ann, ["a", "one"]);
@@ -48,10 +25,10 @@ const two = async (): Promise<{ doc: LiveDoc<Desk>; ann: Person<Desk>; ben: Pers
 const DELETE: [string, unknown] = ["state_commit", { pageId: PAGE, scope: "page", opId: op(77), ops: [{ op: "delete", collection: "body", id: "main" }] }];
 
 test("a document that nobody wrote in is not made by opening it", async () => {
-  const doc = await desks(0);
+  const doc = await desksOf({ viewers: [0] });
 
   await expect(doc.stored()).resolves.toBeUndefined();
-  expect(doc.people[0]?.opened).toMatchObject({ status: { saved: true, current: true, readOnly: false } });
+  expect(doc.people[0]?.opened).toMatchObject({ status: { saved: true, current: true, readOnly: false, notices: [] } });
   expect(doc.people[0]?.opened.body?.length).toBe(0);
 });
 
@@ -91,7 +68,7 @@ test("[REL-18] what was made while nothing could be sent, and is more than the S
   await doc.rest();
   await doc.rest();
 
-  expect(ann.opened.status).toStrictEqual({ saved: true, current: true, readOnly: false });
+  expect(ann.opened.status).toStrictEqual({ saved: true, current: true, readOnly: false, notices: [] });
   expect(read(ben)[0] === `${words.toReversed().join("")}one`).toBe(true);
   expect(read(ann)).toStrictEqual(read(ben));
 });
@@ -107,8 +84,8 @@ test.each(["down", "deaf"] as const)("what is typed while the way is %s is saved
   const status = { ...ann.opened.status };
   await doc.rest();
 
-  expect(status).toStrictEqual({ saved: false, current: false, readOnly: false });
-  expect([read(ann), read(ben), ann.opened.status]).toStrictEqual([["BAoneC", "two"], ["BAoneC", "two"], { saved: true, current: true, readOnly: false }]);
+  expect(status).toStrictEqual({ saved: false, current: false, readOnly: false, notices: [] });
+  expect([read(ann), read(ben), ann.opened.status]).toStrictEqual([["BAoneC", "two"], ["BAoneC", "two"], { saved: true, current: true, readOnly: false, notices: [] }]);
 });
 
 test("[REL-16] a page that is read again has what others wrote, and keeps what was typed", async () => {

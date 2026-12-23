@@ -16,6 +16,9 @@ export const DOC_CAPABILITY = {
   ...(state && { state: { ...state, maxUpdateBytes: ROOM, maxLiveBytes: ROOM, models: [PROSE] } }),
 };
 
+/** What a server has that serves documents. */
+export const DOCUMENTS = { types: [docTypeOf(HTML)], capability: DOC_CAPABILITY };
+
 /** A Store with `PAGE`, a document of the type that agentpages brings, shared for writing. */
 export interface DocWorld {
   target: World;

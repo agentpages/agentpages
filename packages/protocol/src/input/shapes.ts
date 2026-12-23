@@ -13,6 +13,8 @@ export const isVariantLike = (schema: Any): schema is VariantLike => schema.type
 
 export const isUnionLike = (schema: Any): schema is Any & { options: readonly Any[] } => schema.type === "union";
 
+export const isTupleLike = (schema: Any): schema is Any & { items: readonly Any[] } => schema.type === "tuple" || schema.type === "strict_tuple";
+
 export const isArrayLike = (schema: Any): schema is Any & { item: Any } => schema.type === "array";
 
 export const isMapLike = (schema: Any): schema is Any & { map: MapRules<unknown> } => "map" in schema;

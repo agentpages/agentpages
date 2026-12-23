@@ -13,7 +13,7 @@ const insertRowAfter = (doc: Node, markdown: string): Node =>
 
 const mergedParts = (parts: Parts): string => {
   const store = kept();
-  save(store, worked(proseModel.merge(store, doneBy(store, (text) => { partsPut(text, parts); }))));
+  save(store, worked(proseModel.merge(store, { update: doneBy(store, (text) => { partsPut(text, parts); }), by: { id: "user" } })));
   return readText(store);
 };
 
@@ -67,13 +67,16 @@ test("[DOC-56] [PROSE-25] squaring keeps loose row text, clamps bottom rowspan, 
     worked(
       proseModel.merge(
         store,
-        doneBy(store, (text) => {
-          partsPut(text, [TABLE, rowPart("r1"), cell("c1"), "a", cell("c2"), "b", rowPart("r2"), cell("c1"), "c", cell("c2"), "d", END]);
-        }),
+        {
+          update: doneBy(store, (text) => {
+            partsPut(text, [TABLE, rowPart("r1"), cell("c1"), "a", cell("c2"), "b", rowPart("r2"), cell("c1"), "c", cell("c2"), "d", END]);
+          }),
+          by: { id: "user" },
+        },
       ),
     ),
   );
-  save(store, worked(proseModel.merge(store, doneBy(store, cutRowspan))));
+  save(store, worked(proseModel.merge(store, { update: doneBy(store, cutRowspan), by: { id: "user" } })));
   const cut = readText(store);
   expect(cut).toContain("| a | b |");
   expect(cut).toContain("| c |  |");

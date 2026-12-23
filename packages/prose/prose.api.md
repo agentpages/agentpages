@@ -7,11 +7,13 @@
 import { Attrs } from 'prosemirror-model';
 import { BODY } from '@agentpages/protocol';
 import { DocKind } from '@agentpages/protocol';
+import { DocLetters } from '@agentpages/protocol';
 import { DocNames } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
 import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
 import { Fragment } from 'prosemirror-model';
+import { LiveAuthor } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { MAIN } from '@agentpages/protocol';
 import { Node as Node_2 } from 'prosemirror-model';
@@ -34,8 +36,22 @@ export const ATOM_LETTER = "￼";
 // @public
 export type AtomName = "footnote" | ChipName;
 
+// @public
+export type Author = LiveAuthor;
+
+// @public
+export interface AuthoredSuggestion extends Author {
+    // (undocumented)
+    s: string;
+}
+
 // @public (undocumented)
 export type Axis = "row" | "col";
+
+// Warning: (ae-forgotten-export) The symbol "Cover" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const becomingOf: (input: Cover) => [string, unknown][];
 
 // @public (undocumented)
 export const blankCell: (schema: Schema, attrs?: Attrs) => Node_2;
@@ -55,6 +71,9 @@ export const blocksIn: (text: Y.Text, into?: DocSchema) => Node_2[];
 export const blocksOf: (doc: Node_2) => Block[];
 
 export { BODY }
+
+// @public
+export const canDecide: (text: Y.Text, input: [readonly Transform[], number]) => boolean;
 
 // @public
 export interface Chart {
@@ -113,10 +132,30 @@ export const chipsIn: (doc: Node_2) => Chip[];
 // @public
 export const COLUMN_WIDTHS: readonly [40, 1200];
 
+// Warning: (ae-forgotten-export) The symbol "LetterRange" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type Commented = LetterRange | {
+    pos: number;
+};
+
+// Warning: (ae-forgotten-export) The symbol "Beginning" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const commented: (doc: Node_2, input: Beginning) => {
+    transform: Transform;
+    quote: string;
+};
+
 // Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
 //
 // @public
 export const complete: (edit: Transform, random: Random) => void;
+
+// Warning: (ae-forgotten-export) The symbol "Spanned" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const coversIn: (node: Node_2) => Spanned;
 
 // Warning: (ae-forgotten-export) The symbol "Csv" needs to be exported by the entry point index.d.ts
 //
@@ -125,6 +164,20 @@ export const csvOf: (text: string) => Csv;
 
 // @public
 export const DAY_PATTERN: RegExp;
+
+// @public
+export const decided: (edit: Transform, decision: Decision) => void;
+
+// @public
+export interface Decision {
+    // (undocumented)
+    accept: boolean;
+    // (undocumented)
+    suggestion: string;
+}
+
+// @public
+export const decisionWritten: (text: Y.Text, input: [readonly Transform[], Pick<Writing, "origin">]) => boolean;
 
 // @public
 export const depthOf: (node: Node_2) => number;
@@ -153,24 +206,23 @@ export const drawingOf: (source: string) => {
 };
 
 // @public
-export const edit: (doc: Node_2, input: Edits) => EditResult;
+export const edit: (doc: Node_2, edits: Edits) => EditResult;
 
+// Warning: (ae-forgotten-export) The symbol "EditMade" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-export type EditResult = {
-    transform: Transform;
-    text: string;
-    notices: string[];
-    files: string[];
-} | {
+export type EditResult = EditMade | {
     refusal: ProseRefusal;
 };
 
 // @public (undocumented)
 export interface Edits {
+    by: Author;
     names: DocNames;
     // (undocumented)
     ops: readonly DocOp[];
     random: () => number;
+    suggest?: boolean;
 }
 
 // @public (undocumented)
@@ -249,6 +301,12 @@ export const isItem: (node: Node_2) => boolean;
 export const isKind: (node: Node_2, ...kinds: Kind[]) => boolean;
 
 // @public
+export const isOfNew: (text: Y.Text, input: Y.Item) => boolean;
+
+// @public
+export const isSuggesting: (input: Cover) => boolean;
+
+// @public
 export const isTyping: (input: Transform) => boolean;
 
 // @public (undocumented)
@@ -279,6 +337,19 @@ export const labelsOf: (element: XmlElement) => Label[];
 export const lettersIn: (text: string) => string[];
 
 // @public
+export const lettersOn: (text: Y.Text, input: {
+    doc: Node_2;
+    on: Commented;
+}) => DocLetters["chars"];
+
+// @public
+export const lettersRead: (node: Node_2, input: {
+    from: number;
+    to: number;
+    names: Omit<DocNames, "me">;
+}) => string;
+
+// @public
 export interface Lines {
     // (undocumented)
     at: number;
@@ -299,8 +370,10 @@ export const LOOSE = "";
 
 export { MAIN }
 
+// Warning: (ae-forgotten-export) The symbol "SpanMark" needs to be exported by the entry point index.d.ts
+//
 // @public (undocumented)
-export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code";
+export type MarkName = SpanMark | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code";
 
 // @public
 export const MAX_DEPTH = 23;
@@ -319,6 +392,12 @@ export const parseMarkdown: (markdown: string) => Written;
 
 // @public
 export const printMarkdown: (blocks: readonly Node_2[]) => string;
+
+// @public
+export const proposed: (asked: Transform, input: {
+    by: AuthoredSuggestion;
+    random: Random;
+}) => Suggested;
 
 // @public
 export const proseModel: LiveModel;
@@ -364,22 +443,19 @@ export type Reads = {
     since: Node_2;
 };
 
+// Warning: (ae-forgotten-export) The symbol "ReviewCode" needs to be exported by the entry point index.d.ts
+//
 // @public
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "visual_invalid" | "row_too_large" | "block_too_large" | "no_change";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "visual_invalid" | "row_too_large" | "block_too_large" | "no_change" | ReviewCode;
 
 // @public
 export const repairIds: (edit: Transform, random: Random) => void;
 
+// Warning: (ae-forgotten-export) The symbol "Loose" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Marked" needs to be exported by the entry point index.d.ts
+//
 // @public
-export interface Run {
-    // (undocumented)
-    marker: Y.Map<unknown> | null;
-    // Warning: (ae-forgotten-export) The symbol "Op" needs to be exported by the entry point index.d.ts
-    //
-    // (undocumented)
-    ops: Op[];
-    start: number;
-}
+export type Run = Loose | Marked;
 
 // @public
 export const runsIn: (text: Y.Text) => Run[];
@@ -391,6 +467,9 @@ export const sayRedone: (text: Y.Text, redone: Redone) => void;
 
 // @public
 export const schema: DocSchema;
+
+// @public
+export const settled: (edit: Transform) => void;
 
 // @public (undocumented)
 export const slotAt: (input: Grid, place: GridPlace) => GridSlot | undefined;
@@ -408,6 +487,17 @@ export const startOf: (nodes: readonly Node_2[]) => number;
 export const stepsWritten: (text: Y.Text, input: [readonly Transform[], Writing]) => boolean;
 
 // @public
+export interface Suggested {
+    // (undocumented)
+    edit: Transform;
+    // (undocumented)
+    placeOf?: (pos: number, side: -1 | 1) => number;
+}
+
+// @public
+export const suggestionsIn: (doc: Node_2) => Map<string, AuthoredSuggestion>;
+
+// @public
 export const SVG_ATTRIBUTES: readonly string[];
 
 // @public
@@ -421,6 +511,12 @@ export type TablePart = "row" | "cell";
 
 // @public
 export const TEXT = "prose";
+
+// @public
+export const threadsHeld: <T>(text: Y.Text, change: () => T) => T;
+
+// @public
+export const threadsOf: (node: Node_2) => string[];
 
 // @public
 export type TooLarge = "block" | "row";
@@ -455,13 +551,20 @@ export type VisualLanguage = (typeof VISUAL_LANGUAGES)[number];
 export const weightOf: (transaction: Y.Transaction) => number;
 
 // @public
+export const wholeRead: (node: Node_2, names: Omit<DocNames, "me">) => string;
+
+// @public
 export const withLines: (grid: Grid, lines: Lines) => Grid;
 
 // @public
 export const withoutLines: (grid: Grid, lines: Lines) => Grid;
 
 // @public
+export const wordsWithout: (node: Node_2, name: "ins" | "del") => string;
+
+// @public
 export interface Writing {
+    closing?: () => void;
     // (undocumented)
     most: number;
     // (undocumented)

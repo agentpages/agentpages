@@ -67,15 +67,18 @@ export interface Letter {
 const isChipEmbed = (embed: object): embed is { kind: ChipName } => "kind" in embed && CHIPS.some((chip) => chip === embed.kind);
 
 /** What a letter reads, or an atom says. A chip says only its kind: it stays the same whatever it points to now. */
-const letterOf = (content: Y.Item["content"], offset: number): string | null => {
+export const letterOf = (content: Y.Item["content"] | undefined, offset: number): string | null => {
   if (content instanceof Y.ContentString) return content.str.charAt(offset);
   return content instanceof Y.ContentEmbed ? JSON.stringify(isChipEmbed(content.embed) ? content.embed.kind : content.embed) : null;
 };
 
 export const isMarker = ({ letter }: Pick<Letter, "letter">): boolean => letter === null;
 
+/** The letters of an item. */
+export const idsOf = (item: Pick<Y.Item, "id" | "length">): Y.ID[] => idsIn(runOfItem(item));
+
 /** The letters of an item, the first of them at a place. */
-export const lettersOf = (item: Y.Item, at: number): Letter[] => idsIn(runOfItem(item)).map((id, offset) => ({ id, at: at + offset, letter: letterOf(item.content, offset) }));
+export const lettersOf = (item: Y.Item, at: number): Letter[] => idsOf(item).map((id, offset) => ({ id, at: at + offset, letter: letterOf(item.content, offset) }));
 
 /** The items of a text that are there, from the one at a place on, and where each begins. */
 const itemsFrom = function* (text: Y.Text, start: number): Generator<[item: Y.Item, at: number]> {
@@ -136,18 +139,36 @@ const runsOf = (copies: readonly Rewritten[]): Again[] =>
 const entryOf = (yjs: Y.Doc, { by, copy, length, client, clock }: Again): YjsWrite =>
   entryWritten(againOf(yjs), [keyOf(Y.createID(by, copy)), `${String(length)}.${String(client)}.${String(clock)}`]);
 
-/** The first letter, atom or marker that a document has written since a clock of its own. */
-const firstSince = (yjs: Y.Doc, clock: number): Y.ID => {
-  let item = Y.getItem(yjs.store, Y.createID(yjs.clientID, clock));
-  while (item instanceof Y.Item && !item.countable) item = Y.getItem(yjs.store, Y.createID(yjs.clientID, item.id.clock + item.length));
-  return item.id;
+/** The id of the next letter that the writer of a document writes. */
+export const nextOf = (yjs: Y.Doc): Y.ID => Y.createID(yjs.clientID, Y.getState(yjs.store, yjs.clientID));
+
+/** Whether a letter was written when one was the next that its writer would write, or later. */
+export const isSince = (next: Y.ID): ((id: Y.ID) => boolean) => ({ client, clock }) => client === next.client && clock >= next.clock;
+
+/** The letters, atoms and markers that a document has written since a clock of its own. */
+const writtenSince = (yjs: Y.Doc, clock: number): Y.ID[] => {
+  const ids: Y.ID[][] = [];
+  for (let at = clock; at < Y.getState(yjs.store, yjs.clientID); ) {
+    const item = Y.getItem(yjs.store, Y.createID(yjs.clientID, at));
+    if (item instanceof Y.Item && item.countable && item.parentSub === null) ids.push(idsOf(item));
+    at = item.id.clock + item.length;
+  }
+  return ids.flat();
 };
 
-/** Writes letters, and says at once which they are written again for. */
-export const writtenAgain = (yjs: Y.Doc, [write, { length, original }]: [() => void, { length: number; original: Y.ID }]): void => {
+/** Writes, and answers the letters, atoms and markers that it put in. */
+export const writtenBy = (yjs: Y.Doc, write: () => void): Y.ID[] => {
   const since = Y.getState(yjs.store, yjs.clientID);
   write();
-  entryOf(yjs, { by: yjs.clientID, copy: firstSince(yjs, since).clock, length, client: original.client, clock: original.clock }).act();
+  return writtenSince(yjs, since);
+};
+
+/** Writes letters, says at once which they are written again for, the first of them for one and so on, and answers them. */
+export const writtenAgain = (yjs: Y.Doc, [write, original]: [() => void, Y.ID]): Y.ID[] => {
+  const ids = writtenBy(yjs, write);
+  const copies = ids.map((now, at) => ({ now, was: Y.createID(original.client, original.clock + at) }));
+  for (const again of runsOf(copies)) entryOf(yjs, again).act();
+  return ids;
 };
 
 /** What says of letters written again in place of which they are. What is said of a letter stays said. */

@@ -1,7 +1,7 @@
 import { proseModel, runsIn, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { docFrom, doneBy, editedIn, idAt, idsOf, type Kept, mergedInto, personAt, readText, refusalOf, writtenAs } from "./support/prose-live.ts";
+import { docFrom, doneBy, editedIn, idAt, idsOf, type Kept, mergedInto, merging, personAt, readText, refusalOf, writtenAs } from "./support/prose-live.ts";
 
 /** The lines of a document, without those of ids, and with the names that footnotes have in the Markdown they were written as. */
 const linesOf = (document: Kept): string[] => {
@@ -27,7 +27,7 @@ test.each<[string, object]>([
 ])("[PROSE-12] an atom with %s is refused", (...[, atom]) => {
   const document = writtenAs("one");
 
-  expect(refusalOf(proseModel.merge(document, doneBy(document, (text) => { text.insertEmbed(1, atom); })))).toMatchObject({ error: "InvalidParams" });
+  expect(refusalOf(merging(document, doneBy(document, (text) => { text.insertEmbed(1, atom); })))).toMatchObject({ error: "InvalidParams" });
 });
 
 /** Puts an atom among the letters of a text whose content is what no editor can write. */
@@ -41,14 +41,14 @@ const strangeAtom =
 test.each([null, 7, "footnote"])("[PROSE-12] an atom that is %j and no object is refused", (embed) => {
   const document = writtenAs("one");
 
-  expect(refusalOf(proseModel.merge(document, doneBy(document, strangeAtom(embed))))).toStrictEqual({ error: "InvalidParams", message: "The update is not one of a document: A document has no atom undefined." });
+  expect(refusalOf(merging(document, doneBy(document, strangeAtom(embed))))).toStrictEqual({ error: "InvalidParams", message: "The update is not one of a document: A document has no atom undefined." });
 });
 
 test("[PROSE-12] the number of a footnote is one place of the text, an object that names the note", () => {
   const document = writtenAs(NOTED);
   const note = idsOf(document)[2];
 
-  expect(runsIn(docFrom(proseModel.state(document)).getText(TEXT))[0]?.ops).toStrictEqual([{ insert: "one" }, { insert: { kind: "footnote", note } }, { insert: " two" }]);
+  expect(runsIn(docFrom(proseModel.state(document)).getText(TEXT))[0]?.ops).toStrictEqual(["one", { kind: "footnote", note }, " two"].map((insert) => ({ insert, attributes: undefined, spans: [] })));
   expect(linesOf(document)).toStrictEqual(["one[n2] two", "three", "[n2]: why"]);
 });
 

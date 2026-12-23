@@ -1,6 +1,6 @@
 import { complete, edit, MOST_CELLS, schema } from "@agentpages/prose";
-import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
+import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
 import { counting, docFrom, done, NAMES, refused, sampleTableDoc, textOf } from "./support/prose.ts";
 
@@ -45,6 +45,10 @@ test("[DOC-32] refuses invalid width, out-of-bounds spans, row spans, and stray 
   const stray = refused(doc, { op: "set", target: { blocks: [id], row: 1, col: 1 }, level: 2 });
   expect(stray.code).toBe("wrong_target");
   expect(stray.message).toContain("Cells have no `level`");
+
+  const justified = refused(doc, { op: "set", target: { blocks: [id], row: 1, col: 1 }, align: "justify" });
+  expect(justified.code).toBe("wrong_target");
+  expect(justified.message).toContain("Cells are aligned left, center or right.");
 });
 
 test("[DOC-35] replacing cell markdown keeps the existing textblock id", () => {
@@ -232,7 +236,7 @@ test("[DOC-32] table diff, repair, width on spans, pipe-table row insert, and em
   const id = tid(doc);
 
   expect(done(doc, { op: "set", target: { blocks: [id] }, header: false }).transform.steps).toHaveLength(1);
-  expect(() => edit(doc, { ops: [{ op: "set", target: { blocks: [] }, header: false }], random: counting(), names: NAMES })).toThrow(RangeError);
+  expect(() => edit(doc, { ops: [{ op: "set", target: { blocks: [] }, header: false }], by: { id: "agent" }, random: counting(), names: NAMES })).toThrow(RangeError);
 
   const merged = done(doc, { op: "set", target: { blocks: [id], row: 2, col: 1 }, colspan: 2 }).doc;
   const widened = done(merged, { op: "set", target: { blocks: [id], col: 1 }, width: 120 }).doc;

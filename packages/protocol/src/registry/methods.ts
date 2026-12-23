@@ -1,3 +1,4 @@
+import type { CommentsCompose, CommentsSelect, ViewThreads } from "../comments/notices.js";
 import type { Feature } from "../extension/constants.js";
 import type { ConvertMethods, DownloadMethods } from "../convert/methods.js";
 import type { FilesMethods } from "../files/methods.js";
@@ -17,6 +18,9 @@ export interface Notifications {
   "agentpages/state/committed": { params: Committed };
   "agentpages/frames/send": { params: FrameMessage };
   "agentpages/frames/receive": { params: FrameMessage };
+  "agentpages/view/threads": { params: ViewThreads };
+  "agentpages/comments/compose": { params: CommentsCompose };
+  "agentpages/comments/select": { params: CommentsSelect };
   "agentpages/presence/set": { params: PresenceSetParams };
   "agentpages/presence/others": { params: PresenceOthersParams };
 }
@@ -57,6 +61,9 @@ export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute } = 
   "agentpages/state/committed": { feature: "state", to: "view" },
   "agentpages/frames/send": { feature: "frames", to: "host" },
   "agentpages/frames/receive": { feature: "frames", to: "view" },
+  "agentpages/view/threads": { feature: null, to: "view" },
+  "agentpages/comments/compose": { feature: null, to: "host" },
+  "agentpages/comments/select": { feature: null, to: "host" },
   "agentpages/presence/set": { feature: "presence", to: "host" },
   "agentpages/presence/others": { feature: "presence", to: "view" },
 };

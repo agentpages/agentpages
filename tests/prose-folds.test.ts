@@ -1,7 +1,6 @@
-import { proseModel } from "@agentpages/prose";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { doneBy, heldIn, type Kept, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
+import { doneBy, heldIn, type Kept, mergedInto, merging, readText, writtenAs } from "./support/prose-live.ts";
 
 /** A document of one line, with a session of its own. */
 const lineOf = (words: string): Kept => ({ ...writtenAs(words), session: words });
@@ -49,7 +48,7 @@ test("[LIVE-3] a document reads as its parts say, when another process saved mor
 test("[LIVE-3] a change that was never saved is not in the document", () => {
   const document = lineOf("saved");
   const [lost, saved] = [typed(document, "lost "), typed(document, "well ")];
-  proseModel.merge(document, lost);
+  merging(document, lost);
 
   expect(readText(laterOf(document, saved))).toContain("well saved");
   expect(readText(laterOf(document, saved))).not.toContain("lost");
@@ -82,7 +81,7 @@ test("[LIVE-3] a merge brings the same to a document that is folded anew as to o
   const [first, second] = [without(3), without(4)];
   mergedInto(document, first);
   const anew = { ...document, session: "anew" };
-  const brought = [document, anew].map((one) => proseModel.merge(one, second));
+  const brought = [document, anew].map((one) => merging(one, second));
 
   expect(brought[0]).toStrictEqual(brought[1]);
 });
@@ -90,7 +89,7 @@ test("[LIVE-3] a merge brings the same to a document that is folded anew as to o
 test("[LIVE-3] a document that stays folded is no longer listened to once a change of it was made", () => {
   const document = lineOf("heard");
   const [on, off] = [vi.spyOn(Y.Doc.prototype, "on"), vi.spyOn(Y.Doc.prototype, "off")];
-  proseModel.merge(document, typed(document, "a"));
+  merging(document, typed(document, "a"));
   const [begun, ended] = [on.mock.calls, off.mock.calls];
   vi.restoreAllMocks();
 

@@ -1,4 +1,4 @@
-import { hashOf } from "@agentpages/prose";
+import { hashOf, schema } from "@agentpages/prose";
 import type { DocOp } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { bare, blockTo, hash, left, plan, planWith, rewordedTo, shapes } from "./support/prose-plan.ts";
@@ -131,6 +131,16 @@ test("[PROSE-11] blocks that do not follow each other are not replaced by one th
     opIndex: 0,
     message: "ops[0]: These blocks do not follow each other. Replace each with an op of its own.",
   });
+});
+
+test.each([
+  ["a thread", schema.marks.comment.create({ thread: "t1" })],
+  ["a suggestion to write", schema.marks.ins.create({ s: "sugg1", by: "agent" })],
+  ["a suggestion to delete", schema.marks.del.create({ s: "sugg1", by: "agent" })],
+])("[PROSE-8] %s that a replacement leaves is no style it drops", (...[, mark]) => {
+  const doc = schema.node("doc", null, [schema.node("textblock", { id: "a0" }, [schema.text("one two", [mark]), schema.text(" three")])]);
+
+  expect(done(doc, { op: "replace", target: { find: "two three" }, content: { markdown: "2" } }).notices).toStrictEqual([]);
 });
 
 test("[PROSE-8] styles that a replacement drops are named", () => {

@@ -1,7 +1,9 @@
 import { passForYjs } from "../support/doc-company.ts";
 import { expect, test } from "vitest";
-import { editing, type Editor, others, page, press, removeFirst, savedIn, typeLast } from "../support/doc-editor.ts";
+import { editing, type Editor, others, page, press, removeFirst, savedIn, type, typeLast } from "../support/doc-editor.ts";
 import { removeBlock } from "../support/prose-live.ts";
+import { caretAfter, click } from "../support/doc-caret.ts";
+import { suggesting } from "../support/suggesting.ts";
 import { notingUncaught } from "../support/uncaught.ts";
 
 /** One act of a person, long enough after the one before it to be undone alone. */
@@ -25,4 +27,15 @@ test("[DOC-56] a person can undo what they did to a block that came back by undo
 
   expect(uncaught).toStrictEqual([]);
   expect(page(editor).map((line) => line.replaceAll("|", ""))).toStrictEqual(["b"]);
+});
+
+test("[DOC-56] [DOC-67] a person undoes their decision on a suggestion alone, and the suggestion is back", async () => {
+  const editor = await suggesting("We ship");
+  caretAfter(editor, "ship");
+  await type(editor, " soon");
+  alone(editor, (accepting) => { click(accepting, "Accept all"); });
+  const accepted = editor.element.querySelectorAll("ins").length;
+  alone(editor, undo);
+
+  expect([accepted, [...editor.element.querySelectorAll("ins")].map(({ textContent }) => textContent), page(editor)]).toStrictEqual([0, [" soon"], ["We ship soon|"]]);
 });

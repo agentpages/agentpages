@@ -1,6 +1,7 @@
 import { COLUMN_WIDTHS, gridOf } from "@agentpages/prose";
 import { BLOCK_ATTRIBUTE } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
+import { PROPOSED, proposalsOf } from "../schema/proposals.js";
 import type { NodeView, ViewMutationRecord } from "prosemirror-view";
 
 /** How wide a column is that has no width of its own, once another has one. */
@@ -51,6 +52,8 @@ export class TableView implements NodeView {
     const isSized = widths.some((width) => width !== null);
     this.dom.setAttribute(BLOCK_ATTRIBUTE, String(id));
     this.dom.dataset.depth = String(depth);
+    this.dom.removeAttribute(PROPOSED);
+    for (const [name, value] of Object.entries<string>(proposalsOf(this.#node))) this.dom.setAttribute(name, value);
     this.#table.toggleAttribute("data-header", header === true);
     this.#table.style.width = isSized ? `${String(widths.reduce<number>((sum, width) => sum + (width ?? USUAL_WIDTH), 0))}px` : "";
     this.#table.classList.toggle("sized", isSized);

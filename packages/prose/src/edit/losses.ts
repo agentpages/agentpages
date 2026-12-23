@@ -6,10 +6,13 @@ import { leftBehind } from "./alone.js";
 import { applied } from "./apply.js";
 import type { OpChange, LetterRange } from "./change.js";
 
+/** The marks that are no style. */
+const REVIEW = new Set(["comment", "ins", "del"]);
+
 const stylesIn = (doc: Node, { from, to }: LetterRange): Set<string> => {
   const styles = new Set<string>();
   doc.nodesBetween(from, to, (node) => {
-    for (const { type, attrs } of node.marks) styles.add(typeof attrs.href === "string" ? `the link to ${attrs.href}` : type.name);
+    for (const { type, attrs } of node.marks.filter(({ type: { name } }) => !REVIEW.has(name))) styles.add(typeof attrs.href === "string" ? `the link to ${attrs.href}` : type.name);
   });
   return styles;
 };

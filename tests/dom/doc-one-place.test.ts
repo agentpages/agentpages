@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import * as Y from "yjs";
 import type { Typist } from "../support/doc-company.ts";
 import { editing, others, page, press, spansOf, type } from "../support/doc-editor.ts";
-import { caretAfter } from "../support/doc-tables.ts";
+import { caretAfter } from "../support/doc-caret.ts";
 import { company, placeAt, SAID, seenBy, typedInTurns, whole } from "../support/doc-turns.ts";
 import { addAsAgent } from "../support/play-agent.ts";
 import { changeWay, goingOn } from "../support/play-people.ts";

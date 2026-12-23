@@ -1,4 +1,4 @@
-import type { LiveChange } from "@agentpages/protocol";
+import type { LiveAsked, LiveChange } from "@agentpages/protocol";
 import type { LiveThings, ThingOp } from "@agentpages/things";
 import { expect } from "vitest";
 import * as Y from "yjs";
@@ -15,9 +15,12 @@ export interface Open<T> extends Kept {
   of: Reads<T>;
 }
 
+/** What an agent asks of a live model, with a default author and byte limit. */
+export const withEdit = (edit: unknown): LiveAsked => ({ edit, by: { id: "agent" }, maxUpdateBytes: MAX_UPDATE_BYTES });
+
 /** What an agent does, saved. */
 export const agentDoes = <T>(document: Open<T>, ...ops: unknown[]): LiveChange | null => {
-  const { change } = worked(document.of.model.edit(document, { edit: ops, maxUpdateBytes: MAX_UPDATE_BYTES }));
+  const { change } = worked(document.of.model.edit(document, withEdit(ops)));
   save(document, change);
   return change;
 };
@@ -60,7 +63,7 @@ export const personPuts = <T>(document: Open<T>, elements: Record<string, unknow
 /** Merges updates, saved, and returns what was mended. */
 export const merging = <T>(document: Open<T>, ...updates: Uint8Array[]): (string[] | undefined)[] =>
   updates.map((update) => {
-    const change = worked(document.of.model.merge(document, update));
+    const change = worked(document.of.model.merge(document, { update, by: { id: "agent" } }));
     save(document, change);
     return change?.notices;
   });

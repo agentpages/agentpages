@@ -20,8 +20,8 @@ test("[PROSE-14] blocks are valid in any order and at any depth", () => {
 });
 
 test("[PROSE-12] a block that does not say what it is, is a paragraph", () => {
-  expect({ ...schema.nodes.textblock.create().attrs }).toStrictEqual({ id: null, depth: 0, kind: "paragraph", level: 1, checked: false, start: null, language: "", align: null });
-  expect({ ...schema.nodes.pending.create().attrs }).toStrictEqual({ id: null, depth: 0, intent: "" });
+  expect({ ...schema.nodes.textblock.create().attrs }).toStrictEqual({ id: null, spans: null, depth: 0, kind: "paragraph", level: 1, checked: false, start: null, language: "", align: null });
+  expect({ ...schema.nodes.pending.create().attrs }).toStrictEqual({ id: null, spans: null, depth: 0, intent: "" });
 });
 
 test.each([

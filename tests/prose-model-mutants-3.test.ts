@@ -34,7 +34,7 @@ const seeded = (doc: Node): Y.Doc => {
 const itemIdsOf = (text: Y.Text): string[] => Array.from({ length: text.length }, (_, at) => keyOf(idAt(text, at)));
 
 const mergeMessage = (document: LiveDocument, update: Uint8Array): string => {
-  const res = proseModel.merge(document, update);
+  const res = proseModel.merge(document, { update, by: { id: "agent" } });
   return res.ok ? "" : res.refusal.message;
 };
 

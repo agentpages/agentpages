@@ -41,6 +41,7 @@ pre[data-drawn] > code {
 }
 
 .ProseMirror-focused pre[data-drawn].editing > code,
+pre[data-drawn] > code:has(ins, del),
 pre[data-drawn] > .drawn:empty + code,
 pre[data-drawn] > .drawn:has(> .problem:only-child) + code {
   display: block;

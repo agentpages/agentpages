@@ -1,8 +1,8 @@
 import * as Y from "yjs";
-import { entriesIn, keyOf, type Rewritten, sayAgain, yjsOf } from "./again.js";
+import { entriesIn, idsOf, keyOf, type Rewritten, sayAgain, yjsOf } from "./again.js";
 import { runOfOld } from "./copies.js";
 import { AGAIN } from "./names.js";
-import { byKey, idsIn, isWithin, runOfItem } from "./ranges.js";
+import { byKey, idsIn, isWithin } from "./ranges.js";
 import { rootsOf } from "./roots.js";
 import { goneIn, standingIn, standingNow, type Undone } from "./standing.js";
 import { allWritten } from "./writing.js";
@@ -12,7 +12,7 @@ const rewrittenIn = (yjs: Y.Doc, deletions: Undone["deletions"]): Rewritten[] =>
   const ids: Y.ID[][] = [];
   yjs.transact((transaction) => {
     Y.iterateDeletedStructs(transaction, deletions, (struct) => {
-      if (struct instanceof Y.Item && struct.parentSub === null && struct.countable && struct.redone !== null) ids.push(idsIn(runOfItem(struct)));
+      if (struct instanceof Y.Item && struct.parentSub === null && struct.countable && struct.redone !== null) ids.push(idsOf(struct));
     });
   });
   const nowOf = standingNow(yjs);

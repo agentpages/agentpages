@@ -1,4 +1,4 @@
-import { type Answer, DocEditingSchema, MAX_LIMIT, TypeInfoSchema, validate } from "@agentpages/protocol";
+import { type Answer, DocChangeSchema, MAX_LIMIT, TypeInfoSchema, validate } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { comment, REPLY, THREAD, withThread } from "./support/comments.ts";
 import { docEdit, documentWorld, DOC_TYPE, NEW_DOCUMENT, writing } from "./support/documents.ts";
@@ -21,6 +21,7 @@ const FIELDS: Told[] = [
   ["pages_list", { cursor: 7 }, "cursor: must be the nextCursor of the last result of this tool, as it was, not 7."],
   ["state_commit", { ops: [{ op: "merge", collection: "a", id: "a", update: 7 }] }, "ops[0].update: must be base64 in the standard alphabet, with padding, not 7."],
   ["comments_reply", { threadId: 7 }, "threadId: must be the id of a thread, as comments_list returns it: 1 to 128 letters, digits, _ or -, not 7."],
+  ["comments_react", { entryId: 7 }, "entryId: must be the id of an entry of the thread, as comments_list returns it: 1 to 128 letters, digits, _ or -, not 7."],
   ["comments_reply", { body: " \n" }, String.raw`body: must be your reply: text of 1 to 65536 characters, not the text " \n".`],
   ["types_get", { typeId: 7 }, "typeId: must be the typeId of a type, as types_list returns it: 1 to 128 letters, digits, _ or -, not 7."],
   ["pages_get", { pageId: 7 }, "pageId: must be a UUID in lowercase: the pageId of a page as pages_list returns it, not 7."],
@@ -167,7 +168,7 @@ test("[ERR-3] pages_render with a zero viewport side says what a side must be", 
   expect(told).toBe("viewport.width: must be a whole number from 1, not 0.");
 });
 
-test("[PKG-2] DocEditingSchema names the union shapes of targets and content", () => {
+test("[PKG-2] DocChangeSchema names the union shapes of targets and content", () => {
   const names = { tabs: [], enums: [], people: [], me: "" };
   const invalid = [
     [{ op: "delete", target: 7 }],
@@ -175,11 +176,24 @@ test("[PKG-2] DocEditingSchema names the union shapes of targets and content", (
     [{ op: "replace", target: { root: true }, content: 7 }],
   ];
 
-  expect(invalid.map((ops) => validate(DocEditingSchema, { ops, names }))).toMatchObject([
+  expect(invalid.map((ops) => validate(DocChangeSchema, { ops, names }))).toMatchObject([
     { ok: false, issues: [{ message: "Expected { find, nth?, all?, within? }, { blocks, row?, col? } or { root: true }" }] },
     { ok: false, issues: [{ message: "Expected { markdown } or { text }" }] },
     { ok: false, issues: [{ message: "Expected { markdown } or { text }" }] },
   ]);
+});
+
+test("[PKG-2] DocChangeSchema names the shapes of an anchor of a thread", () => {
+  const names = { tabs: [], enums: [], people: [], me: "" };
+
+  expect(validate(DocChangeSchema, { thread: "t1", anchor: 7, names })).toMatchObject({
+    ok: false,
+    issues: [{ message: "Expected { find, nth?, within? }, { blocks, row?, col? } of one block or cell, or { chars }" }],
+  });
+});
+
+test.each(["a change", null, 7])("[PKG-2] DocChangeSchema tells that %j is neither ops nor a thread", (input) => {
+  expect(validate(DocChangeSchema, input)).toMatchObject({ ok: false });
 });
 
 test("[PAGES-1] [PAGES-7] pages_publish tells why a missing type version, a kind change, or a stale baseVersion was refused", async () => {

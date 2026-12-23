@@ -1,4 +1,5 @@
 import type * as Y from "yjs";
+import type { Cover } from "./schema.js";
 
 /** A change of what a Yjs document holds, and at most how many bytes it takes. */
 export interface YjsWrite {
@@ -24,11 +25,29 @@ interface Uncut extends Whole {
   unit: TooLarge;
 }
 
-/** A change of a text that leaves a document. */
+/** Letters and markers that a change put in, and the spans they have. */
+export interface Put {
+  ids: readonly Y.ID[];
+  covers: readonly Cover[];
+}
+
+/** A change of a text. It answers what it put in. */
 export interface TextWrite extends YjsWrite {
+  act: () => readonly Put[];
   /** What it takes out: from which place on, and how many places. */
   takes?: [at: number, length: number];
 }
+
+const NOTHING_PUT: readonly Put[] = [];
+
+/** What makes a change that puts nothing in. */
+export const puttingNothing = (act: () => void) => (): readonly Put[] => {
+  act();
+  return NOTHING_PUT;
+};
+
+/** A change of what a Yjs document holds as a change of a text that puts nothing in. */
+export const asTextWrite = (write: YjsWrite): TextWrite => ({ ...write, act: puttingNothing(write.act) });
 
 /** What Yjs writes of a change beside what it holds: ids and lengths. */
 export const BARE = 100;
@@ -43,7 +62,7 @@ export const bytesOf = (value: unknown): number => {
 };
 
 export const deleted = (text: Y.Text, [at, length]: [number, number]): TextWrite[] =>
-  length === 0 ? [] : [{ bytes: BARE, takes: [at, length], act: () => { text.delete(at, length); } }];
+  length === 0 ? [] : [{ bytes: BARE, takes: [at, length], act: puttingNothing(() => { text.delete(at, length); }) }];
 
 /** An entry of a map that is written, whatever the map had there. */
 export const entryWritten = (map: Y.Map<unknown>, [key, value]: [string, unknown]): YjsWrite => ({ bytes: BARE + bytesOf(value), act: () => { map.set(key, value); } });
@@ -52,6 +71,8 @@ export const entryWritten = (map: Y.Map<unknown>, [key, value]: [string, unknown
 export interface Writing {
   origin?: unknown;
   most: number;
+  /** What ends each transaction, whatever it made. */
+  closing?: () => void;
 }
 
 export const bytesIn = (writes: readonly Pick<YjsWrite, "bytes">[]): number => writes.reduce((sum, { bytes }) => sum + bytes, 0);
@@ -74,7 +95,7 @@ export const asBlock = <T extends YjsWrite>(writes: readonly T[]): T[] => {
 };
 
 /** What is noted of a text between its changes. It changes nothing. */
-export const noting = (act: () => void): TextWrite => ({ bytes: 0, act });
+export const noting = (act: () => void): TextWrite => ({ bytes: 0, act: puttingNothing(act) });
 
 const unitAbove = ({ whole, uncut = 0 }: YjsWrite, most: number): TooLarge | undefined => {
   if (whole !== undefined && whole.bytes > most) return whole.unit;
@@ -94,7 +115,7 @@ const goesWith = (last: YjsWrite, [{ bytes, whole, block }, left]: [YjsWrite, nu
 };
 
 /** Makes changes in order, as many at once as fit. Each is asked for once those before it are made. */
-export const allWritten = (yjs: Y.Doc, [writes, { origin, most }]: [Iterable<YjsWrite>, Writing]): void => {
+export const allWritten = (yjs: Y.Doc, [writes, { origin, most, closing }]: [Iterable<YjsWrite>, Writing]): void => {
   const all = writes[Symbol.iterator]();
   let next = all.next();
   const group = (): void => {
@@ -105,6 +126,7 @@ export const allWritten = (yjs: Y.Doc, [writes, { origin, most }]: [Iterable<Yjs
       last.act();
       next = all.next();
     }
+    closing?.();
   };
   while (next.done !== true) yjs.transact(group, origin);
 };

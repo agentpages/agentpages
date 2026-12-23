@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 import { runsIn } from "@agentpages/prose";
 import * as Y from "yjs";
 import { box, type Editor, mounted, others, press } from "../support/doc-editor.ts";
-import { caretAfter, cellsBetween, click, editingTable, posOf } from "../support/doc-tables.ts";
+import { caretAfter, click, posOf } from "../support/doc-caret.ts";
+import { cellsBetween, editingTable } from "../support/doc-tables.ts";
 
 const buttonOf = (editor: Editor, label: string): HTMLButtonElement => {
   const found = editor.element.querySelector(`button[aria-label="${label}"]`);

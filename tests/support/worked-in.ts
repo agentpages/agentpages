@@ -3,6 +3,9 @@ import { onTestFinished, vi } from "vitest";
 /** What the browser draws next. */
 const frames: FrameRequestCallback[] = [];
 
+/** Lets what is drawn later, or asked of a host, come. */
+export const settled = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
+
 /** Draws the next picture. */
 export const drawFrame = (): void => {
   for (const draw of frames.splice(0)) draw(0);

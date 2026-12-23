@@ -39,6 +39,7 @@ export interface DocEditParams {
   /** The tab to edit. Without it, `MAIN`. */
   tab?: string;
   ops: DocOp[];
+  suggest?: boolean;
 }
 
 export interface DocEditResult {

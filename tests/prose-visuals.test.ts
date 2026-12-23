@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
-import { chartOf, drawingOf, labelsOf, printMarkdown, proseModel, runsIn } from "@agentpages/prose";
+import { chartOf, drawingOf, edit, labelsOf, printMarkdown, proposed, proseModel, runsIn } from "@agentpages/prose";
+import { Transform } from "prosemirror-transform";
+import type { DocOp } from "@agentpages/protocol";
 import { atEnd as writing, fence } from "./support/markdown.ts";
-import { doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
-import { done, idsIn, markdownOf, refused, textOf, written } from "./support/prose.ts";
+import { asking, doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, merging, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
+import { AGENT, counting, done, idsIn, markdownOf, NAMES, refused, textOf, written } from "./support/prose.ts";
 import * as Y from "yjs";
 
 const errorsOf = (svg: string): string[] => {
@@ -43,6 +45,22 @@ test("[DOC-51] [PROSE-51] an agent's broken visual is refused with exact errors,
   expect(refused(doc, writing(fence("svg", '<svg>\n  <script>alert(1)</script>\n</svg>')))).toMatchObject({ message: expect.stringContaining("At line 2, column 3: <script> is no element a drawing may have.") as unknown });
 });
 
+/** A formula whose closing brace Ben suggests taking away. */
+const braceStruck = (): Transform["doc"] => {
+  const doc = written(fence("latex", String.raw`\frac{1}{2} + 3`));
+  const brace = doc.textContent.lastIndexOf("}") + 1;
+  return proposed(new Transform(doc).delete(brace, brace + 1), { by: { s: "bbbbb", id: "v-ben", name: "Ben" }, random: counting() }).edit.doc;
+};
+
+const outcomeOf = (suggest: boolean): string => {
+  const result = edit(braceStruck(), { ops: [{ op: "insert", at: { find: "3" }, side: "after", content: { text: "4" } }], suggest, by: AGENT, random: counting(), names: NAMES });
+  return "refusal" in result ? result.refusal.code : "done";
+};
+
+test("[PROSE-51] [PROSE-38] an agent's suggestion is drawn as the visual would be once every suggestion is accepted, and its edit as it is", () => {
+  expect([outcomeOf(true), outcomeOf(false)]).toStrictEqual(["visual_invalid", "done"]);
+});
+
 const withCaption = (caption: string): Kept => writtenAs(`![A dot](file:dot-png "${caption}")`);
 
 /** What an agent is told that gives the picture of a document a caption, in a Store that takes so many bytes at once. */
@@ -54,6 +72,16 @@ const askedFor = (document: Kept, [caption, maxUpdateBytes]: [string, number]): 
 test("[PROSE-50] [PROSE-11] an agent's caption that is too large for one update is refused, and one that was so can be shortened", () => {
   expect([askedFor(withCaption("One"), ["w".repeat(5000), 4000]), askedFor(withCaption("One"), ["w".repeat(500), 4000])]).toStrictEqual(["block_too_large", "done"]);
   expect([askedFor(withCaption("w".repeat(6000)), ["w".repeat(5000), 4000]), askedFor(withCaption("w".repeat(6000)), ["w".repeat(7000), 4000])]).toStrictEqual(["done", "block_too_large"]);
+});
+
+/** The same, as a suggestion of the agent. */
+const suggestedFor = (document: Kept, [caption, maxUpdateBytes]: [string, number]): unknown => {
+  const verdict = asking(document, { ops: [{ op: "set", target: { blocks: idsOf(document) }, caption }], suggest: true }, maxUpdateBytes);
+  return verdict.ok ? "done" : verdict.refusal.code;
+};
+
+test("[PROSE-50] [PROSE-38] a suggested caption too large for one update is refused, and one that fits is made", () => {
+  expect([suggestedFor(withCaption("One"), ["w".repeat(5000), 4000]), suggestedFor(withCaption("One"), ["w".repeat(500), 4000])]).toStrictEqual(["block_too_large", "done"]);
 });
 
 test("[DOC-49] [PROSE-53] a drawing has only what the allow-list has: no script, no foreignObject, no outside references", () => {
@@ -106,7 +134,7 @@ test("[DOC-54] [PROSE-55] a page shown in a document is written and read by its 
 
 const isMergedWith = (attributes: Record<string, unknown>): boolean => {
   const document = kept();
-  return proseModel.merge(document, doneBy(document, (text) => { text.insertEmbed(0, markerOf(attributes)); })).ok;
+  return merging(document, doneBy(document, (text) => { text.insertEmbed(0, markerOf(attributes)); })).ok;
 };
 
 test("[PROSE-50] [PROSE-55] [LIVE-3] an editor's picture or page with an attribute that the schema refuses is not saved", () => {
@@ -148,4 +176,24 @@ test("[PROSE-50] [PROSE-55] a person takes back the removal of a picture and a p
 
   expect(removed).not.toContain("file:");
   expect(withoutIds(document)).toBe(before);
+});
+
+const visualEdit = (doc: Parameters<typeof done>[0], [op, suggest]: [DocOp, boolean]): unknown => {
+  const result = edit(doc, { ops: [op], random: counting(), names: NAMES, by: AGENT, suggest });
+  return "refusal" in result ? result.refusal : markdownOf(result.transform.doc);
+};
+
+const suggestedIn = (doc: Parameters<typeof done>[0], op: DocOp): Parameters<typeof done>[0] => {
+  const result = edit(doc, { ops: [op], random: counting(), names: NAMES, by: AGENT, suggest: true });
+  if ("refusal" in result) throw new Error(result.refusal.message);
+  return result.transform.doc;
+};
+
+test("[PROSE-36] [PROSE-51] a visual is checked as a suggestion would make it, and as it stands while a suggestion of it is open", () => {
+  const line: DocOp = { op: "replace", target: { find: '"bar"' }, content: { text: '"line"' } };
+  const suggested = suggestedIn(written(CHART), line);
+  const rows: DocOp = { op: "replace", target: { find: "Q2,12,9" }, content: { text: "Q2,12,10" } };
+
+  expect([false, true].map((suggest) => visualEdit(suggested, [rows, suggest]))).toStrictEqual([expect.stringContaining("Q2,12,10"), expect.stringContaining("Q2,12,")]);
+  expect(visualEdit(written(CHART), [{ op: "replace", target: { find: '"bar"' }, content: { text: '"pie"' } }, true])).toMatchObject({ code: "visual_invalid" });
 });

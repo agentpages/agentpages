@@ -1,4 +1,4 @@
-import { sayRedone, spansOf, undoneNow, weightOf, yjsOf } from "@agentpages/prose";
+import { isOfNew, sayRedone, spansOf, threadsHeld, undoneNow, weightOf, yjsOf } from "@agentpages/prose";
 import { keymap } from "prosemirror-keymap";
 import type { Command, Plugin } from "prosemirror-state";
 import * as Y from "yjs";
@@ -14,13 +14,14 @@ const joined = new WeakMap<StackItem, boolean | undefined>();
 
 /**
  * What a person did, to undo and redo. What is done at once is undone at once, as several changes when one would be more
- * than the Store takes.
+ * than the Store takes. What is said of letters that go stays said, for who moved them meanwhile kept them.
  */
 const historyOf = ({ text, most }: Bound): Y.UndoManager => {
   let weight = 0;
   let isJoined: boolean | undefined;
   const manager = new Y.UndoManager([text, spansOf(yjsOf(text))], {
     trackedOrigins: new Set([BINDING]),
+    deleteFilter: (item) => !isOfNew(text, item),
     captureTimeout: TOGETHER_MS,
     captureTransaction: (transaction) => {
       if (transaction.origin !== BINDING) return true;
@@ -79,13 +80,13 @@ const doneAtOnce = (manager: Y.UndoManager, act: "undo" | "redo"): void => {
   } while (isJoined);
 };
 
-/** The keys that undo and redo what the person did, and nothing that others did. */
+/** The keys that undo and redo what the person did, and nothing that others did. Each thread stays on the block it was on. */
 export const undoing = (bound: Bound): Plugin => {
   const manager = historyOf(bound);
   const doing =
     (act: "undo" | "redo"): Command =>
     () => {
-      besideOthers(bound.text, [act === "undo" ? manager.undoStack : manager.redoStack, () => { doneAtOnce(manager, act); }]);
+      threadsHeld(bound.text, () => { besideOthers(bound.text, [act === "undo" ? manager.undoStack : manager.redoStack, () => { doneAtOnce(manager, act); }]); });
       return true;
     };
   return keymap({ "Mod-z": doing("undo"), "Mod-y": doing("redo"), "Shift-Mod-z": doing("redo") });

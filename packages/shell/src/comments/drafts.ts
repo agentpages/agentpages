@@ -1,4 +1,4 @@
-import type { HostOperationName } from "@agentpages/protocol";
+import type { CommentsCompose, HostOperationName, Reaction } from "@agentpages/protocol";
 import { problemOf } from "../asking/problem.js";
 import type { Draft, DraftTarget, Shell, ShellPorts } from "../types.js";
 import { createOps } from "./ops.js";
@@ -13,28 +13,34 @@ interface Submission {
   left: string;
 }
 
-export interface Drafts extends Pick<Shell, "write" | "send" | "resolve"> {
+export interface Drafts extends Pick<Shell, "write" | "send" | "resolve" | "reopen" | "react"> {
   get: (target: DraftTarget) => Draft;
+}
+
+export interface DraftsAround {
+  changed: () => void;
+  sent: () => void;
+  /** The letters the comment that starts a thread is on, if the viewer chose some. */
+  anchor: () => CommentsCompose | undefined;
 }
 
 const EMPTY: Draft = { text: "", sending: false };
 
-const sending = (target: DraftTarget, body: string): Submission =>
-  target === null
-    ? { target, operation: "comments_start", input: { body }, left: "" }
-    : { target, operation: "comments_reply", input: { threadId: target, body }, left: "" };
+const sendingTo = (toAgent: boolean): { to?: "agent" } => (toAgent ? { to: "agent" } : {});
 
-/** What the viewer writes and sends. `on.changed` follows every change of a draft, `on.sent` every success. */
-export const createDrafts = (ports: ShellPorts, on: { changed: () => void; sent: () => void }): Drafts => {
+const anchorOf = (chosen: CommentsCompose | undefined): Partial<CommentsCompose> =>
+  chosen === undefined ? {} : { anchor: chosen.anchor, ...(chosen.tab !== undefined && { tab: chosen.tab }) };
+
+const sending = (target: DraftTarget, { body, toAgent, chosen }: { body: string; toAgent: boolean; chosen: CommentsCompose | undefined }): Submission =>
+  target === null
+    ? { target, operation: "comments_start", input: { body, ...anchorOf(chosen), ...sendingTo(toAgent) }, left: "" }
+    : { target, operation: "comments_reply", input: { threadId: target, body, ...sendingTo(toAgent) }, left: "" };
+
+/** Sends what the viewer wrote, under the same `opId` until it succeeded. */
+const submitting = (ports: ShellPorts, { get, set, sent }: { get: (target: DraftTarget) => Draft; set: (target: DraftTarget, draft: Draft) => void; sent: () => void }) => {
   const { link, url, id } = ports;
-  const drafts = new Map<DraftTarget, Draft>();
   const ops = createOps(ports);
-  const get = (target: DraftTarget): Draft => drafts.get(target) ?? EMPTY;
-  const set = (target: DraftTarget, draft: Draft): void => {
-    drafts.set(target, draft);
-    on.changed();
-  };
-  const submit = async ({ target, operation, input, left }: Submission): Promise<void> => {
+  return async ({ target, operation, input, left }: Submission): Promise<void> => {
     const { text } = get(target);
     const change = JSON.stringify([operation, input]);
     const opId = ops.take(change);
@@ -47,21 +53,36 @@ export const createDrafts = (ports: ShellPorts, on: { changed: () => void; sent:
     if (answer.kind === "result") {
       ops.succeeded(change);
       set(target, { text: left, sending: false });
-      on.sent();
+      sent();
     } else set(target, { text, sending: false, problem: problemOf(answer) });
+  };
+};
+
+/** What the viewer writes and sends. `on.changed` follows every change of a draft, `on.sent` every success. */
+export const createDrafts = (ports: ShellPorts, on: DraftsAround): Drafts => {
+  const drafts = new Map<DraftTarget, Draft>();
+  const get = (target: DraftTarget): Draft => drafts.get(target) ?? EMPTY;
+  const set = (target: DraftTarget, draft: Draft): void => {
+    drafts.set(target, draft);
+    on.changed();
+  };
+  const submit = submitting(ports, { get, set, sent: on.sent });
+  /** A change of a thread that keeps what the viewer is writing in it. */
+  const changeThread = (threadId: string, [operation, input]: [HostOperationName, object]): void => {
+    const { text, sending: busy } = get(threadId);
+    if (!busy) void submit({ target: threadId, operation, input: { threadId, ...input }, left: text });
   };
   return {
     get,
     write: (target, text) => {
       if (!get(target).sending) set(target, { text, sending: false });
     },
-    send: (target) => {
+    send: (target, toAgent = false) => {
       const { text, sending: busy } = get(target);
-      if (!busy && text.trim() !== "") void submit(sending(target, text.trim()));
+      if (!busy && text.trim() !== "") void submit(sending(target, { body: text.trim(), toAgent, chosen: on.anchor() }));
     },
-    resolve: (threadId) => {
-      const { text, sending: busy } = get(threadId);
-      if (!busy) void submit({ target: threadId, operation: "comments_resolve", input: { threadId }, left: text });
-    },
+    resolve: (threadId) => { changeThread(threadId, ["comments_resolve", {}]); },
+    reopen: (threadId) => { changeThread(threadId, ["comments_reopen", {}]); },
+    react: (threadId, reaction: { entryId: string; emoji: Reaction["emoji"] }) => { changeThread(threadId, ["comments_react", reaction]); },
   };
 };

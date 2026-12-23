@@ -18,6 +18,13 @@ const ask = async ({ link, url, id, wait }: ShellPorts, { live, versions }: Open
   return answer && readOpened(answer, url);
 };
 
+/** Does what the page says of its threads: they changed, the viewer chose words for a new one, or chose one. */
+const commentsHeard = (comments: Model["comments"], event: Extract<HostEvent, { kind: "comments" | "compose" | "select" }>): void => {
+  if (event.kind === "comments") comments.list();
+  else if (event.kind === "compose") comments.compose(event);
+  else comments.select(event.threadId);
+};
+
 /** Shows the page to the viewer and follows what becomes of it. */
 export const createViewing = (ports: ShellPorts, { state, comments, links, change }: Model): Pick<Shell, "open" | "signOut"> => {
   const takeTurn = createTurns();
@@ -48,9 +55,9 @@ export const createViewing = (ports: ShellPorts, { state, comments, links, chang
   };
   const hear = (event: Exclude<HostEvent, { kind: "version" }>): void => {
     if (event.kind === "closed") end(event.error === "NotFound" ? "removed" : "private");
-    else if (event.kind === "comments") comments.list();
     else if (event.kind === "link") links.openLink(event.url);
-    else change({ notice: "unresponsive" });
+    else if (event.kind === "unresponsive") change({ notice: "unresponsive" });
+    else commentsHeard(comments, event);
   };
   const signOut = (): void => {
     takeTurn();

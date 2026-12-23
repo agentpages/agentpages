@@ -1,7 +1,10 @@
 import type { LiveChange, LiveModel, LiveVerdict } from "@agentpages/protocol";
-import { arrived, malformed } from "./admit.js";
+import { malformed } from "./admit.js";
+import { arrived } from "./arrived.js";
 import { changing, type Made, peeked } from "./cache.js";
-import { recorded } from "./fold.js";
+import { namedIn } from "./authors.js";
+import { recorded, textOf } from "./fold.js";
+import { housedBefore } from "./housed.js";
 import { repaired } from "./repair.js";
 import { unfitIn } from "./unfit.js";
 import { rewrites, writersIn } from "./writers.js";
@@ -14,14 +17,15 @@ const REWRITTEN: LiveVerdict<never> = {
 export const writersOf: LiveModel["writers"] = (document, update) => writersIn(peeked(document), update);
 
 /** Merges an update into a document, and repairs what that leaves to mend. */
-export const mergeOf: LiveModel["merge"] = (document, update) =>
+export const mergeOf: LiveModel["merge"] = (document, brought) =>
   changing(document, (yjs): [Made, LiveVerdict<LiveChange | null>] => {
+    const { update } = brought;
     if (rewrites(yjs, update)) return [null, REWRITTEN];
     const unfit = unfitIn(yjs, update);
     if (unfit !== undefined) return [null, malformed(unfit)];
-    const change = recorded(yjs);
-    const outcome = arrived(yjs, update);
+    const [change, housed] = [recorded(yjs), housedBefore(textOf(yjs), update)];
+    const outcome = arrived(yjs, { document, brought, named: namedIn(yjs, brought) });
     if (!outcome.ok) return [undefined, outcome];
-    const made = change(repaired(yjs, { document, broken: outcome.value }));
+    const made = change(repaired(yjs, { document, merged: outcome.value, housed }));
     return [made, { ok: true, value: made }];
   });

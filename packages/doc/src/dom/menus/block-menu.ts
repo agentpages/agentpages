@@ -3,6 +3,7 @@ import type { EditorView } from "prosemirror-view";
 import { align, duplicate, move, removeBlocks, startAt } from "../keys/arrange.js";
 import { commandOf, type Edit } from "../keys/edits.js";
 import { attrsOf, type Placed, selectedBlocks } from "../schema/blocks.js";
+import type { MoreLines } from "../tables/controls.js";
 import { type EditChoice, KIND_CHOICES, type KindChoice } from "./choices.js";
 import { createFloating, type Floating, onOutside } from "./floating.js";
 import { iconButton, lineButton, make, press } from "./make.js";
@@ -69,25 +70,25 @@ const partsOf = (block: Placed, pressed: Pressed): HTMLElement[] => {
   return [...kindsOf(block, pressed), ...(isKind(block.node, "ordered") ? [startOf(block, pressed)] : []), line, alignsOf(block, pressed), make("hr"), ...arrange];
 };
 
-const fill = (view: EditorView, floating: Floating): void => {
+const fill = (view: EditorView, { floating, more }: { floating: Floating; more: MoreLines }): void => {
   const pressed: Pressed = (edit) => {
     floating.hide();
     view.focus();
     commandOf(edit)(view.state, view.dispatch);
   };
   for (const block of selectedBlocks(view.state)) {
-    floating.element.replaceChildren(...partsOf(block, pressed));
+    floating.element.replaceChildren(...more(view), ...partsOf(block, pressed));
     break;
   }
 };
 
-/** Makes the menu of the selected blocks. */
-export const createBlockMenu = (view: EditorView): BlockMenu => {
+/** Makes the menu of the selected blocks, with more lines before its own. */
+export const createBlockMenu = (view: EditorView, more: MoreLines): BlockMenu => {
   const floating = createFloating({ editor: view.dom, attributes: { role: "dialog", "aria-label": "Block", class: "floating lines" }, leave: () => { view.focus(); } });
   const stop = onOutside([floating.element], () => { floating.hide(); });
   return {
     open: (beside) => {
-      fill(view, floating);
+      fill(view, { floating, more });
       floating.show(beside);
       for (const button of floating.element.querySelectorAll("button")) {
         button.focus();

@@ -41,9 +41,9 @@ const keyed = <T>(items: readonly T[], namedOf: (item: T) => Named): { item: T; 
   });
 };
 
-/** What each of some markers is found by, as the pieces they are. */
-export const keysIn = (markers: readonly Y.Map<unknown>[]): string[] =>
-  keyed(markers, (marker) => ({ type: String(marker.get("type")), name: marker.get("column") ?? marker.get("id") })).map(({ key }) => key);
+/** What each of some runs with a marker is found by, as the pieces they are. */
+export const keysIn = <T extends { marker: Y.Map<unknown> }>(runs: readonly T[]): { item: T; key: string }[] =>
+  keyed(runs, ({ marker }) => ({ type: String(marker.get("type")), name: marker.get("column") ?? marker.get("id") }));
 
 const isTable = ({ type }: Node): boolean => type.name === "table";
 

@@ -8,10 +8,13 @@ export interface IdRun {
 }
 
 /** The run of one letter. */
+/** Runs of letters, at least one. */
+export type Runs = readonly [IdRun, ...IdRun[]];
+
 export const runOf = ({ client, clock }: Y.ID): IdRun => ({ client, from: clock, to: clock + 1 });
 
 /** The run of all letters of an item. */
-export const runOfItem = ({ id: { client, clock }, length }: Y.Item): IdRun => ({ client, from: clock, to: clock + length });
+export const runOfItem = ({ id: { client, clock }, length }: Pick<Y.Item, "id" | "length">): IdRun => ({ client, from: clock, to: clock + length });
 
 /** The letters of a run. */
 export const idsIn = ({ client, from, to }: IdRun): Y.ID[] => Array.from({ length: to - from }, (_, at) => Y.createID(client, from + at));
@@ -36,6 +39,12 @@ export const byKey = <K, T>(things: readonly T[], keyOf: (thing: T) => K): Map<K
     else others.push(thing);
   }
   return found;
+};
+
+/** Finds things by what each is found by, in their order: none for what nothing is found by. */
+export const finding = <K, T>(things: readonly T[], keyOf: (thing: T) => K): ((key: K) => T[]) => {
+  const found = byKey(things, keyOf);
+  return (key) => found.get(key) ?? [];
 };
 
 /** Runs in order, those that touch as one. */

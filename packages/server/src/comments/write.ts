@@ -46,15 +46,23 @@ interface Recalling<P> {
   thread: (params: P) => string;
 }
 
+/** A thread without who waits for it. */
+const unsent = (thread: Thread): Thread => {
+  const { to: _, ...rest } = thread;
+  return rest;
+};
+
 /**
- * A thread only gains entries, and all else of it but its status is as it was started. So the record of a request
- * keeps how many entries its thread had and its status, and a repeat gets the thread as it was then.
+ * A thread only gains entries, and all else of it but its status, its count and who waits for it is as it was
+ * started. So the record of a request keeps those and how many entries its thread had, and a repeat gets the thread
+ * as it was then, but for the reactions of its entries.
  */
 const asItWas = <P>({ result, thread }: Recalling<P>): Memory<P, Page, Thread, Principal> => ({
-  kept: ({ entries, status }) => ({ entries: entries.length, status }),
+  kept: ({ entries, status, seq, to }) => ({ entries: entries.length, status, seq, to: to ?? null }),
   recalled: async (tx, { kept, context: { params, target } }) => {
     const found = await findThread(tx, { pageId: target.info.pageId, id: thread(params) });
-    return parsed(result, found && { ...found.thread, status: kept.status, entries: found.thread.entries.slice(0, countIn(kept, "entries")) });
+    const then = found && { ...unsent(found.thread), status: kept.status, seq: countIn(kept, "seq"), entries: found.thread.entries.slice(0, countIn(kept, "entries")) };
+    return parsed(result, then && (kept.to === "agent" ? { ...then, to: "agent" } : then));
   },
 });
 

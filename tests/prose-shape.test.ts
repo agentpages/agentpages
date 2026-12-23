@@ -3,7 +3,7 @@ import type { DocOp } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
 import { shapes } from "./support/prose-plan.ts";
-import { doneBy, editedIn, readText, refusalOf, save, writtenAs } from "./support/prose-live.ts";
+import { doneBy, editedIn, merging, readText, refusalOf, save, writtenAs } from "./support/prose-live.ts";
 import { containing, docFrom, done, idsIn, matching, refused, shapeOf, textOf } from "./support/prose.ts";
 
 /** The document after some ops, and which block each one is. */
@@ -235,7 +235,7 @@ test.each<[string, unknown]>([
     yjs.getMap("look").set(name, value);
   });
 
-  expect(refusalOf(proseModel.merge(document, update))).toMatchObject({ error: "InvalidParams" });
+  expect(refusalOf(merging(document, update))).toMatchObject({ error: "InvalidParams" });
 });
 
 const SECTIONS = "# One\n\na\n\n## Two\n\nb\n\n# Last";

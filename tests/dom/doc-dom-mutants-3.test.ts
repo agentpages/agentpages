@@ -4,7 +4,7 @@ import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { box, editing, type Editor, others, page, paste, press, savedIn, spansOf, told } from "../support/doc-editor.ts";
-import { posOf } from "../support/doc-tables.ts";
+import { posOf } from "../support/doc-caret.ts";
 
 const paragraph = (id: string, text: string): ReturnType<typeof schema.nodeFromJSON> =>
   schema.nodeFromJSON({ type: "textblock", attrs: { id, depth: 0, kind: "paragraph" }, content: [{ type: "text", text }] });

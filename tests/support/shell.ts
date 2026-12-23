@@ -1,5 +1,5 @@
 import type { HostEvent } from "@agentpages/host";
-import { type Answer, failure, type HostRequest, type PageInfo, type Thread } from "@agentpages/protocol";
+import { type Answer, failure, type HostRequest, type PageInfo, type Thread, type ViewThreads } from "@agentpages/protocol";
 import { createShell, type DraftTarget, type Framed, type Screen, type Shell, type ShellPorts } from "@agentpages/shell";
 import { counter } from "./bridge.ts";
 import { CAPABILITY, gate, LINK, settle, SHOWN } from "./host.ts";
@@ -34,11 +34,12 @@ export const thread = (changed: Partial<Thread> = {}): Thread => ({
   pageId: PAGE,
   version: SHOWN,
   status: "open",
+  seq: 1,
   entries: [{ id: FIRST, author: { id: "v1", name: "Ada" }, body: "Is this right?", createdAt: "2026-01-01T12:00:00.000Z" }],
   ...changed,
 });
 
-export const listed = (...threads: Thread[]): Answer => result({ threads });
+export const listed = (...threads: Thread[]): Answer => result({ threads, seq: threads.length });
 
 export const rateLimited = (retryAfterMs: number): Answer => ({
   kind: "failure",
@@ -55,6 +56,8 @@ export interface FrameSubject {
   calls: string[];
   /** Ends the wait of the shell for the view to close. */
   closed: () => void;
+  /** What the view was told of the threads on its words, oldest first. */
+  told: ViewThreads[];
 }
 
 export interface ShellSubject {
@@ -78,8 +81,8 @@ export interface ShellSubject {
 
 const frameOver = (frames: FrameSubject[]): ShellPorts["embed"] => (framed, on) => {
   const closing = gate<void>();
-  const calls: string[] = [];
-  frames.push({ framed, on, calls, closed: closing.open });
+  const [calls, told]: [string[], ViewThreads[]] = [[], []];
+  frames.push({ framed, on, calls, told, closed: closing.open });
   return {
     close: () => {
       calls.push("close");
@@ -87,6 +90,9 @@ const frameOver = (frames: FrameSubject[]): ShellPorts["embed"] => (framed, on) 
     },
     remove: () => {
       calls.push("remove");
+    },
+    threads: (threads) => {
+      told.push(threads);
     },
   };
 };
@@ -164,3 +170,10 @@ export const draftIn = ({ page: shown }: Screen, target: DraftTarget): unknown =
 /** The operations that were not a listing, with their inputs. */
 export const changes = ({ hosts }: ShellSubject): [string, unknown][] =>
   hosts.filter(({ operation }) => operation !== "comments_list").map(({ operation, input }) => [operation, input]);
+
+/** Writes `text` in the draft of `target` and sends it. */
+export const sendDraft = async (subject: ShellSubject, [target, text]: [DraftTarget, string]): Promise<void> => {
+  subject.shell.write(target, text);
+  subject.shell.send(target);
+  await settle();
+};

@@ -18,6 +18,8 @@ export interface Doc {
   threads: () => Promise<Thread[]>;
   /** A tab as an agent reads it, `main` without one, without the lines of ids. */
   markdown: (tab?: string) => Promise<string>;
+  /** Calls a tool on the document, and returns what it answered, failures too. */
+  tool: (name: string, input: Record<string, unknown>) => Promise<unknown>;
   /** The document as an agent reads it, with the lines of ids but not their hashes. */
   text: () => Promise<string>;
   /** Stores a file of the page as an agent does. */
@@ -40,13 +42,19 @@ export interface Doc {
 
 type Call = <T>(schema: Schema<T>, request: [string, Record<string, unknown>]) => Promise<T>;
 
-const callerAt = async (deployment: Deployment): Promise<Call> => {
+type Raw = (name: string, input: Record<string, unknown>) => Promise<unknown>;
+
+const callerAt = async (deployment: Deployment): Promise<{ call: Call; raw: Raw }> => {
   const agent = await agentAt(deployment);
-  return async (schema, [name, input]) => {
-    const { structuredContent } = await agent.callTool({ name, arguments: input });
-    const checked = validate(schema, structuredContent);
-    if (!checked.ok) throw new Error(`${name} failed: ${JSON.stringify(structuredContent)}`);
-    return checked.value;
+  const raw: Raw = async (name, input) => (await agent.callTool({ name, arguments: input })).structuredContent;
+  return {
+    raw,
+    call: async (schema, [name, input]) => {
+      const structuredContent = await raw(name, input);
+      const checked = validate(schema, structuredContent);
+      if (!checked.ok) throw new Error(`${name} failed: ${JSON.stringify(structuredContent)}`);
+      return checked.value;
+    },
   };
 };
 
@@ -59,7 +67,7 @@ const lineOf = ({ attrs, textContent }: Node): string => {
 
 type Address = Pick<Doc, "pageId" | "url">;
 
-const docAt = (call: Call, { pageId, url }: Address): Doc => {
+const docAt = ({ call, raw }: { call: Call; raw: Raw }, { pageId, url }: Address): Doc => {
   const body = async (): Promise<Text> =>
     bodyOf((await call(TOOL_SCHEMAS.state_get.result, ["state_get", { pageId, scope: "page", ...MAIN_TEXT }])).state);
   const editIn = async (tab: string, ops: unknown[]): Promise<string> =>
@@ -69,6 +77,7 @@ const docAt = (call: Call, { pageId, url }: Address): Doc => {
     pageId,
     url,
     body,
+    tool: (name, input) => raw(name, { pageId, ...input }),
     view,
     read: async () => blocksIn(await body()).map(lineOf),
     write: async (id, said) => {
@@ -111,10 +120,11 @@ const publishAs = (call: Call, page: { title: string; content: object }): Promis
   call(TOOL_SCHEMAS.pages_publish.result, ["pages_publish", { opId: randomUUID(), pageId: randomUUID(), baseVersion: 0, ...page }]);
 
 export const agentOn = async (deployment: Deployment): Promise<Agent> => {
-  const call = await callerAt(deployment);
+  const caller = await callerAt(deployment);
+  const { call } = caller;
   return {
     publish: async (paragraphs = {}) => {
-      const doc = docAt(call, await publishAs(call, { title: "Plan", content: { kind: "type", typeId: "doc", typeVersion: 1 } }));
+      const doc = docAt(caller, await publishAs(call, { title: "Plan", content: { kind: "type", typeId: "doc", typeVersion: 1 } }));
       await Object.entries(paragraphs).reduce((before, [id, text]) => before.then(() => doc.write(id, text)), Promise.resolve());
       return doc;
     },

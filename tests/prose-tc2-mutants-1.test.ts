@@ -83,7 +83,7 @@ test("[PROSE-44] chip atoms validate their string attributes in the schema", () 
 test("[PROSE-19] [PROSE-44] restoring a different footnote does not treat it as the same atom as the one it replaced", () => {
   const document = writtenAs("a[^1]\n\n[^1]: x");
   const earlier = [proseModel.state(document)];
-  const replaced = worked(proseModel.edit(document, { edit: { ops: [{ op: "replace", target: { root: true }, content: { markdown: "b[^2]\n\n[^2]: y" }, force: true }], names: NAMES }, maxUpdateBytes: 100_000 }));
+  const replaced = worked(proseModel.edit(document, { edit: { ops: [{ op: "replace", target: { root: true }, content: { markdown: "b[^2]\n\n[^2]: y" }, force: true }], names: NAMES }, by: { id: "agent" }, maxUpdateBytes: 100_000 }));
   save(document, replaced.change);
   save(document, proseModel.restore(document, earlier));
 
@@ -156,7 +156,7 @@ test("[PROSE-44] [DOC-37] [DOC-38] chip naming resolves non-first people and enu
   const shown = textOfRead(read(doc, { view: { kind: "document" }, names }));
   expect(shown).toContain(":mention[Ann]{id=ann} :mention[]{id=ghost gone} :pick[Done]{enum=status} :pick[]{enum=status gone} :pick[]{enum=gone gone} :tab[A B C]{id=t2}");
 
-  const failed = edit(doc, { ops: [{ op: "replace", target: { blocks: ["a0"] }, content: { text: "x" }, ifHash: "00000000" }], random: counting(), names });
+  const failed = edit(doc, { ops: [{ op: "replace", target: { blocks: ["a0"] }, content: { text: "x" }, ifHash: "00000000" }], random: counting(), names, by: { id: "agent" } });
   expect(refusalCurrent(failed)).toContain(":tab[A B C]{id=t2}");
 });
 

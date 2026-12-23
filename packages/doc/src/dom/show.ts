@@ -3,7 +3,7 @@ import type { EditorView } from "prosemirror-view";
 import type * as Y from "yjs";
 import type { DocStatus } from "../session/types.js";
 import type { Abilities } from "./behavior.js";
-import { isForeign } from "./live/live.js";
+import { type Bound, isForeign } from "./live/live.js";
 import type { Look } from "./menus/look.js";
 import { openIn } from "./opening.js";
 import { typing } from "./props.js";
@@ -24,8 +24,8 @@ export type Show = (body: Y.Text | null, status: DocStatus) => void;
 export const createShow = (showing: Showing): Show => {
   const { view, line, look, most } = showing;
   let shown: Y.Text | null | undefined;
-  /** The document that the last change was too large for, and what of it was. */
-  let unchanged: { doc: EditorView["state"]["doc"]; unit: Telling["stopped"] } | undefined;
+  /** What was last too large to be done, and the document it left as it was. */
+  let refused: { what: Telling["stopped"]; doc: EditorView["state"]["doc"] } | undefined;
   let tell: () => void;
   const telling = new Plugin({
     view: () => ({
@@ -34,12 +34,12 @@ export const createShow = (showing: Showing): Show => {
       },
     }),
   });
-  const stopped = (unit: Telling["stopped"]): void => {
-    unchanged = { doc: view.state.doc, unit };
+  const stopped: Bound["stopped"] = (what) => {
+    refused = { what, doc: view.state.doc };
   };
   return (body, status) => {
     tell = () => {
-      line.show(view.state.doc, { ...status, loaded: body !== null, foreign: isForeign(view.state), stopped: view.state.doc === unchanged?.doc ? unchanged.unit : undefined });
+      line.show(view.state.doc, { ...status, loaded: body !== null, foreign: isForeign(view.state), stopped: view.state.doc === refused?.doc ? refused.what : undefined });
     };
     if (body !== null && body !== shown) openIn(showing, [{ text: body, most, stopped }, telling]);
     shown = body;

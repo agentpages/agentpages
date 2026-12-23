@@ -3,9 +3,9 @@ import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { NAMES } from "./support/prose.ts";
-import { blocksOf, changeIn, doneBy, editedIn, editing, idsOf, kept, letterIds, markerOf, mergedInto, noticesOf, readText, refusalOf, removeBlock, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, changeIn, doneBy, editedIn, editing, idsOf, kept, letterIds, markerOf, mergedInto, noticesOf, readText, refusalOf, removeBlock, save, typedIn, worked, writtenAs, merging } from "./support/prose-live.ts";
 
-const mergeOf = (document: LiveDocument, update: Uint8Array): unknown => refusalOf(proseModel.merge(document, update));
+const mergeOf = (document: LiveDocument, update: Uint8Array): unknown => refusalOf(merging(document, update));
 
 const pushing =
   (attributes: Record<string, unknown>) =>
@@ -70,7 +70,7 @@ test("[LIVE-6] an update that brings nothing new changes nothing", () => {
   const update = typedIn(document, [0, (text) => { text.insert(5, "!"); }]);
 
   expect(mergedInto(document, update)).not.toBeNull();
-  expect([update, proseModel.state(document), proseModel.state(kept())].map((again) => worked(proseModel.merge(document, again)))).toStrictEqual([null, null, null]);
+  expect([update, proseModel.state(document), proseModel.state(kept())].map((again) => worked(merging(document, again)))).toStrictEqual([null, null, null]);
 });
 
 test("[LIVE-2] [LIVE-7] the state is the whole document, and the update of a change takes a holder to it", () => {
@@ -270,7 +270,7 @@ test("[PROSE-10] an edit or a view in no known form is refused by its name, and 
   ];
 
   expect(refused).toMatchObject([
-    { ok: false, refusal: { error: "InvalidParams", message: 'ops.0.op: Expected ("insert" | "split" | "join" | "move" | "replace" | "delete" | "set" | "format")' } },
+    { ok: false, refusal: { error: "InvalidParams", message: 'ops.0.op: Expected ("insert" | "split" | "join" | "move" | "replace" | "delete" | "set" | "format" | "accept" | "reject")' } },
     { ok: false, refusal: { error: "InvalidParams", message: "ops: Expected Array" } },
     { ok: false, refusal: { error: "Conflict", code: "block_gone", opIndex: 0 } },
     { ok: false, refusal: { error: "InvalidParams", code: "guard_missing", opIndex: 1, current: expect.stringContaining("words") as unknown } },

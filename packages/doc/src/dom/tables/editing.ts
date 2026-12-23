@@ -3,7 +3,7 @@ import { type EditorState, Plugin, TextSelection, type Transaction } from "prose
 import { CellSelection, cellAround, goToNextCell, inSameTable, tableEditing } from "prosemirror-tables";
 import { commandOf } from "../keys/edits.js";
 import { nextOrNew, typedOver } from "./commands.js";
-import { controls } from "./controls.js";
+import { controls, type MoreLines } from "./controls.js";
 import { resizing } from "./resize.js";
 import { isUneven } from "./selected.js";
 import { TableView } from "./view.js";
@@ -35,11 +35,11 @@ const selecting = (): Plugin => {
   });
 };
 
-/** Tables: their views, their keys, selecting cells, controls at their edges, and borders to drag. */
-export const tables = (): Plugin[] => [
+/** Tables: their views, their keys, selecting cells, controls at their edges with more lines in their menus, and borders to drag. */
+export const tables = (more: MoreLines): Plugin[] => [
   new Plugin({ props: { nodeViews: { table: (node) => new TableView(node) } } }),
   keymap({ Tab: nextOrNew, "Shift-Tab": goToNextCell(-1) }),
   selecting(),
   resizing(),
-  controls(),
+  controls(more),
 ];

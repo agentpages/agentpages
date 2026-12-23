@@ -46,7 +46,7 @@ const idMatching = (document: LiveDocument, snippet: string): string => {
 const writtenWithNames = (markdown: string): LiveDocument => {
   const doc = kept();
   const op = { op: "insert", at: { root: true }, side: "end", content: { markdown } };
-  save(doc, worked(proseModel.edit(doc, { edit: { ops: [op], names: PEOPLE_NAMES }, maxUpdateBytes: MAX_UPDATE_BYTES })).change);
+  save(doc, worked(proseModel.edit(doc, { edit: { ops: [op], names: PEOPLE_NAMES }, by: { id: "agent" }, maxUpdateBytes: MAX_UPDATE_BYTES })).change);
   return doc;
 };
 

@@ -93,7 +93,7 @@ const fieldMistakes = ({ whole, path }: Place, node: JsonObject): Mistake[] => {
 const partsOf = (place: Place, node: JsonObject): Place[] => {
   const value = valueAt(place.whole, place.path);
   const under = (key: string | number, part: unknown): Place => ({ ...place, path: [...place.path, key], node: objectIn(part) });
-  if (Array.isArray(value)) return value.map((_, at) => under(at, Array.isArray(node.prefixItems) ? node.prefixItems[at] : node.items));
+  if (Array.isArray(value)) return value.map((_, at) => under(at, listIn(node.prefixItems)[at] ?? node.items));
   return Object.entries(objectIn(node.properties)).flatMap(([name, part]) => (Object.hasOwn(objectIn(value), name) ? [under(name, part)] : []));
 };
 

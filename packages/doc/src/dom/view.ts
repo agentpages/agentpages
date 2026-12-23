@@ -18,7 +18,7 @@ export const mountDocView = async (element: Element, ports: ClientPorts): Promis
     sayItFailed(element);
     return;
   }
-  const { state, capability, openLink, identity, files, frames } = connected.value;
+  const { state, capability, openLink, threads, identity, files, frames } = connected.value;
   const first = element.ownerDocument.location.hash.slice(1) || MAIN;
-  mountDocEditor(element, { ...ports, scriptsOrigin, state, access: capability.access, openLink: (url) => void openLink?.(url), first, ...(identity && { identity }), ...(files && { files }), ...(frames && { frames }) });
+  mountDocEditor(element, { ...ports, scriptsOrigin, state, access: capability.access, openLink: (url) => void openLink?.(url), first, threads, ...(identity && { identity }), ...(files && { files }), ...(frames && { frames }) });
 };

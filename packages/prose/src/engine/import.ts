@@ -1,12 +1,13 @@
-import { DOC_IMPORT, DocEditingSchema, type DocNames, type LiveFiles, type LiveImport, type LiveVerdict } from "@agentpages/protocol";
+import { AGENT, DOC_IMPORT, DocEditingSchema, type DocNames, type LiveFiles, type LiveImport, type LiveVerdict } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { fromWord } from "../convert/word-import.js";
 import { edit } from "../edit/edit.js";
 import { schema } from "../model/schema.js";
 import { checked } from "./checked.js";
 import { randomFrom } from "./digest.js";
-import { editWritten } from "./edited.js";
+import { verdictOf } from "./editing.js";
 import { unwritten } from "./fold.js";
+import { editWritten } from "./making.js";
 
 const NOT_WORD: LiveVerdict<never> = { ok: false, refusal: { error: "InvalidParams", message: "The file is not a Word file (.docx), which is all that a tab is made of. Write other text into the document instead." } };
 
@@ -17,12 +18,13 @@ const NO_NAMES: DocNames = { tabs: [], enums: [], people: [], me: String() };
 const tabOf = (markdown: string, losses: readonly string[]): LiveVerdict<LiveImport> => {
   const random = randomFrom(markdown);
   const editing = checked(DocEditingSchema, { ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown } }], names: NO_NAMES });
-  const result = editing.ok ? edit(schema.node("doc"), { ...editing.value, random }) : { refusal: editing.refusal };
-  if ("refusal" in result) return { ok: false, refusal: result.refusal };
-  const yjs = unwritten();
-  yjs.clientID = Math.floor(random() * 2 ** 31);
-  editWritten(yjs, result.transform);
-  return { ok: true, value: { update: Y.encodeStateAsUpdate(yjs), losses: [...losses, ...result.notices] } };
+  if (!editing.ok) return editing;
+  return verdictOf(edit(schema.node("doc"), { ...editing.value, random, by: AGENT }), (done) => {
+    const yjs = unwritten();
+    yjs.clientID = Math.floor(random() * 2 ** 31);
+    editWritten(yjs, done);
+    return { update: Y.encodeStateAsUpdate(yjs), losses: [...losses, ...done.notices] };
+  });
 };
 
 /** A new tab of a Word file. */

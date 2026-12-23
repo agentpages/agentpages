@@ -1,12 +1,10 @@
 import { passForYjs, sameYjs } from "./same-yjs.ts";
-import { type DocEditor, mountDocEditor } from "@agentpages/doc";
+import type { DocEditor } from "@agentpages/doc";
 import type { Serving } from "@agentpages/host";
-import { onTestFinished } from "vitest";
-import { SCRIPTS_ORIGIN } from "./bridge.ts";
+import { onPage, type Sources } from "./doc-editor.ts";
 import { docEdit, docRead } from "./documents.ts";
 import { isObject } from "./json.ts";
 import { type Company, type LiveDoc, liveDoc, type Person } from "./live-doc.ts";
-import type { Random } from "./random.ts";
 import { call } from "./store.ts";
 
 export { type Random, seeded } from "./random.ts";
@@ -19,35 +17,32 @@ Object.assign(globalThis, { Uint8Array: BYTES });
 
 export type Typist = Person<DocEditor & { element: HTMLElement }>;
 
-/** How the host of a person opens pages in frames, what its Store takes, and what the person may do to the document. */
+/** How the host of a person opens pages in frames, what its Store takes, what the person may do to the document, and what they review it with. */
 interface Hosted extends Pick<Company<unknown>, "opening" | "maxUpdateBytes"> {
   access?: Serving["access"];
+  sources?: Sources;
 }
 
-interface Desk extends Hosted, Omit<Company<unknown>, "open"> {
+/** Some people who open a document, and what each of them reviews it with, if they do. */
+export interface Gathering extends Omit<Company<unknown>, "open"> {
+  sources?: Sources;
+}
+
+interface Desk extends Hosted, Gathering {
   storing: boolean;
 }
 
-const company = ({ storing, access = "write", ...hosts }: Desk): Promise<LiveDoc<Typist["opened"]>> =>
+const company = ({ storing, access = "write", sources = {}, ...hosts }: Desk): Promise<LiveDoc<Typist["opened"]>> =>
   liveDoc({
     ...hosts,
-    open: ({ files, ...tools }) => {
-      const element = document.createElement("main");
-      document.body.append(element);
-      const editor = mountDocEditor(element, { ...tools, ...(storing ? { files } : {}), access, scriptsOrigin: SCRIPTS_ORIGIN, openLink: () => {}, first: "main" });
-      onTestFinished(() => {
-        editor.close();
-        element.remove();
-      });
-      return { ...editor, element };
-    },
+    open: ({ files, ...tools }) => onPage({ ...tools, ...(storing ? { files } : {}), access, openLink: () => {}, ...sources }),
   });
 
 /** A document that some people have open in their editors, with a host and a Store behind it. */
-export const together = (hosts: Omit<Company<unknown>, "open">): Promise<LiveDoc<Typist["opened"]>> => company({ ...hosts, storing: false });
+export const together = (hosts: Gathering): Promise<LiveDoc<Typist["opened"]>> => company({ ...hosts, storing: false });
 
 /** A document that one person has open in an editor that can store files of the page, and show the pages its host opens. */
-export const aloneStoring = (random: Random, hosted: Hosted = {}): Promise<LiveDoc<Typist["opened"]>> =>
+export const aloneStoring = (random: Company<unknown>["random"], hosted: Hosted = {}): Promise<LiveDoc<Typist["opened"]>> =>
   company({ viewers: [0], random, storing: true, ...hosted });
 
 /** What the Store answers to an agent of the owner, as text. */

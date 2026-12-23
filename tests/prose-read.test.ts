@@ -278,3 +278,20 @@ test.each([
 
   expect(printMarkdown([node])).toBe(printMarkdown([node, schema.nodes.textblock.create()]));
 });
+
+const LONG = "long words ".repeat(4000).trimEnd();
+
+test.each([
+  { name: "suggested", mark: schema.mark("ins", { s: "aaaaa", by: "v-ann", name: "Ann" }), markdown: `<ins s="aaaaa" by="Ann">${LONG}</ins>` },
+  { name: "bold", mark: schema.mark("bold"), markdown: `**${LONG}**` },
+])("[PROSE-16] [PROSE-39] a block of 44,000 letters that are $name is read whole", ({ mark, markdown }) => {
+  const doc = schema.node("doc", null, schema.node("textblock", { id: "long1" }, schema.text(LONG, [mark])));
+
+  expect(textOf(doc, { kind: "block", id: "long1" })).toContain(`\n${markdown}`);
+});
+
+test("[PROSE-39] the name of an author with quotes in it is read inside the quotes of `by`", () => {
+  const doc = schema.node("doc", null, schema.node("textblock", { id: "q1" }, schema.text("hi", [schema.mark("del", { s: "aaaaa", by: "v-ann", name: 'Ann "A" Lee' })])));
+
+  expect(textOf(doc, { kind: "block", id: "q1" })).toContain(`<del s="aaaaa" by="Ann 'A' Lee">hi</del>`);
+});

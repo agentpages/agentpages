@@ -81,6 +81,7 @@ const WRONG: Wrong[] = [
   ["doc_edit", deleting({ target: { root: true }, force: "yes" }), "ops[0].force", 'must be true or false, not the text "yes".'],
   ["doc_edit", deleting({ target: { block: ["a"] } }), "ops[0].target.block", "there is no such field. Did you mean blocks?"],
   ["doc_edit", deleting({ target: { root: 1 } }), "ops[0].target.root", "must be true, not 1."],
+  ["comments_start", { ...CHANGE, body: "Friday?", anchor: { chars: "a.1" } }, "anchor.chars", 'must be a list of two ids of letters, not the text "a.1".'],
 ];
 
 test("[STORE-9] [ERR-3] a wrong call is told each place that is wrong and what to send there", () => {

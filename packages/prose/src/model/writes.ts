@@ -1,12 +1,12 @@
 import { Mark, type Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { type Rewritten, writtenAgain, yjsOf } from "./again.js";
+import { writtenAgain, writtenBy, yjsOf } from "./again.js";
 import { attributesOf, embedOf, entriesOf, markerAt, setAttrs } from "./flat.js";
-import type { Hunk } from "./letters.js";
-import { notingChips } from "./remade.js";
+import { bytesOfCovers, bytesOfSpanned, uncutOf } from "./marker-bytes.js";
 import { unitsIn } from "./tables/units.js";
+import { coversOf, type Spanned, spansOn } from "./spans.js";
 import { sizeIn, sizeOf, type Token, tokensOf, widthOf } from "./tokens.js";
-import { allWritten, asBlock, asMoved, asWhole, AT_ONCE, BARE, bytesOf, deleted, ENTRY, type TextWrite } from "./writing.js";
+import { allWritten, asBlock, asMoved, asWhole, AT_ONCE, BARE, bytesOf, deleted, ENTRY, puttingNothing, type TextWrite } from "./writing.js";
 
 /** The most code units of letters that one change writes. */
 const MOST = 4096;
@@ -64,14 +64,20 @@ const blocksIn = (tokens: readonly Token[]): Token[][] => {
 };
 
 /** At most what some letters take, for an atom takes no more than it does as JSON. */
-const bytesOfSpan = ({ letters, marks }: Span): number => BARE + bytesOf([letters, attributesOf(marks)]);
+const bytesOfSpan = ({ letters, marks }: Span): number => BARE + bytesOf([typeof letters === "string" ? letters : embedOf(letters), attributesOf(marks)]) + bytesOfCovers(spansOn(marks));
 
-/** At most how many bytes the marker of a block takes, with what it says beside the letters, such as a caption. */
-export const bytesOfMarker = (node: Node): number => BARE + bytesOf(entriesOf(node));
+/** A write that puts letters, an atom or a marker in, with their spans. */
+interface Putting extends Omit<TextWrite, "act"> {
+  covers: Spanned;
+  act: () => void;
+}
 
-/** A write of some letters that also says which they are written again for, if they are. */
-const saying = (text: Y.Text, [write, original, length]: [TextWrite, Y.ID | undefined, number]): TextWrite =>
-  original === undefined ? write : { ...write, bytes: write.bytes + ENTRY, act: () => { writtenAgain(yjsOf(text), [write.act, { length, original }]); } };
+/** A write of some letters that answers them with their spans, and also says which they are written again for, if they are. */
+const saying = (text: Y.Text, [{ covers, act, ...write }, original]: [Putting, Y.ID | undefined]): TextWrite => {
+  const yjs = yjsOf(text);
+  if (original === undefined) return { ...write, act: () => [{ ids: writtenBy(yjs, act), covers }] };
+  return { ...write, bytes: write.bytes + ENTRY, act: () => [{ ids: writtenAgain(yjs, [act, original]), covers }] };
+};
 
 const spanInserted = (text: Y.Text, span: Span): TextWrite => {
   const { at, letters, marks } = span;
@@ -80,7 +86,7 @@ const spanInserted = (text: Y.Text, span: Span): TextWrite => {
     if (typeof letters === "string") text.insert(at, letters, attributes);
     else text.insertEmbed(at, embedOf(letters), attributes);
   };
-  return saying(text, [{ bytes: bytesOfSpan(span), act }, span.again, widthOf(letters)]);
+  return saying(text, [{ bytes: bytesOfSpan(span), covers: spansOn(marks), act }, span.again]);
 };
 
 const spanOf = ([at, token]: [number, Token]): Span[] => ("letter" in token ? [{ at, letters: token.letter, marks: token.marks, again: token.again }] : []);
@@ -94,17 +100,16 @@ const spansIn = (tokens: readonly Token[], at: number): Span[] =>
 const markersIn = (tokens: readonly Token[]): Node[] => tokens.flatMap((token) => ("node" in token ? [token.node] : []));
 
 /** What the largest marker among some places takes in bytes at most. */
-const largestIn = (tokens: readonly Token[]): number => markersIn(tokens).map(bytesOfMarker).reduce((most, bytes) => Math.max(most, bytes), 0);
+const largestIn = (tokens: readonly Token[]): number => markersIn(tokens).map(uncutOf).reduce((most, bytes) => Math.max(most, bytes), 0);
 
 /** At most how many bytes it takes to write places into a text. */
 export const weightOfAll = (tokens: readonly Token[]): number =>
-  [...markersIn(tokens).map(bytesOfMarker), ...blocksIn(tokens).flatMap((block) => spansIn(block, 0).map(bytesOfSpan))].reduce((sum, bytes) => sum + bytes, 0);
+  [...markersIn(tokens).map(bytesOfSpanned), ...blocksIn(tokens).flatMap((block) => spansIn(block, 0).map(bytesOfSpan))].reduce((sum, bytes) => sum + bytes, 0);
 
 const markerInserted = (text: Y.Text, [at, token]: [number, Token]): TextWrite[] => {
   if (!("node" in token)) return [];
   const { node, again } = token;
-  const bytes = bytesOfMarker(node);
-  return [saying(text, [{ bytes, uncut: bytes, act: () => { text.insertEmbed(at, new Y.Map(entriesOf(node))); } }, again, 1])];
+  return [saying(text, [{ bytes: bytesOfSpanned(node), uncut: uncutOf(node), covers: coversOf(node), act: () => { text.insertEmbed(at, new Y.Map(entriesOf(node))); } }, again])];
 };
 
 /** Inserts the marker of a block and then its letters before it, so that no letter is ever without a block. */
@@ -147,7 +152,7 @@ export const removed = (text: Y.Text, [at, tokens]: [number, readonly Token[]]):
 type Pair = [was: Token, now: Token];
 
 /** Places that stay, with what each is now: the tokens from a place on. */
-const pairsOf = (now: readonly Token[], [was, from]: [readonly Token[], number]): Pair[] =>
+export const pairsOf = (now: readonly Token[], [was, from]: [readonly Token[], number]): Pair[] =>
   now.flatMap((token, at) => was.slice(from + at, from + at + 1).map((before): Pair => [before, token]));
 
 /** The marker of a place that stays, when its attributes are to be others: as it is, and as it is to be. */
@@ -155,44 +160,18 @@ const changedIn = ([was, now]: Pair): [Node, Node][] =>
   markersIn([was]).flatMap((before) => markersIn([now]).filter((after) => !after.hasMarkup(before.type, before.attrs)).map((after): [Node, Node] => [before, after]));
 
 /** Writes the marks of letters, and the attributes of blocks, that differ from what the text holds from a place on. */
-const restyled = (text: Y.Text, [start, pairs]: [number, readonly Pair[]]): TextWrite[] => {
+export const restyled = (text: Y.Text, [start, pairs]: [number, readonly Pair[]]): TextWrite[] => {
   const places = placed(pairs, [start, ([, now]) => now]);
   const spans = places.filter(([, [was, now]]) => !Mark.sameSet(marksOf(was), marksOf(now))).flatMap(([at, [, now]]) => spanOf([at, now]));
   return [
     ...joined(spans).map(({ at, letters, marks }): TextWrite => {
       const attributes = attributesOf(marks);
-      return { bytes: 2 * BARE + bytesOf(attributes), act: () => { text.format(at, widthOf(letters), attributes); } };
+      return { bytes: 2 * BARE + bytesOf(attributes), act: puttingNothing(() => { text.format(at, widthOf(letters), attributes); }) };
     }),
     ...places.flatMap(([at, pair]) =>
-      changedIn(pair).map(([was, now]): TextWrite => ({ bytes: bytesOfMarker(now), uncut: largestIn(pair), act: () => { markerAt(text, at).forEach((marker) => { setAttrs(marker, [was, now]); }); } })),
+      changedIn(pair).map(([was, now]): TextWrite => ({ bytes: bytesOfSpanned(now), uncut: largestIn(pair), act: puttingNothing(() => { markerAt(text, at).forEach((marker) => { setAttrs(marker, [was, now]); }); }) })),
     ),
   ];
-};
-
-/** Tokens that begin at a place of a text, those that they are to be, and what differs. */
-interface Changed {
-  at: number;
-  was: readonly Token[];
-  now: readonly Token[];
-  hunks: readonly Hunk[];
-  /** The chips that take the place of one of their kind are noted here. */
-  remade: Rewritten[];
-}
-
-/** What is written of tokens, when all but the hunks of them stays. */
-export const hunksWritten = (text: Y.Text, { at, was, now, hunks, remade }: Changed): TextWrite[] => {
-  let [wasAt, nowAt, place] = [0, 0, at];
-  const writes: TextWrite[][] = [];
-  for (const hunk of hunks) {
-    const stays = pairsOf(now.slice(nowAt, hunk.now), [was, wasAt]);
-    const [gone, come] = [was.slice(hunk.was, hunk.was + hunk.gone), now.slice(hunk.now, hunk.now + hunk.come)];
-    const next = place + sizeIn(now.slice(nowAt, hunk.now));
-    const put = [...removed(text, [next, gone]), ...inserted(text, [next, come])];
-    writes.push(restyled(text, [place, stays]), notingChips(text, { put: { at: next, gone, come, remade }, writes: put }));
-    [wasAt, nowAt, place] = [hunk.was + hunk.gone, hunk.now + hunk.come, next + sizeIn(come)];
-  }
-  writes.push(restyled(text, [place, pairsOf(now.slice(nowAt), [was, wasAt])]));
-  return writes.flat();
 };
 
 /** Writes blocks into a text at a place. */

@@ -1,12 +1,12 @@
-import type { LiveChange } from "@agentpages/protocol";
+import type { LiveChange, LiveDocument } from "@agentpages/protocol";
 import type { Attrs, Node } from "prosemirror-model";
 import * as Y from "yjs";
 import { againOf } from "../model/again.js";
 import { blocksIn } from "../model/nested.js";
 import { LOOK, TEXT } from "../model/names.js";
 import { schema } from "../model/schema.js";
-import { spansOf } from "../model/spans.js";
 import { Unreadable } from "../model/unreadable.js";
+import { clientOf, randomFrom } from "./digest.js";
 
 export const textOf = (yjs: Y.Doc): Y.Text => yjs.getText(TEXT);
 
@@ -28,11 +28,10 @@ export const checkLook = (yjs: Y.Doc): void => {
 /** Whether a Yjs document holds every update that what it was given builds on. */
 export const isComplete = ({ store }: Y.Doc): boolean => store.pendingStructs === null && store.pendingDs === null;
 
-/** A live document that nobody wrote in yet. Its roots are opened first: until then Yjs does not know what they are. */
+/** A live document that nobody wrote in yet. Its root of letters written again is opened first: until then Yjs does not know what it is. */
 export const unwritten = (): Y.Doc => {
   const yjs = new Y.Doc();
   againOf(yjs);
-  spansOf(yjs);
   return yjs;
 };
 
@@ -63,3 +62,12 @@ export const recorded = (yjs: Y.Doc): ((notices?: string[]) => LiveChange | null
     return updates.length === 0 ? null : { update: Y.mergeUpdates(updates), notices };
   };
 };
+
+/** Writes into a live document in the name of the Store. */
+export const writing = <T>(yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => T]): T => {
+  yjs.clientID = clientOf(session);
+  return yjs.transact(write);
+};
+
+/** Ids for new blocks, the same whenever the same document is changed. */
+export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): (() => number) => randomFrom(`${session}/${String(Y.encodeStateVector(yjs))}`);

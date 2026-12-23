@@ -4,6 +4,7 @@ import type { Frames } from "../frames/frames.js";
 import type { Identity } from "../identity/identity.js";
 import type { PresenceOf } from "../presence/presence.js";
 import type { State } from "../state/types.js";
+import type { Threads } from "../threads/threads.js";
 
 /** Everything a client needs from outside itself. `browserPorts` makes them for a page in an iframe. */
 export interface ClientPorts {
@@ -25,6 +26,8 @@ export interface Client {
   readonly state?: State;
   readonly identity?: Identity;
   readonly files?: Files;
+  /** The threads on the page's words, which a host that shows threads tells the view of. */
+  readonly threads: Threads;
   readonly frames?: Frames;
   readonly presence?: PresenceOf;
   /**

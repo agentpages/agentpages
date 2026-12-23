@@ -3,7 +3,8 @@ import { TextSelection } from "prosemirror-state";
 import { afterEach, expect, test, vi } from "vitest";
 import { box, editing, press, selectAll, type } from "../support/doc-editor.ts";
 import { linesOf, pairOn, passForYjs } from "../support/doc-pair.ts";
-import { click, editingTable, posOf } from "../support/doc-tables.ts";
+import { click, posOf } from "../support/doc-caret.ts";
+import { editingTable } from "../support/doc-tables.ts";
 
 const optionLabels = (root: ParentNode): (string | null)[] =>
   [...root.querySelectorAll("[role=listbox][aria-label=Insert] [role=option]")].map((el) => el.getAttribute("aria-label"));

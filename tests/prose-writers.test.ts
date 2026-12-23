@@ -1,7 +1,7 @@
 import { proseModel, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, docFrom, type Kept, markerOf, mergedInto, refusalOf, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, type Kept, markerOf, mergedInto, merging, refusalOf, writtenAs } from "./support/prose-live.ts";
 
 /** The editor of a person, who writes as a Yjs client of a number. */
 const editorOf = (document: Kept, client: number): Y.Doc => Object.assign(docFrom(proseModel.state(document)), { clientID: client });
@@ -33,7 +33,7 @@ const typedAfter = (squat: (text: Y.Text) => void, typed: (text: Y.Text) => void
   const [ann, other] = [editorOf(document, 777), editorOf(document, 777)];
   mergedInto(document, doneIn(other, squat));
   const held = blocksOf(document);
-  const refusal = refusalOf(proseModel.merge(document, doneIn(ann, typed)));
+  const refusal = refusalOf(merging(document, doneIn(ann, typed)));
   expect(blocksOf(document)).toStrictEqual(held);
   return refusal;
 };
@@ -86,7 +86,7 @@ const partedAt = (parted: number, last: string): { document: Kept; typed: Uint8A
 const verdictsOn = (last: string): unknown[] =>
   [0, 1, 2, 3, 4, 5].map((parted) => {
     const { document, typed } = partedAt(parted, last);
-    return refusalOf(proseModel.merge(document, typed));
+    return refusalOf(merging(document, typed));
   });
 
 test("[PROSE-20] letters are compared with those that the document has, however they are parted", () => {

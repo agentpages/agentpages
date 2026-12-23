@@ -11,6 +11,7 @@ import {
   isMapLike,
   isObjectLike,
   isRequired,
+  isTupleLike,
   isUnionLike,
   isVariantLike,
   type ObjectLike,
@@ -116,13 +117,15 @@ const inMap = (given: Given & { input: JsonObject }, { key, value }: MapRules<un
   return [...wrong, ...names.flatMap((name) => mistakesIn({ schema: value, input: given.input[name], path: under(given, name) }))];
 };
 
-const isTupleLike = (schema: Any): schema is Any & { items: readonly Any[] } => schema.type === "strict_tuple";
+/** What the item at a place of a list has to be, when the schema is of a list. */
+const itemAt = (schema: Any, at: number): readonly Any[] => {
+  if (isTupleLike(schema)) return schema.items.slice(at, at + 1);
+  return isArrayLike(schema) ? [schema.item] : [];
+};
 
 const inList = (given: Given, items: readonly unknown[]): Issue[] => {
-  const options = isUnionLike(given.schema) ? given.schema.options : [given.schema];
-  const tuples = options.filter(isTupleLike).flatMap((tuple) => tuple.items.flatMap((schema, at) => (at < items.length ? mistakesIn({ schema, input: items[at], path: under(given, at) }) : [])));
-  const lists = options.filter(isArrayLike).flatMap(({ item }) => items.flatMap((input, at) => mistakesIn({ schema: item, input, path: under(given, at) })));
-  return [...tuples, ...lists];
+  const lists = isUnionLike(given.schema) ? [given.schema, ...given.schema.options] : [given.schema];
+  return lists.flatMap((list) => items.flatMap((input, at) => itemAt(list, at).flatMap((schema) => mistakesIn({ schema, input, path: under(given, at) }))));
 };
 
 const isLazy = (schema: Any): schema is Any & { getter: (input: unknown) => Any } => schema.type === "lazy";

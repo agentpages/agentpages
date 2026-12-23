@@ -1,15 +1,16 @@
-import { blocksIn, proseModel, spansOf, TEXT } from "@agentpages/prose";
+import { blocksIn, proseModel, schema, spansOf, TEXT } from "@agentpages/prose";
 import type { DocOp } from "@agentpages/protocol";
-import { expect, test } from "vitest";
+import { Transform } from "prosemirror-transform";
 import * as Y from "yjs";
-import { docFrom, doneBy, editedIn, idsOf, type Kept, mergedInto, personAt, readText, refusalOf, save, writtenAs } from "./support/prose-live.ts";
+import { expect, test } from "vitest";
+import { writeEdit } from "./support/body.ts";
+import { asking, docFrom, doneBy, editedIn, idsOf, type Kept, linesOf, markerOf, mergedInto, merging, personAt, readText, refusalOf, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
 import { seeded } from "./support/random.ts";
+import { runAt } from "./support/runs.ts";
 
 const HERE = "https://a.io";
 
 const THERE = "https://b.io";
-
-const linesOf = (document: Kept): string[] => readText(document).split("\n").filter((line) => line !== "" && !line.startsWith("@"));
 
 const entriesIn = (document: Kept): unknown[] => [...spansOf(docFrom(proseModel.state(document))).values()];
 
@@ -27,12 +28,13 @@ test("[PROSE-34] a link is an entry that names its letters, and no attribute of 
 
   expect(JSON.stringify(entriesIn(document))).toMatch(/^\[\{"kind":"link","href":"https:\/\/a\.io","runs":"\d+\.\d+\.3"\}\]$/u);
   expect(linesOf(document)).toStrictEqual([`one [two](${HERE}) three`]);
-  expect(refusalOf(proseModel.merge(document, doneBy(document, (text) => { text.format(0, 3, { link: { href: HERE } }); })))).toMatchObject({ error: "InvalidParams" });
+  expect(refusalOf(merging(document, doneBy(document, (text) => { text.format(0, 3, { link: { href: HERE } }); })))).toMatchObject({ error: "InvalidParams" });
 });
 
 test.each<[string, (client: string) => unknown]>([
   ["no object", (client) => `${client}.0.1`],
   ["a kind that is none", (client) => ({ kind: "mood", runs: `${client}.0.1` })],
+  ["a kind in a list", (client) => ({ kind: ["link"], href: HERE, runs: `${client}.0.1` })],
   ["the kind of an attribute", (client) => ({ kind: "bold", runs: `${client}.0.1` })],
   ["a field missing", (client) => ({ kind: "link", runs: `${client}.0.1` })],
   ["a field more", (client) => ({ kind: "link", href: HERE, size: 1, runs: `${client}.0.1` })],
@@ -41,10 +43,68 @@ test.each<[string, (client: string) => unknown]>([
   ["an empty run", (client) => ({ kind: "link", href: HERE, runs: `${client}.0.0` })],
   ["runs in a list", (client) => ({ kind: "link", href: HERE, runs: [`${client}.0.1`, `${client}.2.1`] })],
   ["letters there never were", (client) => ({ kind: "link", href: HERE, runs: `${client}.0.9999` })],
+  ["a suggestion of no id", (client) => ({ kind: "ins", s: "no", by: "agent", runs: `${client}.0.1` })],
+  ["a suggestion of an id longer than five", (client) => ({ kind: "ins", s: "sugg12", by: "agent", runs: `${client}.0.1` })],
+  ["a `set` of the spans of a block", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { spans: null }, runs: `${client}.3.1` })],
+  ["a `set` to a list", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: [], runs: `${client}.3.1` })],
+  ["a `set` to what no block has", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { size: 1 }, runs: `${client}.3.1` })],
+  ["a `set` to what a block has and what none has", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { kind: "heading", size: 1 }, runs: `${client}.3.1` })],
+  ["a `set` of an id", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { id: "a0" }, runs: `${client}.3.1` })],
+  ["a `set` to a wrong value", (client) => ({ kind: "set", s: "sugg1", by: "agent", to: { kind: "poem" }, runs: `${client}.3.1` })],
+  ["an `over` that is neither `true` nor `gone`", (client) => ({ kind: "link", href: HERE, over: "yes", runs: `${client}.0.1` })],
 ])("[PROSE-34] a span with %s is refused", (...[, entryFor]) => {
   const document = writtenAs("one");
 
-  expect(refusalOf(proseModel.merge(document, spanning(document, (spans, client) => { spans.set("a", entryFor(client)); })))).toMatchObject({ error: "InvalidParams" });
+  expect(refusalOf(merging(document, spanning(document, (spans, client) => { spans.set("a", entryFor(client)); })))).toMatchObject({ error: "InvalidParams" });
+});
+
+test("[PROSE-34] the refusal of an entry with an `over` that is neither `true` nor `gone` names it", () => {
+  const document = writtenAs("one");
+  const update = spanning(document, (spans, client) => { spans.set("a", { kind: "link", href: HERE, over: 5, runs: `${client}.0.1` }); });
+
+  expect(refusalOf(merging(document, update))).toStrictEqual({ error: "InvalidParams", message: "The update is not one of a document: A document has no over 5." });
+});
+
+test("[PROSE-34] a thread said twice of a marker is on it once, a deletion proposed of two blocks is on both, and a link said `gone` is on no letter", () => {
+  const document = writtenAs("one\n\ntwo");
+  const yjs = docFrom(proseModel.state(document));
+  Y.applyUpdate(yjs, doneBy(document, (text, own) => {
+    spansOf(own).set("a", { kind: "comment", thread: "t1", runs: runAt(text, 3) });
+    spansOf(own).set("b", { kind: "comment", thread: "t1", runs: runAt(text, 3) });
+    spansOf(own).set("c", { kind: "link", href: HERE, over: "gone", runs: runAt(text, 2) });
+    spansOf(own).set("d", { kind: "del", s: "sugg1", by: "agent", runs: `${runAt(text, 3)} ${runAt(text, 7)}` });
+  }));
+  const blocks = blocksIn(yjs.getText(TEXT));
+  const del = { kind: "del", fields: { s: "sugg1", by: "agent", name: null } };
+
+  expect(blocks.map((block): unknown[] => [block.attrs.spans, block.content.toJSON()])).toEqual([
+    [[{ kind: "comment", fields: { thread: "t1" } }, del], [{ type: "text", text: "one" }]],
+    [[del], [{ type: "text", text: "two" }]],
+  ]);
+});
+
+test.each([{ kind: "heading" }, { alt: "A cat" }])("[PROSE-34] a `set` to what a kind of block has is taken: %o", (to) => {
+  const document = writtenAs("one");
+
+  expect(refusalOf(merging(document, spanning(document, (spans, client) => { spans.set("a", { kind: "set", s: "sugg1", by: "agent", to, runs: `${client}.3.1` }); })))).toBe("done");
+});
+
+test("[PROSE-34] a link said of a marker, or a `set` said of letters, is no part of them", () => {
+  const document = writtenAs("one");
+  const before = readText(document, "outline");
+  mergedInto(document, doneBy(document, (text, yjs) => {
+    spansOf(yjs).set("a", { kind: "link", href: HERE, runs: runAt(text, 3) });
+    spansOf(yjs).set("b", { kind: "set", s: "sugg1", by: "agent", to: { kind: "heading" }, runs: runAt(text, 1) });
+  }));
+
+  expect(readText(document, "outline")).toBe(before);
+});
+
+test("[PROSE-34] a marker that has spans among its attributes is refused, and the refusal says so", () => {
+  const document = writtenAs("one");
+  const update = doneBy(document, (text) => { text.insertEmbed(text.length, markerOf({ type: "textblock", id: "two", spans: [] })); });
+
+  expect(refusalOf(merging(document, update))).toMatchObject({ error: "InvalidParams", message: expect.stringContaining("attribute spans") as unknown });
 });
 
 test("[PROSE-34] of two links that a letter has, it has the one whose key sorts last", () => {
@@ -124,4 +184,31 @@ test("[PROSE-34] no letter gets a link or loses its own, however people write an
 
   expect(after.map(({ linked: letters }) => letters).join("")).toMatch(/^[A-Z]{200,}$/u);
   expect(after.map(({ plain }) => plain).join("")).not.toMatch(/[A-Z]/u);
+});
+
+/** A block with a thread on it as a whole, before one that someone suggests to move and that has no words any more. */
+const beforeEmpty = (): Kept => {
+  const document = writtenAs("words\n\nx\n\nlast");
+  const [first = "", second = "", last = ""] = idsOf(document);
+  save(document, worked(asking(document, { thread: "t1", anchor: { blocks: [first] } })).change);
+  save(document, worked(asking(document, { ops: [{ op: "move", target: { blocks: [second] }, at: { blocks: [last] }, side: "after" }], suggest: true })).change);
+  mergedInto(document, typedIn(document, [1, (letters) => { letters.delete(0, 1); }]));
+  return document;
+};
+
+const JOINS: [string, (document: Kept) => void][] = [
+  ["an agent", (document) => { editedIn(document, { op: "join", target: { blocks: idsOf(document).slice(0, 2) } }); }],
+  ["a person", (document) => {
+    mergedInto(document, doneBy(document, (text) => {
+      const edit = new Transform(schema.node("doc", null, blocksIn(text)));
+      writeEdit(text, edit.join(edit.doc.child(0).nodeSize));
+    }));
+  }],
+];
+
+test.each(JOINS)("[PROSE-41] when %s joins a block without words to one with a thread, the block keeps the thread, and nothing that was said of the other", (_who, join) => {
+  const document = beforeEmpty();
+  join(document);
+
+  expect(readText(document).match(/^@\w+ \w+(.*)\nwords$/mu)?.[1]).toBe(" comment=t1");
 });

@@ -1,6 +1,6 @@
 import * as v from "valibot";
-import { COMMENTS_ENTRIES, ThreadSchema, ThreadsSchema } from "../comments/schemas.js";
-import { BodySchema, CountSchema, DescriptionSchema, EmptySchema, JsonObjectSchema, NoArraySchema, type Raw, UuidSchema } from "../common/schemas.js";
+import { COMMENTS_ENTRIES, SENDING, ThreadSchema, ThreadsSchema } from "../comments/schemas.js";
+import { CountSchema, EmptySchema, JsonObjectSchema, NoArraySchema, type Raw, UuidSchema } from "../common/schemas.js";
 import { exchange } from "../common/seal.js";
 import type { ExchangeSchemas } from "../common/validate.js";
 import { ViewerAccessSchema } from "../extension/schemas.js";
@@ -21,13 +21,12 @@ export const HOST_OPERATION_SCHEMAS: ExchangeSchemas<HostOperations> = {
     PresentedSchema,
     v.object({ page: PageInfoSchema, view: TypeContentSchema, type: v.exactOptional(TypeInfoRaw), viewerAccess: ViewerAccessSchema }),
   ),
-  comments_start: exchange(
-    presented({ opId: UuidSchema, quote: v.exactOptional(DescriptionSchema), body: BodySchema }),
-    ThreadSchema,
-  ),
   pages_heads: exchange(presented({ after: v.exactOptional(HeadsSchema), waitMs: v.exactOptional(CountSchema), here: v.exactOptional(HereParamsSchema) }), HeadsResultSchema),
   presence_set: exchange(presented({ viewId: UuidSchema, data: JsonObjectSchema }), EmptySchema),
+  comments_start: exchange(presented({ ...COMMENTS_ENTRIES.comments_start, ...SENDING }), ThreadSchema),
+  comments_reply: exchange(presented({ ...COMMENTS_ENTRIES.comments_reply, ...SENDING }), ThreadSchema),
   comments_list: exchange(v.pipe(NoArraySchema, presented(COMMENTS_ENTRIES.comments_list)), ThreadsSchema),
-  comments_reply: exchange(presented(COMMENTS_ENTRIES.comments_reply), ThreadSchema),
   comments_resolve: exchange(presented(COMMENTS_ENTRIES.comments_resolve), ThreadSchema),
+  comments_reopen: exchange(presented(COMMENTS_ENTRIES.comments_reopen), ThreadSchema),
+  comments_react: exchange(presented(COMMENTS_ENTRIES.comments_react), ThreadSchema),
 };

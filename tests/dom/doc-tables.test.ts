@@ -1,7 +1,8 @@
 import { runsIn } from "@agentpages/prose";
 import { expect, test } from "vitest";
+import { caretAfter, click } from "../support/doc-caret.ts";
 import { editing, type Editor, others, paste, press, type } from "../support/doc-editor.ts";
-import { caretAfter, cellsBetween, click, editingTable, readBack } from "../support/doc-tables.ts";
+import { cellsBetween, editingTable, readBack } from "../support/doc-tables.ts";
 import { markerOf } from "../support/prose-live.ts";
 
 /** Puts the caret after some words, and chooses from a menu of the table. */

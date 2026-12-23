@@ -2,7 +2,7 @@ import type { Transaction } from "prosemirror-state";
 import { expect, test } from "vitest";
 import { type Editor, MAX_UPDATE_BYTES, press, told } from "../support/doc-editor.ts";
 import { opened, type Page, read, saved } from "../support/doc-saves.ts";
-import { caretAfter, click, posOf } from "../support/doc-tables.ts";
+import { caretAfter, click, posOf } from "../support/doc-caret.ts";
 import { editedIn, type Kept, readText, writtenAs } from "../support/prose-live.ts";
 
 const row = (words: string): string => `| ${words} | x | y |`;

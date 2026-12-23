@@ -1,4 +1,4 @@
-import { anyDoc, anyMarkdown, counting, idsIn, isBox, NAMES } from "./support/prose.ts";
+import { anyDoc, anyMarkdown, counting, idsIn, isBox, NAMES, AGENT } from "./support/prose.ts";
 import { opOf } from "./support/prose-plan.ts";
 import { expect, test } from "vitest";
 import type { Node } from "prosemirror-model";
@@ -68,7 +68,7 @@ const anyEdit = anyDoc.chain((doc) =>
 );
 
 const docAfter = (doc: Node, ops: DocOp[]): Node => {
-  const result = edit(doc, { ops, random: counting(), names: NAMES });
+  const result = edit(doc, { ops, random: counting(), names: NAMES, by: AGENT });
   if ("text" in result) return result.transform.doc;
   if (["overlap", "no_change"].includes(result.refusal.code)) return doc;
   throw new Error(result.refusal.message);

@@ -29,7 +29,7 @@ test("[STORE-1] what a tool says of a field is in sentences", () => {
 
 test("[STORE-5] [STORE-8] no tool says of its opId or its cursor what holds for every tool", () => {
   expect(TOOL_NAMES.filter((tool) => /opId|[cC]ursor|retryable|UUID/u.test(TOOL_DESCRIPTIONS[tool]))).toStrictEqual([]);
-  expect(CHANGING).toHaveLength(13);
+  expect(CHANGING).toHaveLength(16);
 });
 
 test("[TOOLS-2] the description of every state tool tells the agent to use the page scope", () => {

@@ -40,7 +40,7 @@ export const modelOf = (layout: DocumentLayout, { read, plan }: ThingsModel): Li
   return {
     state: (document) => Y.encodeStateAsUpdate(heldIn(document.parts)),
     writers: (document, update) => writersIn(heldIn(document.parts), update),
-    merge: (document, update) =>
+    merge: (document, { update }) =>
       verdictOf(() => {
         const yjs = heldIn(document.parts);
         return changeBy(yjs, () => merged(yjs, [layout, document, update]));
@@ -55,5 +55,6 @@ export const modelOf = (layout: DocumentLayout, { read, plan }: ThingsModel): Li
         return { change: made(yjs, [document, entries]), answer: answer(entries) };
       }),
     read: (document, view) => verdictOf(() => read(entriesIn(heldIn(document.parts), roots), view)),
+    anchors: () => ({}),
   };
 };

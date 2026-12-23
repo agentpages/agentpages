@@ -3,6 +3,7 @@ import { LOOSE, nameOf } from "../flat.js";
 import { freshId, type Random } from "../ids.js";
 import { cellKey, rowKey } from "../pieces.js";
 import { isBlank, runOf, withAttrs } from "../places.js";
+import { coversOf } from "../spans.js";
 import { filled, type Grid, gridOf, type GridSlot, tableOf, Taken, upTo } from "./grid.js";
 
 /** What a table is made whole with: the rows and cells that a merge brought, by what they are found by, and a source of new ids. */
@@ -31,6 +32,12 @@ const holding = (cell: Node, { before, after }: { before: readonly Node[]; after
   return content.length === 0 ? cell : cell.copy(Fragment.from(content));
 };
 
+/** A cell that is there twice, with the threads of the one that goes. */
+const commentedAs = (cell: Node, twin: Node): Node => {
+  const come = coversOf(twin).filter((cover) => cover.kind === "comment");
+  return withAttrs(cell, { spans: [...coversOf(cell), ...come] });
+};
+
 /** Puts what is left into the last cell of some rows, if there is one. Returns what has no place yet. */
 const putInto = (rows: readonly Map<string, Node>[], left: Node[]): Node[] => {
   for (const cells of rows.toReversed()) {
@@ -43,15 +50,17 @@ const putInto = (rows: readonly Map<string, Node>[], left: Node[]): Node[] => {
 };
 
 /**
- * The cells of a row that stay, each once. What is written in one that goes is put into the cell before it, or else the
- * one after, and so is what comes before the first.
+ * The cells of a row that stay, each once, with the threads of both where one is there twice. What is written in one that
+ * goes is put into the cell before it, or else the one after, and so is what comes before the first.
  */
 const keptIn = (cells: readonly Node[], { first, removed }: { first: readonly Node[]; removed: ReadonlySet<string> }): { kept: Map<string, Node>; left: Node[] } => {
   const kept = new Map<string, Node>();
   let left = [...first];
   for (const cell of cells) {
     const column = columnOf(cell);
-    if (column !== LOOSE && !kept.has(column) && !removed.has(column)) {
+    const twin = kept.get(column);
+    if (twin !== undefined) kept.set(column, commentedAs(twin, cell));
+    if (column !== LOOSE && twin === undefined && !removed.has(column)) {
       kept.set(column, holding(cell, { before: left, after: [] }));
       left = [];
     } else left = putInto([kept], [...left, ...wordsIn([cell])]);

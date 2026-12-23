@@ -37,6 +37,10 @@ await mounted.close();
 | `closed` | `pages_heads` answered `NotFound` or `Forbidden` | Closes the view |
 | `comments` | The first count of comments came, or another one | Lists the threads |
 | `unresponsive` | A ping got no answer in `requestTimeoutMs` | Offers a reload |
+| `compose` | The viewer chose letters to comment on | Opens a comment on them |
+| `select` | The viewer chose the words of a thread | Shows that thread |
+
+`threads` tells the view which threads on its words are open, once it is initialized and on every call after.
 | `link` | The view asks to open a web or mail address | Opens it if the viewer has just clicked, or shows it to them |
 
 A page is untrusted, so whether a `link` is opened is up to the shell (SEC-8, SEC-9 of the spec).

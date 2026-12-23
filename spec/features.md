@@ -8,7 +8,7 @@ The sections up to The board are about prose documents, and those from there to 
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
-| DOC-1 | Paragraphs | Type, split and join lines | Add, reword, remove a paragraph | Built |
+| DOC-1 | Paragraphs | Type, split and join lines. Rough: undoing a split may leave the caret elsewhere in the line | Add, reword, remove a paragraph | Built |
 | DOC-2 | Bold, italic, strike, inline code | Style selected words | Style quoted words, or write Markdown | Built |
 | DOC-3 | Underline | Underline words | Underline quoted words | Built |
 | DOC-4 | Highlight | Mark words in a colour | Mark quoted words in a named colour | Built |
@@ -89,20 +89,20 @@ The sections up to The board are about prose documents, and those from there to 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
 | DOC-56 | Live editing | Type at once with others, see changes arrive | Edit while someone types, without losing their words | Built |
-| DOC-57 | Comment on words | Select and comment | Anchor a comment by quoting | Planned |
-| DOC-58 | Comment on a cell | Comment in a table | Anchor to a cell | Planned |
+| DOC-57 | Comment on words | Select and comment | Anchor a comment by quoting | Built |
+| DOC-58 | Comment on a cell | Comment in a table | Anchor to a cell | Built |
 | DOC-59 | Comment on part of a visual | Click a bar or box and comment | Find which data or part was meant | Planned |
-| DOC-60 | Comment on a whole tab | Leave a general note | Leave a general note | Planned |
-| DOC-61 | Replies | Discuss in a thread | Reply in a thread | Planned |
-| DOC-62 | Resolve and reopen | Close and reopen a thread | Do so when asked | Planned |
-| DOC-63 | Reactions | React with an emoji | React when asked | Planned |
-| DOC-64 | Comments survive edits | See a thread stay on its words | Reword around a comment; be stopped before detaching one | Planned |
-| DOC-65 | Detached threads | Find a thread whose words are gone | Be told which threads detached | Planned |
-| DOC-66 | Ask an agent in a comment | Send a comment to an agent | Wake with the thread, make the change, answer there | Planned |
-| DOC-67 | Suggestions | Turn on suggesting, see proposed changes | Propose an edit as one change set | Planned |
-| DOC-68 | Accept or reject | Decide on a card | Decide only when its person says so | Planned |
-| DOC-69 | Withdraw a suggestion | Take one's own back | Take its own back | Planned |
-| DOC-70 | Who wrote what | See the author of a change | Read authors of comments and suggestions | Planned |
+| DOC-60 | Comment on a whole tab | Leave a general note | Leave a general note | Built |
+| DOC-61 | Replies | Discuss in a thread | Reply in a thread | Built |
+| DOC-62 | Resolve and reopen | Close and reopen a thread | Do so when asked | Built |
+| DOC-63 | Reactions | React with an emoji | React when asked | Built |
+| DOC-64 | Comments survive edits | See a thread stay on its words. Rough: a raw update from someone who may write can move a thread to other words | Reword around a comment; be stopped before detaching one | Built |
+| DOC-65 | Detached threads | Find a thread whose words are gone | Be told which threads detached | Built |
+| DOC-66 | Ask an agent in a comment | Send a comment to an agent | Wake with the thread, make the change, answer there | Built |
+| DOC-67 | Suggestions | Turn on suggesting, see proposed changes. Rough: styles of words and the look of the page change at once; a suggested change of a chart shows in its source, and the chart stays as it was until accepted | Propose an edit as one change set. Rough: words that a suggestion takes to a new cell come without their threads | Built |
+| DOC-68 | Accept or reject | Decide on a card; of two opposite decisions at once, the first holds. Rough: what the second moved or set stays; words that someone typed in a block go to the next one when its deletion is accepted | Decide only when its person says so | Built |
+| DOC-69 | Withdraw a suggestion | Take one's own back | Take its own back | Built |
+| DOC-70 | Who wrote what | See the author of a change | Read authors of comments and suggestions | Built |
 
 ## Agent editing
 

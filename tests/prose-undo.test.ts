@@ -1,7 +1,7 @@
-import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
+import { isOfNew, proseModel, runsIn, sayRedone, spansOf, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, docFrom, type Kept, readings, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, type Kept, readings, writtenAs, merging } from "./support/prose-live.ts";
 import { below, seeded } from "./support/random.ts";
 
 /** A person whose editor undoes and redoes what they did, as Yjs's UndoManager does, and syncs with the Store. */
@@ -11,7 +11,7 @@ const undoerOf = (document: Kept, client: number) => {
   const text = yjs.getText(TEXT);
   let synced = Y.encodeStateVector(yjs);
   const sync = (): boolean => {
-    const verdict = proseModel.merge(document, Y.encodeStateAsUpdate(yjs, synced));
+    const verdict = merging(document, Y.encodeStateAsUpdate(yjs, synced));
     if (verdict.ok) document.parts.push(...(verdict.value === null ? [] : [verdict.value.update]));
     Y.applyUpdate(yjs, proseModel.state(document));
     synced = Y.encodeStateVector(yjs);
@@ -93,4 +93,27 @@ test("[PROSE-19] two people who remove one word at once and both undo see it onc
   for (const person of [...people, ...people]) person.sync();
 
   expect([blocksOf(document), ...people.map(({ text }) => text.toJSON())]).toStrictEqual([["one two"], "one two", "one two"]);
+});
+
+/** The keys of the spans and of the marker of a text that stay when what wrote them is undone, as an editor undoes. */
+const keptAfterUndo = (write: (spans: Y.Map<unknown>, marker: Y.Map<unknown>) => void): string[][] => {
+  const yjs = new Y.Doc();
+  const [text, spans, marker] = [yjs.getText(TEXT), spansOf(yjs), new Y.Map<unknown>()];
+  text.insertEmbed(0, marker);
+  const undo = new Y.UndoManager([text, spans], { deleteFilter: (item) => !isOfNew(text, item) });
+  write(spans, marker);
+  undo.undo();
+  return [[...spans.keys()], [...marker.keys()]];
+};
+
+test("[PROSE-34] an undo of typing keeps the entries of the suggestion or the thread the letters were typed in, and takes back the rest", () => {
+  const kept = keptAfterUndo((spans, marker) => {
+    spans.set("ins", { kind: "ins", s: "sugg1", by: "agent", runs: "1.0.1" });
+    spans.set("comment", { kind: "comment", thread: "t1", runs: "1.0.1" });
+    spans.set("over", { kind: "ins", s: "sugg1", by: "agent", over: true, runs: "1.0.1" });
+    spans.set("link", { kind: "link", href: "https://a.io", runs: "1.0.1" });
+    marker.set("ins", "a field of the marker");
+  });
+
+  expect(kept).toStrictEqual([["ins", "comment"], []]);
 });

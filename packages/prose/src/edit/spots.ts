@@ -14,7 +14,7 @@ export interface SpotPlace {
 }
 
 /** A block, and where in it some words are. */
-export interface Anchor {
+export interface Landing {
   block: Block;
   words?: LetterRange;
 }
@@ -32,7 +32,7 @@ const isHead = (node: Node): boolean => isHolder(node) || isKind(node, "heading"
 const isFirst = (side: DocSide): boolean => side === "before" || side === "start";
 
 /** What a place is beside or in, unless it is the whole document. */
-export const anchorOf = (blocks: readonly Block[], { at, side }: SpotPlace): Anchor | undefined => {
+export const anchorOf = (blocks: readonly Block[], { at, side }: SpotPlace): Landing | undefined => {
   if ("root" in at) return undefined;
   if ("find" in at) {
     const { block, from, to } = hitOf(blocks, at);
@@ -44,7 +44,7 @@ export const anchorOf = (blocks: readonly Block[], { at, side }: SpotPlace): Anc
 };
 
 /** The position of letters that go in line, or undefined for what does not. */
-export const lineSpot = ({ block, words }: Anchor, side: DocSide): number | undefined => {
+export const lineSpot = ({ block, words }: Landing, side: DocSide): number | undefined => {
   const isInside = block.node.isTextblock && !isHead(block.node);
   const spots: Record<DocSide, number | undefined> = {
     before: words?.from,

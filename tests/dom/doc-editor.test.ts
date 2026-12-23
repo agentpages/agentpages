@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { attrsOf, box, editing, type Editor, idsIn, madeAgain, mounted, others, page, press, refused, reset, savedIn, selectBlock, told, type } from "../support/doc-editor.ts";
+import { attrsOf, box, editing, type Editor, idsIn, madeAgain, mounted, others, page, press, refused, reset, savedIn, saving, selectBlock, told, type } from "../support/doc-editor.ts";
 import { textAt, textIn } from "../support/body.ts";
 import { write } from "../support/written.ts";
 
@@ -274,4 +274,12 @@ test("a list counts from the number it starts at", async () => {
 
   expect(attrsOf(editor, 1).start).toBe(7);
   expect(editor.element.querySelectorAll<HTMLElement>(".ProseMirror li")[1]?.style.counterReset).toBe("at1 6 at2 0");
+});
+
+test("[LIVE-8] what the Store repaired of a save is said in the status line, each repair after the one before", async () => {
+  const editor = await saving();
+  const changes = [{ collection: "body", id: "main", revision: 1, document: null, notices: ["Dropped a link.", "Dropped a style."] }];
+  await editor.sent.at(-1)?.answer({ ok: true, value: { seq: 1, at: "2026-01-01T00:00:00Z", by: { kind: "agent" }, opId: "op", changes } });
+
+  expect(told(editor)).toBe("Dropped a link. Dropped a style.");
 });

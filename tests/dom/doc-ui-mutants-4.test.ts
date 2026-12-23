@@ -1,7 +1,7 @@
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { afterEach, expect, test, vi } from "vitest";
 import { box, editing, type Editor, paste, press, reset, spansOf, type } from "../support/doc-editor.ts";
-import { posOf } from "../support/doc-tables.ts";
+import { posOf } from "../support/doc-caret.ts";
 
 const getEl = (root: ParentNode, selector: string): HTMLElement => {
   const found = root.querySelector(selector);

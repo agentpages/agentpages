@@ -1,7 +1,10 @@
 import type { ErrorName } from "@agentpages/protocol";
 
 /** What was wrong with an edit or a read. */
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "visual_invalid" | "row_too_large" | "block_too_large" | "no_change";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "visual_invalid" | "row_too_large" | "block_too_large" | "no_change" | ReviewCode;
+
+/** What was wrong about comments and suggestions. */
+type ReviewCode = "char_gone" | "anchors_affected" | "suggestion_open" | "suggestion_none" | "not_proposable" | "decision_too_large";
 
 type RefusalError = Extract<ErrorName, "Conflict" | "InvalidParams">;
 
@@ -10,6 +13,10 @@ const ERRORS: Record<RefusalCode, RefusalError> = {
   find_none: "Conflict",
   block_gone: "Conflict",
   cell_none: "Conflict",
+  char_gone: "Conflict",
+  anchors_affected: "Conflict",
+  suggestion_open: "Conflict",
+  suggestion_none: "Conflict",
   guard_missing: "InvalidParams",
   find_repeats: "InvalidParams",
   not_inline: "InvalidParams",
@@ -19,6 +26,8 @@ const ERRORS: Record<RefusalCode, RefusalError> = {
   bad_link: "InvalidParams",
   visual_invalid: "InvalidParams",
   row_too_large: "InvalidParams",
+  not_proposable: "InvalidParams",
+  decision_too_large: "InvalidParams",
   block_too_large: "InvalidParams",
   no_change: "InvalidParams",
 };
@@ -56,3 +65,7 @@ export const orRefusal = <T>(run: () => T): T | { refusal: ProseRefusal } => {
     throw error;
   }
 };
+
+/** What a result makes when it is not a refusal, or the refusal it is. */
+export const unlessRefused = <T extends object, U>(result: T | { refusal: ProseRefusal }, make: (made: T) => U): U | { refusal: ProseRefusal } =>
+  "refusal" in result ? result : make(result);

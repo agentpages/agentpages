@@ -1,9 +1,9 @@
-import { keyOf, type Rewritten } from "./again.js";
-import type * as Y from "yjs";
+import { isSince, keyOf, type Rewritten, yjsOf } from "./again.js";
+import * as Y from "yjs";
 import { trimmed } from "./letters.js";
 import type { HeldPiece, Moves } from "./held.js";
 import type { Piece } from "./pieces.js";
-import { byKey } from "./ranges.js";
+import { finding } from "./ranges.js";
 import { isSame, sizeIn, sizeOf, type Token, tokensIn } from "./tokens.js";
 
 /** The places of a piece that those of its copy are: those at its start and at its end that read the same. */
@@ -40,27 +40,36 @@ export const againIn = (pieces: readonly Piece[], { before }: Moves): Token[] =>
     return tokens;
   });
 
-/** The marker that a piece ends with, or is. It stays when letters of the piece change. */
-const markOf = ({ ids }: HeldPiece): string | undefined => ids.slice(-1).map(keyOf)[0];
+/** The marker that a piece ends with, or is. It stays when letters of the piece change, or its name. */
+const lastOf = ({ ids }: HeldPiece): Y.ID[] => ids.slice(-1);
 
-/** Those of some pieces that are not among others. */
+const markerOf = (held: HeldPiece): string => lastOf(held).map(keyOf).join();
+
+/** A piece and its name. */
+const markOf = (held: HeldPiece): string => `${held.piece.key} ${markerOf(held)}`;
+
+/** What is left of some pieces without as many of each as others have, the last of it. */
 const without = (some: readonly HeldPiece[], others: readonly HeldPiece[]): HeldPiece[] => {
-  const marks = new Set(others.map(markOf));
-  return some.filter((held) => !marks.has(markOf(held)));
+  const taken = finding(others, markOf);
+  return some.filter((held) => taken(markOf(held)).shift() === undefined);
 };
 
 /**
- * What the text held before a change and not after it, each with what it holds as the same piece since, first to last.
- * Two blocks may have one id until the Store gives one of them another.
+ * What the text held before a change and not after it, each with what it holds as the same piece since, first to last. A
+ * step takes out and puts in again what it leaves as it is, and a piece can stand twice between two steps: what goes
+ * once more than it comes is gone. Two blocks may have one id until the Store, or the same change, gives one another.
  */
-const pairedIn = ({ gone, come }: Moves): [HeldPiece, HeldPiece][] => {
-  const left = byKey(without(gone, come), ({ piece }) => piece.key);
-  return without(come, gone).flatMap((now): [HeldPiece, HeldPiece][] => {
-    const was = left.get(now.piece.key)?.shift();
-    return was === undefined ? [] : [[was, now]];
-  });
+const pairedIn = ({ gone, come, since }: Moves): [HeldPiece, HeldPiece][] => {
+  const [left, named] = [finding(without(gone.toReversed(), come).toReversed(), ({ piece }) => piece.key), finding(come, markerOf)];
+  return without(come, gone).flatMap((now) =>
+    lastOf(now).filter(isSince(since)).flatMap((id): [HeldPiece, HeldPiece][] => {
+      const was = named(keyOf(id)).map(({ piece }) => left(piece.key)).find(({ length }) => length > 0)?.shift();
+      return was === undefined ? [] : [[was, now]];
+    }));
 };
 
-/** The letters, atoms and markers that a change took out and put in again, which is all Yjs knows of a move or of another day for a date. */
-export const movedIn = (moves: Moves): Rewritten[] =>
-  moves.remade.concat(pairedIn(moves).filter(([{ piece }]) => moves.before === undefined || !isAround(piece)).flatMap(([gone, come]) => pairsOf(gone, come)));
+/** The letters, atoms and markers that a change took out and put in again, which is all Yjs knows of a move or of another day for a date. Those that stay are no copies. */
+export const movedIn = (text: Y.Text, moves: Moves): Rewritten[] =>
+  moves.remade
+    .concat(pairedIn(moves).filter(([{ piece }]) => moves.before === undefined || !isAround(piece)).flatMap(([gone, come]) => pairsOf(gone, come)))
+    .filter(({ now, was }) => isSince(moves.since)(now) && Y.getItem(yjsOf(text).store, was).deleted);

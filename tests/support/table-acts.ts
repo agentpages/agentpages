@@ -2,20 +2,14 @@ import type { DocOp } from "@agentpages/protocol";
 import { TextSelection } from "prosemirror-state";
 import type { Random, Typist } from "./doc-company.ts";
 import { box, press } from "./doc-editor.ts";
-import { actingAsAgent } from "./play-agent.ts";
+import { placesIn } from "./places.ts";
+import { actingAsAgent, type BlockRead } from "./play-agent.ts";
 import { type Act, taking, wholeLetter } from "./play-people.ts";
 import { below, newWord, type Play } from "./play.ts";
 
 /** Every place in a block of text of a table. */
-const placesInTables = ({ opened: { view } }: Typist): number[] => {
-  const places: number[] = [];
-  view.state.doc.descendants((node, pos) => {
-    const isInCell = node.isTextblock && view.state.doc.resolve(pos).parent.type.name === "cell";
-    if (isInCell) places.push(...Array.from({ length: node.content.size + 1 }, (_, at) => wholeLetter(view.state.doc, pos + 1 + at)));
-    return !node.isTextblock;
-  });
-  return places;
-};
+const placesInTables = ({ opened: { view } }: Typist): number[] =>
+  placesIn(view.state.doc, (parent) => parent?.type.name === "cell").map((pos) => wholeLetter(view.state.doc, pos));
 
 const placeCaret = (person: Typist, random: Random): boolean => {
   const places = placesInTables(person);
@@ -92,14 +86,14 @@ const opsOn = (play: Play, table: string): DocOp[] => {
   ];
 };
 
-/** An agent changes a table, with words nobody wrote yet, or writes one when there is none. */
-export const changeTable = actingAsAgent({
-  takes: true,
-  opsOf: (play, blocks) => {
-    const table = blocks.find(({ isTable }) => isTable);
-    return table === undefined ? [{ op: "insert", at: { root: true }, side: "end", content: { markdown: TABLE } }] : opsOn(play, table.id);
-  },
-});
-
 /** A table that a play starts with. */
 export const TABLE = "| h1 | h2 | h3 |\n|---|---|---|\n| a1 | a2 | a3 |\n| b1 | b2 | b3 |";
+
+/** What changes the first table, or writes one when there is none. */
+export const tableOpsOf = (play: Play, blocks: BlockRead[]): DocOp[] => {
+  const table = blocks.find(({ isTable }) => isTable);
+  return table === undefined ? [{ op: "insert", at: { root: true }, side: "end", content: { markdown: TABLE } }] : opsOn(play, table.id);
+};
+
+/** An agent changes a table, with words nobody wrote yet, or writes one when there is none. */
+export const changeTable = actingAsAgent({ takes: true, opsOf: tableOpsOf });

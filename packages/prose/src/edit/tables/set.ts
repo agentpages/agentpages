@@ -13,15 +13,18 @@ type Asked = DocAttrs & DocCellAttrs & DocLook;
 
 const KNOWN = new Set(["align", "color", "header", "width", "colspan", "rowspan"]);
 
-const ALIGNS: Record<string, string | null> = { left: null, justify: null, center: "center", right: "right" };
+const ALIGNS: Record<string, string | null> = { left: null, center: "center", right: "right" };
 
 const [NARROWEST, WIDEST] = COLUMN_WIDTHS;
 
 /** The attributes that every cell named gets. */
-const attrsFor = ({ align, color }: Asked): Attrs => ({
-  ...(align === undefined ? {} : { align: ALIGNS[align] }),
-  ...(color === undefined ? {} : { color: color === false ? null : color }),
-});
+const attrsFor = ({ align, color }: Asked): Attrs => {
+  if (align === "justify") throw wrong("Cells are aligned left, center or right.");
+  return {
+    ...(align === undefined ? {} : { align: ALIGNS[align] }),
+    ...(color === undefined ? {} : { color: color === false ? null : color }),
+  };
+};
 
 /** The width that every cell in a named column gets. */
 const widthFor = ({ width }: Asked): Attrs => {

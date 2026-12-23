@@ -6,6 +6,8 @@ export interface Listing {
   tx: Reader;
   prefix: Key;
   paging: Paging;
+  /** What the first page comes after, when it does not begin with the first row. */
+  after?: string;
   reverse?: true;
 }
 
@@ -36,9 +38,9 @@ const keyOf = (prefix: Key, cursor: string): Key | undefined => {
 const STRAY_CURSOR = "cursor: this call returned no such cursor. Send the nextCursor of its last result as it was, with the same other input, or leave cursor out to start at the first.";
 
 /** One page of the rows under `prefix`. It reads one row more than it returns, to know whether more exist. */
-export const list = async ({ tx, prefix, paging, ...direction }: Listing): Promise<Outcome<ListedRows>> => {
+export const list = async ({ tx, prefix, paging, after: start = "", ...direction }: Listing): Promise<Outcome<ListedRows>> => {
   const { cursor, limit = DEFAULT_LIMIT } = paging;
-  const after = cursor === undefined ? prefix : keyOf(prefix, cursor);
+  const after = cursor === undefined ? `${prefix}${start}` : keyOf(prefix, cursor);
   if (after === undefined) return refuse({ error: "InvalidParams", message: STRAY_CURSOR });
   const rows = await tx.scan({ prefix, limit: limit + 1, ...(after !== prefix && { after }), ...direction });
   const [next] = rows

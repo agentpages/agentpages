@@ -1,4 +1,4 @@
-import { connect, type Files, type Frames, type State } from "@agentpages/client";
+import { connect, type Files, type Frames, type Identity, type State } from "@agentpages/client";
 import { type Serving, type StoreLink, serve } from "@agentpages/host";
 import { BODY, MAIN, proseModel } from "@agentpages/prose";
 import { PROSE, type Answer, PROTOCOL_VERSION, TOOL_SCHEMAS, type ViewRequest } from "@agentpages/protocol";
@@ -24,7 +24,10 @@ export type Way = "up" | "down" | "deaf" | "behind";
 
 /** What a person opens the document with. */
 interface Tools {
+  /** Which of the people it is. */
+  key: number;
   state: State;
+  identity: Identity;
   /** The files of the page. */
   files: Files;
   /** Other pages to show, where the host can open them. */
@@ -79,11 +82,19 @@ const over = async ({ way }: Pick<Person<unknown>, "way">, { method, ask }: { me
   return way === "deaf" ? failed("Unavailable") : answer;
 };
 
-const linkOf = ({ target, line }: Setting, { viewer, travel }: { viewer: number; travel: Pick<Person<unknown>, "way"> }): StoreLink => {
-  const principal = { kind: "viewer", subject: `viewer-${viewer}` } as const;
+/** Notes what the Store would never take: an editor sends nothing like it. */
+const noted = async ({ reported }: Setting, asked: Promise<Answer>): Promise<Answer> => {
+  const answer = await asked;
+  if (answer.kind === "failure" && answer.failure.error === "InvalidParams") reported.push(answer.failure.message);
+  return answer;
+};
+
+const linkOf = (setting: Setting, { viewer, travel }: { viewer: number; travel: Pick<Person<unknown>, "way"> }): StoreLink => {
+  const { target, line } = setting;
+  const principal = { kind: "viewer", subject: `viewer-${viewer}`, name: `Person ${viewer}` } as const;
   return {
     host: (request) => over(travel, { ask: () => line.ask(() => target.host({ ...request, principal })) }),
-    view: (request: ViewRequest) => over(travel, { method: request.method, ask: () => line.ask(() => target.view({ ...request, principal })) }),
+    view: (request: ViewRequest) => over(travel, { method: request.method, ask: () => line.ask(() => noted(setting, target.view({ ...request, principal }))) }),
   };
 };
 
@@ -95,9 +106,9 @@ const join = async <T>(setting: Setting, { key, viewer, open }: { key: number; v
   serve({ url, viewId: uuid(700 + key), version: 1, capability, access: "write", link: linkOf(setting, { viewer, travel }), on: () => {}, ...(opening === undefined ? {} : { open: opening }) }, { port: far, timers, now: timers.now, sight: LOOKING, places: ROOM, random, id: counter(`host-${key}-`) });
   const opIds = counter();
   const report = (error: unknown): void => { setting.reported.push(error); };
-  const { state, files, frames } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
-  if (state === undefined || files === undefined) throw new Error("The client has no state or no files.");
-  return Object.assign(travel, { opened: open({ state, files, timers, random, ...(frames === undefined ? {} : { frames }) }) });
+  const { state, identity, files, frames } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
+  if (state === undefined || identity === undefined || files === undefined) throw new Error("The client has no state, no identity or no files.");
+  return Object.assign(travel, { opened: open({ key, state, identity, files, timers, random, ...(frames === undefined ? {} : { frames }) }) });
 };
 
 const storedIn = async (target: World, tab: string): Promise<Body | undefined> => {

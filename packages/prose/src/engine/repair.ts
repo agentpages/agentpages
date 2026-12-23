@@ -1,31 +1,36 @@
 import type { LiveDocument } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
-import * as Y from "yjs";
+import type * as Y from "yjs";
 import { onceEach } from "../model/copies.js";
-import type { Random } from "../model/ids.js";
-import type { Broken } from "./broken.js";
-import { clientOf, randomFrom } from "./digest.js";
-import { textOf } from "./fold.js";
+import { type Housed, housedAgain } from "../model/homes.js";
+import type { Merged } from "./arrived.js";
+import { claimsSettled } from "./claims.js";
+import { randomIn, textOf, writing } from "./fold.js";
 import { mended } from "./mended.js";
 import { restoreWritten } from "./restored.js";
 
-/** Ids for new blocks, the same whenever the same document is changed. */
-export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${String(Y.encodeStateVector(yjs))}`);
-
-/** Writes into a live document in the name of the Store. */
-export const writing = <T>(yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => T]): T => {
-  yjs.clientID = clientOf(session);
-  return yjs.transact(write);
-};
+/** What a merge left to mend, and the threads on blocks before it. */
+interface Repairing {
+  document: LiveDocument;
+  merged: Merged;
+  housed: readonly Housed[];
+}
 
 /**
- * Repairs a live document after a merge, and says what was repaired: one of letters that are the same letter, an id of
- * its own on every block, a block for every letter, and a cell in every place of a table.
+ * Repairs a live document after a merge, and says what was repaired: the first of two opposite decisions, what is said
+ * in the name of an author who does not, one of letters that are the same letter, an id of its own on every block, a
+ * block for every letter, a cell in every place of a table, and every thread on the block it was on.
  */
-export const repaired = (yjs: Y.Doc, { document, broken }: { document: LiveDocument; broken: Broken }): string[] =>
+export const repaired = (yjs: Y.Doc, { document, merged: { blocks, isNew, claims }, housed }: Repairing): string[] =>
   writing(yjs, [
     document,
-    () => (onceEach(textOf(yjs)) || broken.blocks ? mended(yjs, { random: randomIn(yjs, document), isNew: broken.isNew }) : []),
+    () => {
+      const told = claimsSettled(yjs, claims);
+      const isCut = onceEach(textOf(yjs));
+      const notices = isCut || blocks || claims.isOutlived ? told.concat(mended(yjs, { random: randomIn(yjs, document), isNew })) : told;
+      housedAgain(textOf(yjs), housed);
+      return notices;
+    },
   ]);
 
 /** Makes a live document what an earlier one was, whose tables are whole, and says what was repaired. */
@@ -33,7 +38,9 @@ export const restored = (yjs: Y.Doc, { document, now, past }: { document: LiveDo
   writing(yjs, [
     document,
     () => {
-      restoreWritten(yjs, [now, past]);
-      return mended(yjs, { random: randomIn(yjs, document) });
+      const later = restoreWritten(yjs, [now, past]);
+      const notices = mended(yjs, { random: randomIn(yjs, document) });
+      housedAgain(textOf(yjs), later);
+      return notices;
     },
   ]);

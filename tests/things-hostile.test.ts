@@ -6,7 +6,7 @@ import { bothAfterBroken, ODD, wrongAfterBroken } from "./support/hostile.ts";
 import type { Random } from "./support/random.ts";
 import { grouped, SHEETS } from "./support/sheets.ts";
 
-const merged = (sheet: Open<unknown>, update: Uint8Array): unknown => refusalOf(SHEETS.model.merge(sheet, update));
+const merged = (sheet: Open<unknown>, update: Uint8Array): unknown => refusalOf(SHEETS.model.merge(sheet, { update, by: { id: "agent" } }));
 
 const WRITES: [string, { put: Record<string, Record<string, unknown>>; refusal: object }][] = [
   ["a root that no sheet has", { put: { words: { a: 1 } }, refusal: invalid("update_form", "There is no root words here. There are: sheet, elements.") }],
@@ -224,7 +224,7 @@ test("[THING-11] [LIVE-3] an update with bytes changed is refused or merges, and
 
 /** What an agent's first edit of a document with a session writes. */
 const firstEdit = (session: string): Uint8Array[] => {
-  const verdict = SHEETS.model.edit({ session, parts: [] }, { edit: [{ op: "insert", root: "elements", things: [{ kind: "text" }], at: { side: "end" } }], maxUpdateBytes: MAX_UPDATE_BYTES });
+  const verdict = SHEETS.model.edit({ session, parts: [] }, { edit: [{ op: "insert", root: "elements", things: [{ kind: "text" }], at: { side: "end" } }], by: { id: "agent" }, maxUpdateBytes: MAX_UPDATE_BYTES });
   return verdict.ok && verdict.value.change !== null ? [verdict.value.change.update] : [];
 };
 

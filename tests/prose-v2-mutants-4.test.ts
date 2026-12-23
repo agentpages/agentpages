@@ -127,6 +127,7 @@ test("[PROSE-1] [PROSE-2] editing assigns fresh non-colliding ids to inserted bl
     ],
     random,
     names: { tabs: [], people: [], enums: [], me: "u1" },
+    by: { id: "agent" },
   });
   const allIds = idsIn(after);
 

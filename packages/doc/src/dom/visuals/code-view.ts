@@ -1,7 +1,8 @@
-import { escaped, isVisual, type Label } from "@agentpages/prose";
-import type { Node } from "prosemirror-model";
-import { TextSelection } from "prosemirror-state";
+import { escaped, isVisual, type Label, wordsWithout } from "@agentpages/prose";
+import { Fragment, type Node } from "prosemirror-model";
+import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView, ViewMutationRecord } from "prosemirror-view";
+import { hasThread } from "../review/threads.js";
 import { type DrawPorts, drawnOf } from "./drawn.js";
 import { LANGUAGES } from "./languages.js";
 import { type PositionOf, ShownBlock } from "./shown.js";
@@ -14,6 +15,24 @@ const optionOf = ([value, name]: [string, string]): HTMLOptionElement => {
 };
 
 const languagesFor = (language: string): [string, string][] => (LANGUAGES.some(([value]) => value === language) ? [...LANGUAGES] : [...LANGUAGES, [language, language]]);
+
+/** Whether an event is on a part of a drawing that does something of its own. */
+const isOwn = ({ target }: Event): boolean => target instanceof Element && target.closest(".label, .label-editor, details, a") !== null;
+
+/** The source as it stands, without what someone suggests to write in it. */
+const sourceOf = (node: Node): string => wordsWithout(node, "ins");
+
+/** Where a letter of the source as it stands is among all letters. */
+const placeIn = (node: Node, at: number): number => {
+  let [left, place] = [at, 0];
+  for (const letters of node.children) {
+    const standing = sourceOf(node.copy(Fragment.from(letters))).length;
+    if (left <= standing) return place + left;
+    left -= standing;
+    place += letters.nodeSize;
+  }
+  return place;
+};
 
 /**
  * A block of code: its language to pick, and its source. The source of a visual is drawn above it and shown only while
@@ -43,9 +62,8 @@ export class CodeView extends ShownBlock {
     this.#picker.addEventListener("change", () => {
       this.#setLanguage(this.#picker.value);
     });
-    this.#drawn.addEventListener("click", (event) => {
-      if (!(event.target instanceof Element && event.target.closest(".label, .label-editor, details, a") !== null)) this.#editSource();
-    });
+    this.#drawn.addEventListener("click", (event) => { if (!isOwn(event)) this.#choose(event); });
+    this.#drawn.addEventListener("dblclick", (event) => { if (!isOwn(event)) this.#editSource(); });
     this.#bar.append(this.#picker);
     this.dom.append(this.#bar, this.#drawn, this.contentDOM);
     this.show();
@@ -73,12 +91,12 @@ export class CodeView extends ShownBlock {
     if (before?.attrs.language !== language) this.#picker.replaceChildren(...languagesFor(String(language)).map(optionOf));
     this.#picker.value = String(language);
     this.dom.toggleAttribute("data-drawn", isVisual(language));
-    if (before === undefined || before.attrs.language !== language || before.textContent !== this.node.textContent) void this.#draw();
+    if (before === undefined || before.attrs.language !== language || sourceOf(before) !== sourceOf(this.node)) void this.#draw();
   }
 
   async #draw(): Promise<void> {
     this.#drawing += 1;
-    const [drawing, language, source] = [this.#drawing, String(this.node.attrs.language), this.node.textContent];
+    const [drawing, language, source] = [this.#drawing, String(this.node.attrs.language), sourceOf(this.node)];
     if (!isVisual(language)) {
       this.#drawn.replaceChildren();
       return;
@@ -100,6 +118,18 @@ export class CodeView extends ShownBlock {
     if (pos !== undefined) this.#view.dispatch(this.#view.state.tr.setNodeAttribute(pos, "language", language));
   }
 
+  /** Chooses the thread on the visual as a click on a picture does, or else opens its source. */
+  #choose(event: MouseEvent): void {
+    const pos = this.#place();
+    if (pos === undefined) return;
+    if (!hasThread(this.#view.state, this.node)) {
+      this.#editSource();
+      return;
+    }
+    this.#view.dispatch(this.#view.state.tr.setSelection(NodeSelection.create(this.#view.state.doc, pos)));
+    this.#view.someProp("handleClick", (handle) => handle(this.#view, pos, event));
+  }
+
   #editSource(): void {
     const pos = this.#place();
     if (pos === undefined) return;
@@ -110,6 +140,6 @@ export class CodeView extends ShownBlock {
 
   #relabel({ from, to }: Label, words: string): void {
     const pos = this.#place();
-    if (pos !== undefined) this.#view.dispatch(this.#view.state.tr.insertText(escaped(words), pos + 1 + from, pos + 1 + to));
+    if (pos !== undefined) this.#view.dispatch(this.#view.state.tr.insertText(escaped(words), pos + 1 + placeIn(this.node, from), pos + 1 + placeIn(this.node, to)));
   }
 }

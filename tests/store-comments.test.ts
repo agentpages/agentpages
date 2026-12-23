@@ -2,7 +2,7 @@ import type { Answer } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { comment, heads, holdingChanges, REPLY, resolved, THREAD, threadOf, withThread } from "./support/comments.ts";
 import { rowsOfDeleted, savedRows } from "./support/results.ts";
-import { call, errorOf, op, PAGE, saved, viewerId } from "./support/store.ts";
+import { ADVERTISED, call, errorOf, failureOf, op, PAGE, saved, sharedPage, viewerId, type World } from "./support/store.ts";
 
 interface Lost {
   /** What the reply answers and leaves in the storage when nothing goes wrong. */
@@ -94,4 +94,82 @@ test("[REL-2] what the Store remembers of a start, a reply and a resolve does no
 
   expect([text.split("First").length, text.split("Second").length]).toStrictEqual([2, 2]);
   expect([repeated.status, repeated.entries.map((entry) => entry.body)]).toStrictEqual(["open", ["First", "Second"]]);
+});
+
+/** A host operation of bob's on the page at `url`. */
+const bob = (target: World, url: string) => (operation: string, input: Record<string, unknown>): Promise<Answer> =>
+  comment(target, { operation, subject: "bob", input: { url, ...input } });
+
+/** The ids of the threads a `comments_list` of an agent answers. */
+const idsListed = async (target: World, input: object): Promise<unknown> => {
+  const answer = await call(target, ["comments_list", { pageId: PAGE, ...input }]);
+  return answer.kind === "result" && answer.result;
+};
+
+test("[COMMENTS-17] an anchor with a quote is refused, and so is any anchor on a Store that keeps no documents", async () => {
+  const withState = await sharedPage();
+  const both = await bob(withState.target, withState.url)("comments_start", { opId: THREAD, body: "Note", quote: "hello", anchor: { find: "hello" } });
+  const withoutState = await sharedPage({ config: { capability: { limits: ADVERTISED.limits } } });
+  const noDocs = await bob(withoutState.target, withoutState.url)("comments_start", { opId: THREAD, body: "Note", anchor: { find: "hello" } });
+
+  expect(failureOf(both)).toMatchObject({ error: "InvalidParams", message: "A comment has a quote or an anchor, not both: the anchor quotes its words." });
+  expect(failureOf(noDocs)).toMatchObject({ error: "InvalidParams", message: "This Store keeps no documents." });
+});
+
+test("[REL-2] [COMMENTS-19] a repeated start that was sent to the agent is sent, as it was, after the agent answered", async () => {
+  const { target, url } = await sharedPage();
+  const start = (): Promise<Answer> => bob(target, url)("comments_start", { opId: THREAD, body: "First", to: "agent" });
+  await start();
+  const answered = threadOf(await call(target, REPLY));
+  const recalled = threadOf(await start());
+
+  expect(answered.to).toBeUndefined();
+  expect([recalled.to, recalled.entries.map(({ body }) => body)]).toStrictEqual(["agent", ["First"]]);
+});
+
+test("[COMMENTS-19] a reply of a viewer without `to` leaves a sent thread sent, and an unsent one unsent", async () => {
+  const { target, url } = await sharedPage();
+  const as = bob(target, url);
+  await as("comments_start", { opId: op(3), body: "Sent", to: "agent" });
+  const kept = threadOf(await as("comments_reply", { opId: op(4), threadId: op(3), body: "More" }));
+  await as("comments_start", { opId: op(5), body: "Local" });
+  const local = threadOf(await as("comments_reply", { opId: op(6), threadId: op(5), body: "More" }));
+
+  expect([kept.to, local.to]).toStrictEqual(["agent", undefined]);
+});
+
+test("[COMMENTS-9] [COMMENTS-21] a reaction to an entry the thread lacks is not found, and each emoji of an entry is toggled alone", async () => {
+  const { target, url } = await withThread();
+  await call(target, REPLY);
+  const react = (opNumber: number, [entryId, emoji]: [string, string]): Promise<Answer> => bob(target, url)("comments_react", { opId: op(opNumber), threadId: THREAD, entryId, emoji });
+  const missing = await react(5, [op(99), "👍"]);
+  await react(6, [op(4), "👍"]);
+  await react(7, [op(4), "🎉"]);
+  const after = threadOf(await react(8, [op(4), "🎉"]));
+
+  expect(failureOf(missing)).toMatchObject({ error: "NotFound", message: "The thread has no entry with this entryId." });
+  expect(after.entries.map(({ reactions }) => reactions)).toStrictEqual([undefined, [{ emoji: "👍", by: [{ id: viewerId({ subject: "bob", pageId: PAGE }) }] }]]);
+});
+
+test("[COMMENTS-20] `to` and `status` together are refused, as `since` and `status` are", async () => {
+  const { target } = await withThread();
+  const refused = await call(target, ["comments_list", { pageId: PAGE, status: "open", to: "agent" }]);
+
+  expect(failureOf(refused)).toMatchObject({ error: "InvalidParams", message: "`status` lists threads by when they started; `to` and `since` by when they changed. Send one or the other." });
+});
+
+/** Seven changes of a thread. */
+const TOGGLES = [3, 4, 5, 6, 7, 8, 9].map((opNumber): [string, number] => [opNumber % 2 === 0 ? "comments_reopen" : "comments_resolve", opNumber + 10]);
+
+test("[COMMENTS-20] threads listed since a seq are in the order of their last change, past ten changes, each once", async () => {
+  const { target, url } = await sharedPage();
+  const as = bob(target, url);
+  await as("comments_start", { opId: op(1), body: "Later", to: "agent" });
+  await as("comments_start", { opId: op(2), body: "Sooner" });
+  await TOGGLES.reduce<Promise<unknown>>((done, [operation, opNumber]) => done.then(() => as(operation, { opId: op(opNumber), threadId: op(2) })), Promise.resolve());
+  await as("comments_reply", { opId: op(30), threadId: op(1), body: "Last", to: "agent" });
+
+  expect(await idsListed(target, { since: 0 })).toMatchObject({ threads: [{ id: op(2), seq: 9 }, { id: op(1), seq: 10 }], seq: 10 });
+  expect(await idsListed(target, { to: "agent" })).toMatchObject({ threads: [{ id: op(1) }] });
+  expect(await idsListed(target, { since: 0 })).not.toMatchObject({ threads: [{}, {}, {}] });
 });

@@ -57,6 +57,7 @@ test("[DOC-28] [DOC-33] adding a small row before an existing oversized first ro
   const [tableId = ""] = idsOf(doc);
   const verdict = proseModel.edit(doc, {
     edit: { ops: [{ op: "insert", at: { blocks: [tableId], row: 1 }, side: "before", content: { text: "tiny" } }], names: { me: "", people: [], enums: [], tabs: [] } },
+    by: { id: "agent" },
     maxUpdateBytes: 1500,
   });
   expect(verdict.ok).toBe(true);

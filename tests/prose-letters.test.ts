@@ -1,5 +1,8 @@
+import { blocksIn, schema } from "@agentpages/prose";
+import { Transform } from "prosemirror-transform";
 import type { DocOp } from "@agentpages/protocol";
 import { expect, test } from "vitest";
+import { writeEdit } from "./support/body.ts";
 import { blocksOf, doneBy, editedIn, idsOf, type Kept, letterIds, mergedInto, personAt, readText, removeBlock, typedIn, writtenAs } from "./support/prose-live.ts";
 
 const lettersIn = (document: Kept): string[] => idsOf(document).flatMap((_id, at) => letterIds(document, at));
@@ -62,6 +65,16 @@ test("[PROSE-33] [PROSE-19] words that a person takes away and brings back while
   person.save();
 
   expect(blocksOf(document).filter((line) => line.includes("one"))).toHaveLength(1);
+});
+
+test("[PROSE-33] a letter typed before the same one is another, and that one keeps its id", () => {
+  const document = writtenAs("a  b");
+  const before = letterIds(document, 0);
+  mergedInto(document, doneBy(document, (text) => { writeEdit(text, new Transform(schema.node("doc", null, blocksIn(text))).insert(2, schema.text(" "))); }));
+  const after = letterIds(document, 0);
+
+  expect(after.filter((id) => before.includes(id))).toStrictEqual(before);
+  expect(before).not.toContain(after[1]);
 });
 
 /** The letters that an agent leaves what they were to Yjs when it makes a line another one, and a dot for each that it writes. */

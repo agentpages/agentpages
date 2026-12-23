@@ -217,9 +217,14 @@ test("what a person composes is not broken off by what an agent writes in the sa
   await expect.poll(doc.read).toEqual(["paragraph: First日本", "paragraph: by the agent"]);
 });
 
-/** Goes into an editor by key, and out of it by another. */
+/** The button above a document that turns suggesting on. */
+const suggestingIn = (page: Page): Locator => page.frameLocator("iframe").getByRole("button", { name: "Suggesting" });
+
+/** Goes past the bar above a document into its editor by key, and out of it by another. */
 const passThrough = async (editor: Locator, out: string): Promise<void> => {
   const { keyboard } = editor.page();
+  await keyboard.press("Tab");
+  await expect(suggestingIn(editor.page())).toBeFocused();
   await keyboard.press("Tab");
   await expect(editor).toBeFocused();
   await keyboard.press("Escape");
@@ -231,6 +236,8 @@ test("[SHELL-9] a person comments with the keyboard alone, and the agent reads i
   const editor = await openDoc(page, doc);
   const { keyboard } = page;
   await passThrough(editor, "Shift+Tab");
+  await expect(suggestingIn(page)).toBeFocused();
+  await keyboard.press("Shift+Tab");
   await expect(page.getByRole("button", { name: "Comments" })).toBeFocused();
   await keyboard.press("Enter");
   await expect(page.getByRole("complementary", { name: "Comments" })).toBeVisible();

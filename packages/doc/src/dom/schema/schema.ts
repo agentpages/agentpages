@@ -1,6 +1,7 @@
 import { type AtomName, type BlockName, depthOf, type DocSchema, isKind, type MarkName, schema as base, type TablePart } from "@agentpages/prose";
-import { BLOCK_ATTRIBUTE } from "@agentpages/protocol";
-import { type Attrs, type DOMOutputSpec, DOMSerializer, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
+import { AGENT, BLOCK_ATTRIBUTE } from "@agentpages/protocol";
+import { type Attrs, type DOMOutputSpec, DOMSerializer, type Mark, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
+import { proposalsOf } from "./proposals.js";
 import { TABLE_SHOWN } from "../tables/schema.js";
 import { attrsOf, isFootnote, isToggle } from "./blocks.js";
 
@@ -9,7 +10,7 @@ export { DOMSerializer };
 /** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
 const placeOf = (block: Node): Attrs => {
   const { id, align } = attrsOf(block);
-  return { [BLOCK_ATTRIBUTE]: id, "data-depth": depthOf(block), "data-align": align };
+  return { [BLOCK_ATTRIBUTE]: id, "data-depth": depthOf(block), "data-align": align, ...proposalsOf(block) };
 };
 
 /** What sets the number of the first item of a list. The style sheet counts on from it. */
@@ -86,6 +87,9 @@ const NODES: Record<BlockName | TablePart | AtomName | "doc" | "text", NodeSpec>
   tab: { ...base.nodes.tab.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "tab", "data-tab": String(attrs.tab) }] },
 };
 
+/** Who proposed some letters, for the style sheet and for a person who points at them. */
+const suggestedBy = ({ attrs: { s, by, name } }: Mark): Attrs => ({ "data-s": String(s), "data-by": String(by), title: by === AGENT.id ? "The agent" : String(name ?? "Someone") });
+
 const MARKS: Record<MarkName, MarkSpec> = {
   link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), ...NEW_TAB }, 0] },
   underline: { ...base.marks.underline.spec, toDOM: () => ["u", 0] },
@@ -95,6 +99,9 @@ const MARKS: Record<MarkName, MarkSpec> = {
   italic: { ...base.marks.italic.spec, toDOM: () => ["em", 0] },
   strike: { ...base.marks.strike.spec, toDOM: () => ["s", 0] },
   code: { ...base.marks.code.spec, toDOM: () => ["code", 0] },
+  comment: { ...base.marks.comment.spec, toDOM: ({ attrs }) => ["span", { "data-thread": String(attrs.thread) }, 0] },
+  ins: { ...base.marks.ins.spec, toDOM: (mark) => ["ins", suggestedBy(mark), 0] },
+  del: { ...base.marks.del.spec, toDOM: (mark) => ["del", suggestedBy(mark), 0] },
 };
 
 /** The schema of `@agentpages/prose`, as the editor shows it. A document to type in has a block to type in. */

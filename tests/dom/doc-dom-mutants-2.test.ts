@@ -1,7 +1,7 @@
 import { TextSelection } from "prosemirror-state";
 import { expect, test, vi } from "vitest";
 import { attrsOf, box, editing, type Editor, idsIn, page, paste, press, selectBlock, spansOf, type } from "../support/doc-editor.ts";
-import { posOf } from "../support/doc-tables.ts";
+import { posOf } from "../support/doc-caret.ts";
 
 const slash = async (editor: Editor, command: string): Promise<void> => { await type(editor, `/${command}`); press(editor, "Enter"); };
 
