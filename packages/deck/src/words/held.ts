@@ -4,9 +4,8 @@ import type { SlideElement } from "../elements/elements.js";
 import type { ElementContent, ElementData, SlideWords } from "../html/content.js";
 import { isTag, type SourceNode } from "../html/source/nodes.js";
 import { treeOf } from "../html/source/parse.js";
-import { asWords } from "./document.js";
-import { isData, type SlideNotes, type StoredWords, type WordsForm } from "./forms.js";
-import { notesIn, readAs, textIn } from "./read.js";
+import { isData, type SlideNotes, type StoredWords } from "./forms.js";
+import { notesIn, textIn } from "./read.js";
 
 /** What the elements of a slide hold, by their ids, and its notes. */
 export interface HeldWords extends SlideNotes {
@@ -40,12 +39,9 @@ export const wordsOn = (held: HeldIn, { id, elements }: { id: string; elements: 
   return { contents: new Map(contents), notes: notes === undefined ? NO_NOTES : notesIn(notes) };
 };
 
-/** Whether a slide or an element says something already. Without a document a slide has no notes, and an element says nothing at all. */
-const isSaid = (doc: Node | undefined, form: WordsForm): boolean => (doc === undefined ? isSame(form, { notes: [] }) : isSame(readAs(doc, form), readAs(asWords(form), form)));
-
-/** What makes a slide hold some words, by the id of the element or the slide: what is not so already. */
-export const wordsToStore = ({ words, data }: HeldIn, { id, words: { contents, notes } }: { id: string; words: HeldWords }): [string, StoredWords][] =>
-  [...contents, [id, { notes }] satisfies [string, StoredWords]].filter(([one, now]) => (isData(now) ? !isSame(data.get(one), now) : !isSaid(words.get(one), now)));
+/** What makes a slide hold some words, by the id of the element or the slide: all words, since an edit of what a document says already changes nothing, and the data that is not so already. */
+export const wordsToStore = ({ data }: Pick<HeldIn, "data">, { id, words: { contents, notes } }: { id: string; words: HeldWords }): [string, StoredWords][] =>
+  [...contents, [id, { notes }] satisfies [string, StoredWords]].filter(([one, now]) => !isData(now) || !isSame(data.get(one), now));
 
 const plain = (words: readonly SlideWords[]): string => words.map(({ text }) => text).join("");
 
