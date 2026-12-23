@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { accepted, NO_THEME, refused } from "./support/deck-html.js";
+import { accepted, NO_THEME, refused, refusedWithCodes } from "./support/deck-html.js";
 
 const PICTURE = '<section><img src="file:moon" alt=""></section>';
 
@@ -41,4 +41,20 @@ test("[DECK-34] elements sent beside a slide hold no slide", () => {
 
 test("[DECK-34] elements sent beside a slide stand in one, as rules for what is in a slide see them", () => {
   expect(accepted("<style>section > p{color:#ff0000}</style><p>x</p>", { as: "elements" }).slides[0]?.slide.elements[0]?.style).toStrictEqual({ color: "#ff0000" });
+});
+
+test("[DECK-8] the HTML is read up to a hundred faults, and the last fault says why no more were read", () => {
+  const faults = refusedWithCodes(`<section>${"<p step=x>y</p>".repeat(101)}</section>`);
+
+  expect([faults.length, faults.at(-1)]).toStrictEqual([101, "limit line 1, column 1513, the HTML: There are more than these 100 faults. Mend them first"]);
+});
+
+test("[DECK-8] CSS with too many brackets in each other is not read", () => {
+  expect(refusedWithCodes(`<style>p{color:${"f(".repeat(25)}}</style><section><p>x</p></section>`)).toStrictEqual([
+    "limit line 1, column 8, <style>: The CSS has too many brackets in each other. Close each one",
+  ]);
+});
+
+test("[DECK-4] an item outside a list is words in a list of its own", () => {
+  expect(accepted("<section><li>a</li></section>").slides[0]?.slide.elements[0]).toMatchObject({ kind: "text", attributes: { tag: "ul" } });
 });

@@ -402,3 +402,151 @@ c</b></p>
   <p>x</p>
   <aside><p>a</p><p>b</p><p>c</p><p>d</p></aside>
 </section>
+---
+<style>p:not(.a){color:#ff0000}</style><section><p class="a">x</p><p>y</p></section>
+<section>
+  <p>x</p>
+  <p style="color:#ff0000">y</p>
+</section>
+---
+<style>p[lang="en"]{color:#ff0000}p[dir=rtl]{color:#0000ff}p[lang]{font-weight:700}</style><section><p lang="en">x</p><p dir="rtl">y</p><p>z</p></section>
+<section>
+  <p lang="en" style="color:#ff0000; font-weight:700">x</p>
+  <p dir="rtl" style="color:#0000ff">y</p>
+  <p>z</p>
+</section>
+---
+<style>p.a{color:#0000ff}p:is(.a){color:#ff0000}</style><section><p class="a">x</p></section>
+<section>
+  <p style="color:#ff0000">x</p>
+</section>
+---
+<style>p.a{color:#0000ff}p:where(.a){color:#ff0000}</style><section><p class="a">x</p></section>
+<section>
+  <p style="color:#0000ff">x</p>
+</section>
+---
+<style><!-- p{color:#ff0000} --></style><section><p>x</p></section>
+<section>
+  <p style="color:#ff0000">x</p>
+</section>
+---
+<style>p{background:#ff0000 padding-box border-box}</style><section><p>x</p></section>
+<section>
+  <p style="background:#ff0000">x</p>
+</section>
+---
+<head style="color:#ff0000"></head><section><p>x</p></section>
+<section>
+  <p>x</p>
+</section>
+---
+<style>.k{color:#ff0000}</style><body class="k"><section><p>x</p></section></body>
+<section style="color:#ff0000">
+  <p>x</p>
+</section>
+---
+<section><p>a</br>b</p></section>
+<section>
+  <p>a<br>b</p>
+</section>
+---
+<style>p[lang|="en"]{color:#ff0000}</style><section><p lang="en">x</p><p lang="en-gb">y</p><p lang="english">z</p></section>
+<section>
+  <p lang="en" style="color:#ff0000">x</p>
+  <p lang="en-gb" style="color:#ff0000">y</p>
+  <p lang="english">z</p>
+</section>
+---
+<style>html:nth-of-type(1){color:#ff0000}</style><section><p>x</p></section>
+<section style="color:#ff0000">
+  <p>x</p>
+</section>
+---
+<style>div > html{color:#ff0000}</style><section><p>x</p></section>
+<section>
+  <p>x</p>
+</section>
+---
+<section><div style="display:flex"><br></div></section>
+<section>
+  <div style="display:flex"><br></div>
+</section>
+---
+<section><div style="display:flex"><span>x</span></div></section>
+<section>
+  <div style="display:flex">x</div>
+</section>
+---
+<section><div style="display:flex"><span style="color:#ff0000">x</span></div></section>
+<section>
+  <div style="display:flex">
+    <div style="color:#ff0000">x</div>
+  </div>
+</section>
+---
+<section><div style="display:flex"><b>x</b></div></section>
+<section>
+  <div style="display:flex">
+    <div style="font-weight:700">x</div>
+  </div>
+</section>
+---
+<section><ul style="row-gap:4px"><li style="margin-top:8px">a</li><li style="margin-top:8px">b</li></ul></section>
+<section>
+  <ul style="row-gap:4px"><li>a</li><li>b</li></ul>
+</section>
+---
+<section style="color:#ff0000"><p style="color:initial">x</p><p style="color:unset">y</p></section>
+<section style="color:#ff0000">
+  <p style="color:#000000">x</p>
+  <p style="color:#ff0000">y</p>
+</section>
+---
+<section><div style="padding:4px"><p style="padding:inherit">x</p></div></section>
+<section>
+  <div style="padding:4px">
+    <p style="padding:4px">x</p>
+  </div>
+</section>
+---
+<section><div style="padding:4px"><p style="padding:unset">x</p></div></section>
+<section>
+  <div style="padding:4px">
+    <p style="padding:0">x</p>
+  </div>
+</section>
+---
+<style>p[data-x~=""]{color:#ff0000}</style><section><p data-x="a  b">x</p></section>
+<section>
+  <p>x</p>
+</section>
+NOTICE data-x is not kept on a slide and is left out.
+---
+<style>p:not(#z){color:#ff0000}p.a{color:#0000ff}</style><section><p class="a">x</p></section>
+<section>
+  <p style="color:#ff0000">x</p>
+</section>
+---
+<style>p{background:url(file:dusk) center / cover}</style><section><p>x</p></section>
+<section>
+  <div style="position:relative; isolation:isolate">
+    <img src="file:dusk" alt="" style="position:absolute; left:0; top:0; z-index:-1; width:100%; height:100%; object-fit:cover">
+    <div>x</div>
+  </div>
+</section>
+---
+<style>p{background:linear-gradient(#ff0000,#0000ff) no-repeat}</style><section><p>x</p></section>
+<section>
+  <p style="background:linear-gradient(#ff0000, #0000ff) no-repeat">x</p>
+</section>
+---
+<style>p{background:linear-gradient(#ff0000,#0000ff) repeat}</style><section><p>x</p></section>
+<section>
+  <p style="background:linear-gradient(#ff0000, #0000ff)">x</p>
+</section>
+---
+<style>p{background:linear-gradient(#ff0000,#0000ff);background-repeat:initial}</style><section><p>x</p></section>
+<section>
+  <p style="background:linear-gradient(#ff0000, #0000ff)">x</p>
+</section>
