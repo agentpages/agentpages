@@ -24,8 +24,8 @@ const textsOf = (snapshot: Snapshot, { slide, element }: Holder): string[] => {
 const isIn = (snapshot: Snapshot, id: string | undefined): ((holder: Holder) => boolean) => {
   if (id === undefined) return () => true;
   if (snapshot.slides.has(id)) return ({ slide }) => slide === id;
-  const inside = new Set(within([foundIn(elementsIn(snapshot), id).element]).map((one) => one.id));
-  return ({ element }) => element !== undefined && inside.has(element);
+  const inside = new Set<string | undefined>(within([foundIn(elementsIn(snapshot), id).element]).map((one) => one.id));
+  return ({ element }) => inside.has(element);
 };
 
 const textsIn = (snapshot: Snapshot, id: string | undefined): Text[] =>

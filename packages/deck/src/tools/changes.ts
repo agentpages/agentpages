@@ -20,12 +20,14 @@ const changedSections = ({ was, now }: DeckChange): string[] => {
   return [...[...after].flatMap(([id, line]) => (before.get(id) === line ? [] : [line])), ...[...before.keys()].filter((id) => !after.has(id)).map((id) => `@gone ${id}`)];
 };
 
-/** The lines of the elements of a slide that are new, changed, or were on another slide. */
+/** The line of each element of a slide. */
+const linesOn = ({ slides }: Snapshot, id: string): string[] => [...slides].filter(([one]) => one === id).flatMap(([, open]) => within(open.slide.elements).map((one) => elementLine(open, one)));
+
+/** The lines of the elements of a slide that was there that are new, changed, or were on another slide. */
 const changedOn = ({ was, now }: DeckChange, id: string): string[] => {
-  const [before, after] = [was.slides.get(id), now.slides.get(id)];
-  if (before === undefined || after === undefined || before === after) return [];
-  const known = new Set(within(before.slide.elements).map((one) => elementLine(before, one)));
-  return within(after.slide.elements).map((one) => elementLine(after, one)).filter((line) => !known.has(line));
+  if (!was.slides.has(id)) return [];
+  const known = new Set(linesOn(was, id));
+  return linesOn(now, id).filter((line) => !known.has(line));
 };
 
 const isOn = (slides: ReadonlyMap<string, OpenSlide>, id: string): boolean => slides.has(id);

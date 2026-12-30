@@ -16,12 +16,12 @@ const changedLooks = ([was, now]: [Looks, Looks]): Map<string, string[]> =>
     return [key, Object.entries(style).filter(([name, value]) => before.get(name) !== value).map(([name]) => name)];
   }));
 
-const sharedBy = ({ kind, classes }: StyledThing): string[] => [...(kind === undefined ? [] : [kind]), ...classes.map((id) => `class/${id}`)];
+const sharedBy = ({ kind, classes }: StyledThing): (string | undefined)[] => [kind, ...classes.map((id) => `class/${id}`)];
 
 /** What somebody has of their own, and had before the edit, where a look that they share is another now. */
-const keptBy = (looked: StyledThing, { changed, before }: { changed: ReadonlyMap<string, string[]>; before: StyledThing | undefined }): string[] => {
-  const names = new Set(sharedBy(looked).flatMap((key) => changed.get(key) ?? []));
-  return [...names].filter((name) => name in looked.style && before !== undefined && name in before.style);
+const keptBy = (looked: StyledThing, { changed, before }: { changed: ReadonlyMap<string | undefined, string[]>; before: StyledThing | undefined }): string[] => {
+  const shared = sharedBy(looked);
+  return Object.keys(looked.style).filter((name) => before !== undefined && name in before.style && shared.some((key) => changed.get(key)?.includes(name) === true));
 };
 
 const keptIn = ({ was, now }: DeckChange): string[] => {
@@ -47,4 +47,4 @@ const goneIn = ({ was, now }: DeckChange): string[] => {
 };
 
 /** What a change of the theme does that is not seen in the theme. */
-export const themeNotices = (change: DeckChange): string[] => (JSON.stringify(change.was.deck.theme) === JSON.stringify(change.now.deck.theme) ? [] : [...keptIn(change), ...goneIn(change)]);
+export const themeNotices = (change: DeckChange): string[] => [...keptIn(change), ...goneIn(change)];

@@ -10,7 +10,7 @@ const counted = (count: number, name: string): string => `${String(count)} ${nam
 
 /** What a slide is called: its largest heading, or else its first words. */
 const titleOf = ({ slide, words }: OpenSlide): string => {
-  const texts = within(slide.elements).map((one) => ({ tag: one.attributes.tag ?? "", text: textOf(words, one) })).filter(({ text }) => text !== "");
+  const texts = within(slide.elements).map((one) => ({ tag: one.attributes.tag, text: textOf(words, one) })).filter(({ text }) => text !== "");
   return ["h1", "h2", "h3"].flatMap((tag) => texts.filter((one) => one.tag === tag)).concat(texts).at(0)?.text ?? "";
 };
 

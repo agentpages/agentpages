@@ -6,7 +6,7 @@ import { isStyleName, styleFault } from "../properties/style-fault.js";
 import { faultMessage } from "@agentpages/things";
 import { inField, refusedFor } from "./refused.js";
 import { elementsIn } from "./snapshot.js";
-import { type Bench, isThings, mustBeSlide, namedIn, namedWhere, styleNamed } from "./targets.js";
+import { type Bench, isOnSlides, mustBeSlide, namedIn, namedWhere, styleNamed, type Targeted } from "./targets.js";
 import { setTheme } from "./set-theme.js";
 import { setNotes } from "./notes.js";
 
@@ -29,9 +29,8 @@ const mustBeNoStyles = (attrs: Properties): void => {
 const classesSet = (bench: Bench, { classes, names }: { classes: readonly string[]; names: unknown }): Properties => {
   const { deck } = bench.draft.now;
   if (names !== null && typeof names !== "string") throw refusedFor("attribute_value", `class is ${JSON.stringify(names)}, and takes names of styles with a space between, or null. There are: ${deck.theme.styles.map(({ name }) => name).join(", ")}.`);
-  const now = new Set((names ?? "").split(/\s+/u).filter((name) => name !== "").map((name) => styleNamed(bench.draft.now, name)));
-  const dropped = classes.filter((id) => !now.has(id)).map((id): [string, null] => [`class/${id}`, null]);
-  return Object.fromEntries([...dropped, ...[...now].map((id): [string, true] => [`class/${id}`, true])]);
+  const now = (names ?? "").split(/\s/u).filter((name) => name !== "").map((name) => styleNamed(bench.draft.now, name));
+  return Object.fromEntries([...classes.map((id): [string, null] => [`class/${id}`, null]), ...now.map((id): [string, true] => [`class/${id}`, true])]);
 };
 
 interface Target {
@@ -42,8 +41,8 @@ interface Target {
   classes: readonly string[];
 }
 
-const targetsOf = ({ draft }: Bench, { kind, ids }: ReturnType<typeof namedIn>): Target[] => {
-  if (kind === "slides") return ids.map((id) => ({ slide: id, classes: draft.slide(id).slide.classes }));
+const targetsOf = ({ draft }: Bench, { kind, ids }: Targeted): Target[] => {
+  if (kind !== "elements") return ids.map((id) => ({ slide: id, classes: draft.slide(id).slide.classes }));
   const there = elementsIn(draft.now);
   return ids.flatMap((id) => there.get(id) ?? []).map(({ slide, element }) => ({ slide, element: element.id, classes: element.classes }));
 };
@@ -57,18 +56,19 @@ const setEach = (bench: Bench, { targets, setOf }: { targets: readonly Target[];
   }
 };
 
-/** Sets the attributes of slides and elements. Whether a slide is skipped is in the outline. */
-const setAttributes = (bench: Bench, { targets, attrs }: { targets: readonly Target[]; attrs: Properties }): void => {
+/** Sets whether slides are skipped, which is in the outline, and their notes. Returns the rest, which are properties of the slides. */
+const slideAttributes = ({ draft }: Bench, { slides, attrs: { skipped, notes, ...own } }: { slides: readonly string[]; attrs: Properties }): Properties => {
+  if (skipped !== undefined) draft.share(slides.map((slide) => ({ op: "set", root: OUTLINE, id: slide, set: { skipped } })));
+  if (notes !== undefined) setNotes(draft, { slides, notes });
+  return own;
+};
+
+/** Sets the attributes of slides or of elements. */
+const setAttributes = (bench: Bench, { named, attrs }: { named: Targeted; attrs: Properties }): void => {
   mustBeNoStyles(attrs);
-  const { class: names, skipped, notes, ...own } = attrs;
-  const slides = targets.filter(({ element }) => element === undefined);
-  if (skipped !== undefined && slides.length > 0) bench.draft.share(slides.map(({ slide }) => ({ op: "set", root: OUTLINE, id: slide, set: { skipped } })));
-  if (notes !== undefined) setNotes(bench.draft, { slides: slides.map(({ slide }) => slide), notes });
-  const onElement = { ...(skipped !== undefined && { skipped }), ...(notes !== undefined && { notes }) };
-  setEach(bench, {
-    targets,
-    setOf: ({ element, classes }) => ({ ...own, ...(element !== undefined && onElement), ...(names !== undefined && classesSet(bench, { classes, names })) }),
-  });
+  const { class: names, ...rest } = attrs;
+  const own = named.kind === "elements" ? rest : slideAttributes(bench, { slides: named.ids, attrs: rest });
+  setEach(bench, { targets: targetsOf(bench, named), setOf: ({ classes }) => ({ ...own, ...(names !== undefined && classesSet(bench, { classes, names })) }) });
 };
 
 const setDeck = ({ draft }: Bench, attrs: Properties): void => {
@@ -105,10 +105,10 @@ const setShared = (bench: Bench, { target, style, attrs = {} }: Setting): void =
 export const set = (bench: Bench, op: Setting): void => {
   const { target, style, attrs } = op;
   mustBringSomething(op);
-  if ("where" in target || (isThings(target) && !("section" in target))) {
-    const targets = targetsOf(bench, isThings(target) ? namedIn(bench, target) : namedWhere(bench, target));
-    if (style !== undefined) inField("style", () => { mustBeStyles(style); setEach(bench, { targets, setOf: () => style }); });
-    if (attrs !== undefined) inField("attrs", () => { setAttributes(bench, { targets, attrs }); });
+  if ("where" in target || isOnSlides(target)) {
+    const named = isOnSlides(target) ? namedIn(bench, target) : namedWhere(bench, target);
+    if (style !== undefined) inField("style", () => { mustBeStyles(style); setEach(bench, { targets: targetsOf(bench, named), setOf: () => style }); });
+    if (attrs !== undefined) inField("attrs", () => { setAttributes(bench, { named, attrs }); });
     return;
   }
   setShared(bench, op);

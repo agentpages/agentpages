@@ -3,7 +3,7 @@ import type { ThingTarget } from "@agentpages/things";
 import { ELEMENT_KINDS } from "../elements/elements.js";
 import type { Draft } from "./draft.js";
 import { inField, refusedFor } from "./refused.js";
-import { elementsIn, type ElementOn, listedIn, type Snapshot } from "./snapshot.js";
+import { elementsIn, type ElementOn, listedIn, type OpenSlide, type Snapshot } from "./snapshot.js";
 
 /** An op at work: the deck as the ops before it leave it, and as it was before the first. */
 export interface Bench {
@@ -24,17 +24,21 @@ const MOST_LISTED = 30;
 
 const listed = (ids: readonly string[]): string => (ids.length === 0 ? "There are none" : `There are: ${ids.slice(0, MOST_LISTED).join(", ")}${ids.length > MOST_LISTED ? " and more" : ""}`);
 
-/** Refuses an id that is none of some. */
-const mustBeIn = (ids: readonly string[], { id, name }: { id: string; name: string }): void => {
-  if (!ids.includes(id)) throw refusedFor("target_none", `There is no ${name} ${JSON.stringify(id)} in the deck. ${listed(ids)}.`);
+
+/** A slide that is there. */
+export const slideIn = ({ slides }: Snapshot, id: string): OpenSlide => {
+  const found = slides.get(id);
+  if (found !== undefined) return found;
+  throw refusedFor("target_none", `There is no slide ${JSON.stringify(id)} in the deck. ${listed([...slides.keys()])}.`);
 };
 
-export const mustBeSlide = ({ slides }: Snapshot, id: string): void => {
-  mustBeIn([...slides.keys()], { id, name: "slide" });
+export const mustBeSlide = (snapshot: Snapshot, id: string): void => {
+  slideIn(snapshot, id);
 };
 
 const mustBeSection = ({ deck: { outline } }: Snapshot, id: string): void => {
-  mustBeIn(outline.filter((one) => one.kind === "section").map((one) => one.id), { id, name: "section" });
+  const ids = outline.filter((one) => one.kind === "section").map((one) => one.id);
+  if (!ids.includes(id)) throw refusedFor("target_none", `There is no section ${JSON.stringify(id)} in the deck. ${listed(ids)}.`);
 };
 
 /** An element that is there. */
@@ -109,7 +113,7 @@ export const namedWhere = (bench: Bench, target: DeckWhere): Targeted =>
   });
 
 /** Whether a target is of slides or elements, by their ids. */
-export const isThings = (target: DeckSettable): target is DeckThings => ["section", "slide", "slides", "element", "elements"].some((name) => name in target);
+export const isOnSlides = (target: DeckSettable): target is Exclude<DeckThings, { section: string }> => ["slide", "slides", "element", "elements"].some((name) => name in target);
 
 const besideOrIn = (id: string, side: DeckSide): ThingTarget => (side === "before" || side === "after" ? { side, of: id } : { side, in: id });
 

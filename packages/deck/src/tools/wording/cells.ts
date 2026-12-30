@@ -63,7 +63,7 @@ export const cellsIn = (bench: Bench, target: DeckCells): HeldTable & { cells: S
   return { ...table, cells: new Set(gridOf(table.rows).filter((_, row) => isRow(row)).flatMap((line) => line.filter((_, col) => isColumn(col)))) };
 };
 
-const textOf = ({ rows }: Pick<HeldTable, "rows">, at: number): string => rows.flat().slice(at, at + 1).map(({ words }) => plainText(words)).join("");
+const textOf = ({ rows }: Pick<HeldTable, "rows">, at: number): string => plainText(rows.flat().slice(at, at + 1).flatMap(({ words }) => words));
 
 /** Refuses to take words away from cells without the hash of their table, for a row may have come or gone above them. */
 export const mustBeReadIn = (bench: Bench, { table, guard }: { table: HeldTable & { cells: Set<number> }; guard: CellGuard }): void => {

@@ -52,10 +52,10 @@ const readWith = (draft: Draft, { html, as, replaced = new Set(), names = new Se
 };
 
 /** Reads HTML for the deck, and adds to the theme what it brings. `kept` is the id of the slide that the first one is. */
-export const readInto = (draft: Draft, { kept, ...written }: Written & { kept?: string }): ReadIn => {
-  const { read, unnamed } = readWith(draft, written);
+export const readInto = (draft: Draft, { kept, names = new Set<string>(), ...written }: Written & { kept?: string | undefined }): ReadIn => {
+  const { read, unnamed } = readWith(draft, { ...written, names });
   const { added, notices } = read;
-  const ids: Renames = new Map([...(written.names ?? [])].map((name) => [name, draft.newId()]));
+  const ids: Renames = new Map([...names].map((name) => [name, draft.newId()]));
   const slides = read.slides.map((one) => Object.assign({}, one, { slide: renamedSlide(ids, one.slide) }));
   for (const { id } of slides.flatMap(({ slide }) => within(slide.elements))) draft.taken.add(id);
   const named = slides.map((one, at) => Object.assign({}, one, { id: at === 0 && kept !== undefined ? kept : idFor(draft, one.id) }));

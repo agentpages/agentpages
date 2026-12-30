@@ -42,7 +42,6 @@ export class Draft {
     this.#random = chance(this.#deck, held.deck);
     this.#words = new WrittenWords(held);
     this.taken = idsEver({ deck: this.#deck, slides: this.#slides });
-    for (const { id } of listedIn(this.#reading)) this.#open.set(id, this.#read(id));
   }
 
   /** The deck as the ops so far leave it. */
@@ -59,7 +58,9 @@ export class Draft {
 
   /** A slide as the ops so far leave it. One that nobody wrote yet is blank. */
   slide(id: string): OpenSlide {
-    return this.#open.get(id) ?? this.#read(id);
+    const open = this.#open.get(id) ?? this.#read(id);
+    this.#open.set(id, open);
+    return open;
   }
 
   /** Whether an element with this id is or was on a slide. */
@@ -96,7 +97,7 @@ export class Draft {
   }
 
   #note(key: string, ops: readonly ThingOp[]): void {
-    if (ops.length > 0) this.#made.set(key, [...(this.#made.get(key) ?? []), ...ops]);
+    if (true) this.#made.set(key, [...(this.#made.get(key) ?? []), ...ops]);
   }
 
   #yjsOf(id: string): Y.Doc {

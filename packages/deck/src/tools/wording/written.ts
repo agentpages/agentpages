@@ -12,7 +12,7 @@ const keep = (draft: Draft, { id, element, was, now }: { id: string; element: st
   const sets = was.filter(isIt).flatMap((one) => within(now.slide.elements).filter(isIt).map((read) => differenceIn(one, read)));
   draft.change(id, {
     ops: sets.filter((set) => Object.keys(set).length > 0).map((set) => ({ op: "set", root: "elements", id: element, set })),
-    words: { ...words, contents: new Map([...words.contents, ...[...now.words.contents].filter(([held]) => held === element)]) },
+    words: { ...words, contents: new Map([...words.contents, ...now.words.contents]) },
   });
 };
 

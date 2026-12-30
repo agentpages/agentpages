@@ -4,7 +4,7 @@ import { writeElements, writeSlide, writeTheme } from "../html/write/write.js";
 import { layoutsOf, layoutsText } from "./layouts.js";
 import { deckLine, elementLine, quoted, sectionLines, slideLines } from "./lines.js";
 import { elementsIn, type OpenSlide, type Snapshot, within } from "./snapshot.js";
-import { foundIn, mustBeSlide } from "./targets.js";
+import { foundIn, slideIn } from "./targets.js";
 import { notesText, textOf } from "../words/held.js";
 
 const outlineOf = (snapshot: Snapshot): string => {
@@ -16,21 +16,16 @@ const outlineOf = (snapshot: Snapshot): string => {
 const shown = (lines: readonly string[], html: string): string => [...lines, html].join("\n");
 
 const slideOf = (snapshot: Snapshot, id: string): string => {
-  mustBeSlide(snapshot, id);
-  return [...snapshot.slides]
-    .filter(([one]) => one === id)
-    .map(([, open]) => shown([String(slideLines(snapshot).get(id)), ...open.slide.elements.map((one) => elementLine(open, one))], writeSlide({ id, slide: open.slide, notes: open.words.notes }, sourceOf(snapshot, open))))
-    .join("");
+  const open = slideIn(snapshot, id);
+  return shown([String(slideLines(snapshot).get(id)), ...open.slide.elements.map((one) => elementLine(open, one))], writeSlide({ id, slide: open.slide, notes: open.words.notes }, sourceOf(snapshot, open)));
 };
 
 const sourceOf = ({ deck: { theme } }: Snapshot, { words: { contents } }: OpenSlide): Parameters<typeof writeSlide>[1] => ({ theme, contents });
 
 const elementOf = (snapshot: Snapshot, id: string): string => {
   const { slide, element } = foundIn(elementsIn(snapshot), id);
-  return [...snapshot.slides]
-    .filter(([one]) => one === slide)
-    .map(([, open]) => shown([element, ...element.children].map((one) => elementLine(open, one)), writeElements([element], sourceOf(snapshot, open))))
-    .join("");
+  const open = slideIn(snapshot, slide);
+  return shown([element, ...element.children].map((one) => elementLine(open, one)), writeElements([element], sourceOf(snapshot, open)));
 };
 
 const AROUND = 32;

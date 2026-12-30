@@ -1,6 +1,6 @@
 import { viewOf } from "./read.js";
 import { Refused } from "@agentpages/things";
-import { elementsIn, type Snapshot } from "./snapshot.js";
+import type { Snapshot } from "./snapshot.js";
 import type { Bench, Targeted } from "./targets.js";
 
 interface Guard {
@@ -8,17 +8,17 @@ interface Guard {
   force?: boolean;
 }
 
+const hashIn = ({ slides }: Snapshot, { kind, id }: { kind: Targeted["kind"]; id: string }): string | undefined =>
+  kind === "slides" ? slides.get(id)?.hash : [...slides.values()].map(({ hashes }) => hashes.get(id)).find((hash) => hash !== undefined);
+
 /** The hash of each thing that was there before the first op, by its id. */
-const hashesOf = (was: Snapshot, { kind, ids }: Targeted): Map<string, string> => {
-  const elements = elementsIn(was);
-  return new Map(
+const hashesOf = (was: Snapshot, { kind, ids }: Targeted): Map<string, string> =>
+  new Map(
     ids.flatMap((id): [string, string][] => {
-      const slide = was.slides.get(kind === "slides" ? id : (elements.get(id)?.slide ?? ""));
-      const hash = kind === "slides" ? slide?.hash : slide?.hashes.get(id);
+      const hash = hashIn(was, { kind, id });
       return hash === undefined ? [] : [[id, hash]];
     }),
   );
-};
 
 const asField = (hashes: readonly string[]): string => `ifHash: ${JSON.stringify(hashes.length === 1 ? hashes[0] : hashes)}`;
 

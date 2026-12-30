@@ -30,7 +30,7 @@ const marksBy = ({ bold, italic, underline, strike, code, link }: WordStyles): O
   ...(typeof link === "string" && { href: link }),
 });
 
-const isBold = ({ "font-weight": weight = "400" }: Style): boolean => Number(weight) >= 600;
+const isBold = ({ "font-weight": weight }: Style): boolean => Number(weight) >= 600;
 
 /** Words in a heading are bold without a mark, so those that are not to be bold say so. */
 const lookBy = ({ bold, italic, highlight, color }: WordStyles, around: Style): Style => ({

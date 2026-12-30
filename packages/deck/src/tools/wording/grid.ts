@@ -53,14 +53,14 @@ export const widthOf = (grid: readonly (readonly number[])[]): number => Math.ma
 export const slotsOf = (rows: readonly (readonly TableCell[])[]): GridCell[] => {
   const grid = gridOf(rows);
   const [cells, seen, width] = [rows.flat(), new Set<number>(), widthOf(grid)];
-  const slotAt = (row: number, col: number): GridCell[] => {
-    const was = grid[row]?.[col];
+  const slotAt = ({ line, row, col }: { line: readonly number[]; row: number; col: number }): GridCell[] => {
+    const was = line[col];
     if (was === undefined) return [{ cell: BLANK, row, col, rowspan: 1, colspan: 1 }];
     if (seen.has(was)) return [];
     seen.add(was);
     return cells.slice(was, was + 1).map((cell) => ({ cell, was, row, col, rowspan: Math.min(cell.rowspan ?? 1, grid.length - row), colspan: cell.colspan ?? 1 }));
   };
-  return grid.flatMap((_, row) => Array.from({ length: width }, (_place, col) => slotAt(row, col)).flat());
+  return grid.flatMap((line, row) => Array.from({ length: width }, (_place, col) => slotAt({ line, row, col })).flat());
 };
 
 /** The cells that begin in each row, from the left. */
@@ -83,5 +83,5 @@ export const without = (slots: readonly GridCell[], { axis, from }: Omit<TableLi
     const span = SPANS[axis];
     if (slot[axis] > from) return [{ ...slot, [axis]: slot[axis] - 1 }];
     if (slot[axis] + slot[span] <= from) return [slot];
-    return slot[span] === 1 ? [] : [{ ...slot, [span]: slot[span] - 1 }];
+    return [{ ...slot, [span]: slot[span] - 1 }].filter((one) => one[span] > 0);
   });
