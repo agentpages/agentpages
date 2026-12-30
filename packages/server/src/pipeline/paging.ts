@@ -37,15 +37,20 @@ const keyOf = (prefix: Key, cursor: string): Key | undefined => {
 
 const STRAY_CURSOR = "cursor: this call returned no such cursor. Send the nextCursor of its last result as it was, with the same other input, or leave cursor out to start at the first.";
 
+/** The first `limit` of rows, and where the rest go on when any are left after them. */
+export const pageOf = (prefix: Key, [rows, limit]: [readonly [Key, Value][], number]): ListedRows => {
+  const [next] = rows
+    .slice(limit)
+    .flatMap(() => rows.slice(limit - 1, limit))
+    .map(([key]) => ({ nextCursor: cursorTo(prefix, key) }));
+  return { rows: rows.slice(0, limit), next };
+};
+
 /** One page of the rows under `prefix`. It reads one row more than it returns, to know whether more exist. */
 export const list = async ({ tx, prefix, paging, after: start = "", ...direction }: Listing): Promise<Outcome<ListedRows>> => {
   const { cursor, limit = DEFAULT_LIMIT } = paging;
   const after = cursor === undefined ? `${prefix}${start}` : keyOf(prefix, cursor);
   if (after === undefined) return refuse({ error: "InvalidParams", message: STRAY_CURSOR });
   const rows = await tx.scan({ prefix, limit: limit + 1, ...(after !== prefix && { after }), ...direction });
-  const [next] = rows
-    .slice(limit)
-    .flatMap(() => rows.slice(limit - 1, limit))
-    .map(([key]) => ({ nextCursor: cursorTo(prefix, key) }));
-  return ok({ rows: rows.slice(0, limit), next });
+  return ok(pageOf(prefix, [rows, limit]));
 };

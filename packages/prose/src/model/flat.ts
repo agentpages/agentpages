@@ -1,4 +1,4 @@
-import type { Attrs, Mark, Node, NodeType } from "prosemirror-model";
+import { type Attrs, Mark, type Node, type NodeType } from "prosemirror-model";
 import * as Y from "yjs";
 import { idsAt, yjsOf } from "./again.js";
 import { KIND, SPANS } from "./names.js";
@@ -164,7 +164,7 @@ const atomIn = (embed: unknown, { into, marks }: { into: DocSchema; marks: reado
 };
 
 /** Reads an atom that an update brings. */
-export const readAtom = (embed: unknown): Node => atomIn(embed, { into: schema, marks: [] });
+export const readAtom = (embed: unknown): Node => atomIn(embed, { into: schema, marks: Mark.none });
 
 /** Letters or an atom, with their marks. */
 const wordsIn =

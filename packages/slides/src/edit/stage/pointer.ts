@@ -3,7 +3,7 @@ import type { SlideScene } from "../scene/scene.js";
 import { clicked } from "./click.js";
 import type { Begin } from "./doing.js";
 import { framing, gripping, moving } from "./drags.js";
-import { type StageParts, type Under, underPointer } from "./under.js";
+import { type Moved, type StageParts, underPointer } from "./under.js";
 
 type PointerPorts = StageParts & { overlay: Overlay };
 
@@ -28,11 +28,10 @@ class StagePointer {
     if (scene === undefined) return;
     const { stage, edited } = this.#parts;
     const under = underPointer(scene, { ...this.#parts, event });
-    const { picked, held, isGround } = under;
-    if (held === undefined && picked !== undefined && !isGround && !event.shiftKey) edited.select([picked]);
+    if (under.held === undefined && !under.isGround && !event.shiftKey) edited.select([under.picked]);
     this.#follow(event, {
-      cursor: isGround ? "default" : "move",
-      begin: (from) => (isGround ? framing(under, { from, beside: event.shiftKey ? edited.selected : [] }) : this.#moving(under)),
+      cursor: under.isGround ? "default" : "move",
+      begin: (from) => (under.isGround ? framing(under, { from, beside: event.shiftKey ? edited.selected : [] }) : this.#moving(under)),
       click: () => {
         if (under.link !== undefined && (event.metaKey || event.ctrlKey)) stage.openLink(under.link);
         else edited.select(clicked(under, { selected: edited.selected, isAdding: event.shiftKey }));
@@ -62,9 +61,9 @@ class StagePointer {
   }
 
   /** Takes along all that is selected, and what was pressed. */
-  #moving({ held, picked }: Under): Begin {
+  #moving({ held, picked }: Moved): Begin {
     const { edited } = this.#parts;
-    if (held === undefined && picked !== undefined) edited.select([...edited.selected, picked]);
+    if (held === undefined) edited.select([...edited.selected, picked]);
     return moving(edited.selected);
   }
 

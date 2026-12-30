@@ -1,7 +1,7 @@
 import { aroundPoints, caughtBetween, levelArea, type Point } from "@agentpages/parts";
 import { canChange } from "../scene/reach.js";
 import type { SceneElement, SlideScene } from "../scene/scene.js";
-import type { HandAct } from "./act.js";
+import { type HandAct, NOTHING_DONE } from "./act.js";
 
 interface MarqueeStart {
   from: Point;
@@ -15,9 +15,8 @@ interface MarqueeStart {
 export const marqueeAct = (scene: SlideScene, { from, within, beside }: MarqueeStart): HandAct => {
   const things = new Map(scene.within(within).filter(({ id }) => canChange(scene.element(id))).map(({ id }) => [id, levelArea(scene.areaOf(id))]));
   return ({ at }) => ({
-    looks: new Map(),
+    ...NOTHING_DONE,
     marks: { marquee: [aroundPoints([from, at])] },
-    ops: () => [],
     selects: [...new Set([...beside, ...caughtBetween([from, at], things)])],
   });
 };
