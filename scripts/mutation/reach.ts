@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { type ExportNamedDeclaration, type ImportDeclaration, parseSync, type Statement } from "oxc-parser";
 import { trackedFiles } from "../shared.ts";
@@ -49,9 +49,10 @@ const dependencies = (file: string): string[] => {
   return imports;
 };
 
-/** Follow imports backwards from each source, including cycles and shared setup files. */
-export const testsReaching = (sources: string[]): string[] => {
-  const tests = trackedFiles("tests/*.test.ts", "packages/*.test.ts");
+export const testFiles = (): string[] => trackedFiles("tests/*.test.ts", "packages/*.test.ts").filter(existsSync);
+
+const readGraph = () => {
+  const tests = testFiles();
   const importers = new Map<string, string[]>();
   const files = new Set(tests);
   for (const file of files) {
@@ -60,6 +61,15 @@ export const testsReaching = (sources: string[]): string[] => {
       importers.set(dependency, [...(importers.get(dependency) ?? []), file]);
     }
   }
+  return { tests, importers };
+};
+
+let graph: ReturnType<typeof readGraph> | undefined;
+
+/** Follow imports backwards from each source, including cycles and shared setup files. */
+export const testsReaching = (sources: string[]): string[] => {
+  graph ??= readGraph();
+  const { tests, importers } = graph;
   const reached = new Set(sources);
   for (const file of reached) {
     for (const importer of importers.get(file) ?? []) reached.add(importer);

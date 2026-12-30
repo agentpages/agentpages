@@ -10,6 +10,37 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+      packages: ${{ steps.plan.outputs.packages }}
+      has_tests: ${{ steps.plan.outputs.has_tests }}
+      test_shards: ${{ steps.plan.outputs.test_shards }}
+      test_total: ${{ steps.plan.outputs.test_total }}
+      has_browser: ${{ steps.plan.outputs.has_browser }}
+      browser_shards: ${{ steps.plan.outputs.browser_shards }}
+      browser_total: ${{ steps.plan.outputs.browser_total }}
+      browser_specs: ${{ steps.plan.outputs.browser_specs }}
+      has_speed: ${{ steps.plan.outputs.has_speed }}
+      speed_specs: ${{ steps.plan.outputs.speed_specs }}
+      base: ${{ steps.plan.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+      - uses: ./.github/actions/install
+      - id: plan
+        shell: bash
+        run: |
+          BASE=""
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then BASE="origin/$GITHUB_BASE_REF"; fi
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          node scripts/ci-scope.ts plan "$BASE" | jq -r '{
+            full, packages, has_tests: .hasTests, test_shards: .testShards, test_total: .testTotal,
+            has_browser: .hasBrowser, browser_shards: .browserShards, browser_total: .browserTotal,
+            browser_specs: .browserSpecs, has_speed: .hasSpeed, speed_specs: .speedSpecs
+          } | to_entries[] | "\(.key)=\(.value)"' >> "$GITHUB_OUTPUT"
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -17,29 +48,45 @@ jobs:
       - uses: ./.github/actions/install
       - run: node scripts/check.ts lint
   packages:
+    needs: scope
+    if: needs.scope.outputs.packages == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/install
       - run: node scripts/check.ts packages
   test:
+    needs: scope
+    if: needs.scope.outputs.has_tests == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: ${{ fromJSON(needs.scope.outputs.test_shards) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ needs.scope.outputs.full == 'true' && '1' || '0' }}
       - uses: ./.github/actions/install
-      - run: pnpm build && pnpm test --shard=${{ matrix.shard }}/8
+      - run: pnpm build
+      - if: needs.scope.outputs.full == 'true'
+        run: pnpm test --shard=${{ matrix.shard }}/${{ needs.scope.outputs.test_total }}
+      - if: needs.scope.outputs.full != 'true'
+        env:
+          BASE: ${{ needs.scope.outputs.base }}
+        run: |
+          node scripts/ci-scope.ts write-tests "$BASE" reports/ci-tests.json
+          TEST_FILES=reports/ci-tests.json pnpm test --shard=${{ matrix.shard }}/${{ needs.scope.outputs.test_total }} --passWithNoTests
   browser:
+    needs: scope
+    if: needs.scope.outputs.has_browser == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.scope.outputs.browser_shards) }}
     env:
-      PROJECT: --project=behaviour --shard=${{ matrix.shard }}/4
+      BROWSER_SPECS: ${{ needs.scope.outputs.browser_specs }}
     steps: &browser-steps
       - uses: actions/checkout@v4
       - uses: ./.github/actions/install
@@ -53,7 +100,15 @@ jobs:
       - if: steps.chromium.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: pnpm build && pnpm exec playwright test $PROJECT
+      - run: pnpm build
+      - if: github.job == 'browser'
+        run: |
+          mapfile -t specs < <(jq -r '.[]' <<< "$BROWSER_SPECS")
+          pnpm exec playwright test --project=behaviour --shard=${{ matrix.shard }}/${{ needs.scope.outputs.browser_total }} "${specs[@]}"
+      - if: github.job == 'browser-speed'
+        env:
+          SPEC: ${{ matrix.spec }}
+        run: pnpm exec playwright test --project=speed --no-deps "$SPEC"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -62,13 +117,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
   browser-speed:
+    needs: scope
+    if: needs.scope.outputs.has_speed == 'true'
     runs-on: ubuntu-latest
-    env:
-      PROJECT: --project=speed --no-deps
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: ${{ fromJSON(needs.scope.outputs.speed_specs) }}
     steps: *browser-steps
   check:
     if: always()
-    needs: [lint, packages, test, browser, browser-speed]
+    needs: [scope, lint, packages, test, browser, browser-speed]
     runs-on: ubuntu-latest
     steps:
       - env:

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { stringList } from "../shared.ts";
 
 /**
  * What the tests of one mutant took, and the test that noticed it. A test file that failed as a whole, or never ended, has no name after its `#`.
@@ -32,6 +33,7 @@ export const FOLDER = path.resolve(import.meta.dirname, "../../reports/mutation"
 export const TESTS = path.join(FOLDER, "tests.json");
 const KNOWN = path.join(FOLDER, "known");
 export const LEARNED = path.join(FOLDER, "learned");
+const OPEN = path.join(KNOWN, "open-sources.json");
 const RUNS = "runs";
 const UNFINISHED = path.join(FOLDER, "unfinished");
 
@@ -53,6 +55,14 @@ const filesIn = (root: string, kind: string): string[] => {
   return readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"))
     .map((entry) => path.join(entry.parentPath, entry.name));
+};
+
+export const openSources = (): string[] => existsSync(OPEN) ? stringList(readFileSync(OPEN, "utf8")) : [];
+
+export const saveProgress = (sources: string[], verified: string | undefined): void => {
+  mkdirSync(KNOWN, { recursive: true });
+  writeFileSync(OPEN, JSON.stringify(sources));
+  if (verified !== undefined) writeFileSync(path.join(KNOWN, "verified.txt"), verified);
 };
 
 /** Every outcome that earlier runs left. */

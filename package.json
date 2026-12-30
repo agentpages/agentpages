@@ -23,6 +23,8 @@
     "lint:source": "node scripts/check-source.ts",
     "lint:names": "node scripts/check-names.ts",
     "lint:duplicates": "jscpd",
+    "ci:scope": "node scripts/ci-scope.ts",
+    "test:changed": "node scripts/ci-scope.ts run-tests",
     "test": "vitest run",
     "test:browser": "pnpm build && playwright test",
     "lint:packages": "pnpm -r exec publint --strict && pnpm -r exec attw --pack . --profile esm-only",

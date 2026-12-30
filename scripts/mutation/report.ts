@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { globSync, readFileSync } from "node:fs";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { LEARNED } from "./memory.ts";
+import { stringList } from "../shared.ts";
+import { LEARNED, openSources, saveProgress } from "./memory.ts";
+import { mutatedSources } from "./sources.ts";
 
+const ADDITIONAL = "Additional files pending a full run";
 const TITLE = "Mutation survivors on main";
 const STATUSES = new Set(["Survived", "NoCoverage", "CompileError", "RuntimeError"]);
 
@@ -14,12 +17,22 @@ interface Finding {
   status: string;
 }
 
-type State = Record<string, Finding[] | number>;
+type Items = Finding[] | number | "pending";
+type State = Record<string, Items>;
+
+interface Result {
+  file: string;
+  findings: Finding[];
+  pending: boolean;
+}
 
 interface Run {
   full: boolean;
   unfinished: boolean;
   reports: string[];
+  shards: string[];
+  current: Set<string>;
+  plan: string | undefined;
 }
 
 interface Link {
@@ -46,35 +59,63 @@ const finding = (file: string, value: unknown): Finding => {
   return { file, line, mutatorName, replacement, status };
 };
 
-const results = (file: string, value: unknown): Finding[] => {
+const results = (result: Result, value: unknown): void => {
+  const { file } = result;
   const mutant = record(value);
   if (typeof mutant.status !== "string") throw new TypeError(`Missing mutant status for ${file}`);
-  if (!STATUSES.has(mutant.status)) return [];
+  if (!STATUSES.has(mutant.status)) return;
+  if (mutant.status === "RuntimeError" && typeof mutant.statusReason === "string" && mutant.statusReason.startsWith("Unfinished:")) {
+    result.pending = true;
+    return;
+  }
   const { line } = record(record(mutant.location).start);
-  return [finding(file, { ...mutant, line })];
+  result.findings.push(finding(file, { ...mutant, line }));
 };
 
-const tested = (json: string): [string, Finding[]][] => {
+const tested = (json: string): Result[] => {
   const report = record(JSON.parse(json));
   const files = record(report.files);
   const requested = report.config === undefined ? [] : list(record(report.config).mutate);
   const sources = new Set([...Object.keys(files), ...requested.filter((file): file is string => typeof file === "string")]);
   return [...sources].map((file) => {
     const mutants = Object.hasOwn(files, file) ? list(record(files[file]).mutants) : [];
-    return [file, mutants.flatMap((mutant) => results(file, mutant))];
+    const result: Result = { file, findings: [], pending: false };
+    for (const mutant of mutants) results(result, mutant);
+    return result;
   });
 };
 
-export const mergeReports = (previous: State, run: Run): State => {
-  const files = new Map(Object.entries(run.full && !run.unfinished ? {} : previous));
-  for (const [file, findings] of run.reports.flatMap(tested)) {
-    if (findings.length === 0) files.delete(file);
-    else files.set(file, findings);
-  }
-  return Object.fromEntries(files);
+const pendingSources = (run: Run, resultsByFile: Map<string, Result>): string[] => {
+  const sources = run.shards.flatMap((shard) => shard.split(" "));
+  const missing = sources.filter((file) => !resultsByFile.has(file));
+  const incomplete = [...resultsByFile.values()].filter(({ pending }) => pending).map(({ file }) => file);
+  return [...missing, ...incomplete];
 };
 
-const count = (items: Finding[] | number): number => typeof items === "number" ? items : items.length;
+const update = (files: Map<string, Items>, { file, findings, pending }: Result): void => {
+  if (findings.length > 0) files.set(file, findings);
+  else if (!pending) files.delete(file);
+};
+
+export const mergeReports = (previous: State, run: Run): State => {
+  if (run.plan === "failure") {
+    run.unfinished = true;
+    return previous;
+  }
+  const covered = new Map(run.reports.flatMap(tested).map((result) => [result.file, result]));
+  const pending = pendingSources(run, covered);
+  run.unfinished ||= run.shards.length !== run.reports.length || pending.length > 0;
+  const files = new Map(Object.entries(previous));
+  if (run.full && !run.unfinished) files.clear();
+  covered.forEach((result) => update(files, result));
+  for (const file of pending) files.set(file, files.get(file) ?? "pending");
+  return Object.fromEntries([...files].filter(([file]) => file === ADDITIONAL || run.current.has(file)));
+};
+
+const count = (items: Items): number => {
+  if (items === "pending") return 1;
+  return typeof items === "number" ? items : items.length;
+};
 
 const packed = (state: State): string => JSON.stringify({ gzip: gzipSync(JSON.stringify(state)).toString("base64") });
 
@@ -84,7 +125,12 @@ const embedded = (state: State): string => {
   const compressed = packed(state);
   if (compressed.length < 40_000) return compressed;
   const counts = packed(Object.fromEntries(Object.entries(state).map(([file, items]) => [file, count(items)])));
-  return counts.length < 40_000 ? counts : JSON.stringify({ "Additional files pending a full run": Object.keys(state).length });
+  return counts.length < 40_000 ? counts : JSON.stringify({ [ADDITIONAL]: Object.keys(state).length });
+};
+
+const itemsOf = (file: string, items: unknown): Items => {
+  if (typeof items === "number" || items === "pending") return items;
+  return list(items).map((item) => finding(file, item));
 };
 
 export const stateOf = (body: string): State => {
@@ -92,7 +138,7 @@ export const stateOf = (body: string): State => {
   if (json === undefined) throw new TypeError("Mutation issue has no saved state.");
   const data = record(JSON.parse(json));
   const entries = typeof data.gzip === "string" ? record(JSON.parse(gunzipSync(Buffer.from(data.gzip, "base64")).toString())) : data;
-  return Object.fromEntries(Object.entries(entries).map(([file, items]) => [file, typeof items === "number" ? items : list(items).map((item) => finding(file, item))]));
+  return Object.fromEntries(Object.entries(entries).map(([file, items]) => [file, itemsOf(file, items)]));
 };
 
 const code = (value: string): string => `\`${value.replaceAll(/\s+/gu, " ").replaceAll("`", "ˋ").slice(0, 160)}\``;
@@ -103,7 +149,8 @@ const details = ({ line, status, mutatorName, replacement }: Finding): string =>
 function* sections(state: State): Generator<string> {
   for (const [file, items] of Object.entries(state)) {
     yield `\n### ${code(file)} (${count(items)})\n\n`;
-    if (typeof items === "number") yield "See the shard report for details.\n";
+    if (items === "pending") yield "Pending a completed shard.\n";
+    else if (typeof items === "number") yield "See the shard report for details.\n";
     else yield* items.map(details);
   }
 }
@@ -135,12 +182,31 @@ const publish = (issue: string, body: string): void => {
 const readRun = (): Run => {
   const reports = globSync("reports/*.json", { cwd: LEARNED }).map((file) => readFileSync(`${LEARNED}/${file}`, "utf8"));
   const { MUTATION_SHARDS, MUTATION_PLAN, MUTATION_FULL } = process.env;
-  const missing = MUTATION_PLAN === "failure" || (MUTATION_SHARDS !== undefined && reports.length !== list(JSON.parse(MUTATION_SHARDS)).length);
-  return { full: MUTATION_FULL === "true", reports, unfinished: missing || globSync("unfinished/*", { cwd: LEARNED }).length > 0 };
+  const shards = MUTATION_PLAN === "failure" ? [] : stringList(String(MUTATION_SHARDS));
+  const unfinished = globSync("unfinished/*", { cwd: LEARNED }).length > 0;
+  return { full: MUTATION_FULL === "true", reports, shards, current: new Set(mutatedSources()), plan: MUTATION_PLAN, unfinished };
+};
+
+interface Cache {
+  open: string[];
+  ref: string | undefined;
+  sha: string | undefined;
+}
+
+export const progressFor = (run: Run, { open, ref, sha }: Cache) => {
+  const previous = Object.fromEntries(open.map((file) => [file, 1]));
+  const state = mergeReports(previous, run);
+  const complete = ref === "refs/heads/main" && run.plan === "success" && !run.unfinished;
+  return { sources: Object.keys(state), verified: complete ? sha : undefined };
 };
 
 const main = (): void => {
   const run = readRun();
+  if (process.argv[2] === "remember") {
+    const { sources, verified } = progressFor(run, { open: openSources(), ref: process.env.GITHUB_REF, sha: process.env.GITHUB_SHA });
+    saveProgress(sources, verified);
+    return;
+  }
   const issue = openIssue();
   const previous = issue === "" ? {} : stateOf(gh("issue", "view", issue, "--json", "body", "--jq", ".body"));
   const state = mergeReports(previous, run);

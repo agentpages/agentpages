@@ -76,7 +76,7 @@ const distribute = (groups: Shard[], count: number): Shard[] => {
 
 const totalMs = (groups: Shard[]): number => groups.reduce((sum, { ms }) => sum + ms, 0);
 
-/** Keep a package together until it needs several shards. When all slots are taken, balance the package groups by cost. */
+/** Keep a package together until it needs several shards. When packages compete for slots, balance individual sources by cost. */
 export const shardsOf = (scope: Scope, { chosen, outcomes, runs }: { chosen: string[]; outcomes: Outcome[]; runs: Run[] }): Shard[] => {
   const known = bySource(outcomes);
   const ratio = wallPerMs(runs);
@@ -87,8 +87,8 @@ export const shardsOf = (scope: Scope, { chosen, outcomes, runs }: { chosen: str
     packages.set(name, [...(packages.get(name) ?? []), { sources: [source], ms }]);
   }
   const groups = [...packages.values()];
-  const total = totalMs(groups.flat());
-  const target = Math.max(SHARD_WALL_MS, total / MAX_SHARDS);
+  const sources = groups.flat();
+  const target = Math.max(SHARD_WALL_MS, totalMs(sources) / MAX_SHARDS);
   const batches = groups.flatMap((group) => distribute(group, Math.ceil(totalMs(group) / target)));
-  return distribute(batches, Math.min(MAX_SHARDS, Math.ceil(total / SHARD_WALL_MS)));
+  return batches.length < MAX_SHARDS ? batches : distribute(sources, MAX_SHARDS);
 };

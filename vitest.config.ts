@@ -1,19 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { defineConfig } from "vitest/config";
+import { stringList } from "./scripts/shared.ts";
 import { DRY_RUN, entries, isDom, SCREEN } from "./scripts/mutation/sources.ts";
 
-const selected = (file: string): string[] => {
-  const value: unknown = JSON.parse(readFileSync(file, "utf8"));
-  if (!Array.isArray(value) || !value.every((item): item is string => typeof item === "string")) throw new Error(`Invalid test list: ${file}`);
-  return value;
-};
-
-const selection = process.env.MUTATION_TEST_FILES;
-const files = selection === undefined ? undefined : selected(selection);
+const selection = process.env.TEST_FILES;
+const files = selection === undefined ? undefined : stringList(readFileSync(selection, "utf8"));
 const domTests = "tests/dom/**/*.test.ts";
 const noCoverageProbe = ["tests/mutation-deadline.test.ts"];
-const node = files?.length === 0 ? noCoverageProbe : files?.filter((file) => !isDom(file));
+const node = process.env.MUTATION_RUN !== undefined && files?.length === 0 ? noCoverageProbe : files?.filter((file) => !isDom(file));
 const dom = files?.filter(isDom) ?? [domTests];
 
 export default defineConfig({

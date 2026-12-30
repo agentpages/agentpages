@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { failOn, trackedFiles } from "../shared.ts";
-import { FOLDER, LEARNED, learning, learnRun, leaveUnfinished, remembered, TESTS, testedIn } from "./memory.ts";
+import { FOLDER, LEARNED, learning, learnRun, leaveUnfinished, openSources, remembered, TESTS, testedIn } from "./memory.ts";
 import { testsReaching } from "./reach.ts";
 import { scopeSince, sourcesIn, writeScope } from "./scope.ts";
 import { mutatedSources } from "./sources.ts";
@@ -14,7 +14,7 @@ const isChanged = wanted.includes("changed");
 const scope = scopeSince(isChanged ? "origin/main" : (process.env.MUTATION_BASE ?? ""));
 
 const chosen = (): string[] => {
-  if (isChanged) return sourcesIn(scope, remembered());
+  if (isChanged) return sourcesIn(scope, { outcomes: remembered(), open: openSources() });
   if (wanted.length === 0) return mutatedSources();
   const files = new Set(trackedFiles(...wanted));
   return mutatedSources().filter((source) => files.has(source));
@@ -33,7 +33,7 @@ const COMMIT = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).
 const selection = path.join(FOLDER, "test-files.json");
 const reports = path.join(LEARNED, "reports");
 
-const env = { ...process.env, MUTATION_TEST_FILES: selection, VITEST_MAX_WORKERS: "4", MUTATION_RUN: RUN, MUTATION_COMMIT: COMMIT, MUTATION_TESTS: TESTS, ...deadline() };
+const env = { ...process.env, TEST_FILES: selection, VITEST_MAX_WORKERS: "4", MUTATION_RUN: RUN, MUTATION_COMMIT: COMMIT, MUTATION_TESTS: TESTS, ...deadline() };
 
 /** Many mutants make a test wait for what never comes, which takes time but no processor: a machine of CI, with four, has work for eight. */
 const CONCURRENCY = process.env.CI === undefined ? "4" : "8";

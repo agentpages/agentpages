@@ -1,9 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { trackedFiles } from "../shared.ts";
-import { FOLDER, type Outcome } from "./memory.ts";
+import { changedFiles, gitLines, trackedFiles, untracked } from "../shared.ts";
+import { FOLDER, isPassed, type Outcome } from "./memory.ts";
 import { fileOf } from "./order.ts";
 import { mutatedSources } from "./sources.ts";
 
@@ -23,15 +22,6 @@ const WHOLE_FILE: Lines = [1, Number.MAX_SAFE_INTEGER];
 
 const SCOPE = path.join(FOLDER, "scope.json");
 
-const git = (...args: string[]): string[] =>
-  execFileSync("git", args, { encoding: "utf8" })
-    .split("\n")
-    .filter((line) => line !== "");
-
-const untracked = (): string[] => git("ls-files", "--others", "--exclude-standard");
-
-const changedFiles = (base: string): string[] => [...git("diff", "--name-only", "--no-renames", "--merge-base", base), ...untracked()];
-
 const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/u;
 
 /** The lines a hunk wrote. One that only took lines away marks the lines on both sides of where they were. */
@@ -44,7 +34,7 @@ const linesOf = (hunk: RegExpExecArray): Lines => {
 const changedLines = (base: string, source: string): Lines[] =>
   untracked().includes(source)
     ? [WHOLE_FILE]
-    : git("diff", "--unified=0", "--no-renames", "--merge-base", base, "--", source).flatMap((line) => {
+    : gitLines("diff", "--unified=0", "--no-renames", "--merge-base", base, "--", source).flatMap((line) => {
         const hunk = HUNK.exec(line);
         return hunk === null ? [] : [linesOf(hunk)];
       });
@@ -87,24 +77,25 @@ const touchedTests = (changed: Set<string>): { tests: string[]; everywhere: bool
 /** What a run since a base tests. Without a base it tests every mutant. */
 export const scopeSince = (base: string): Scope => {
   if (base === "") return { since: false };
-  const changed = new Set(changedFiles(base));
+  const changed = new Set(changedFiles(base, true));
   const { tests, everywhere } = touchedTests(changed);
   if (everywhere) return { since: false };
   const sources = mutatedSources().filter((source) => changed.has(source));
   return { since: true, lines: Object.fromEntries(sources.map((source) => [source, changedLines(base, source)])), tests };
 };
 
-const noticedByTouched = (scope: Scope & { since: true }, outcome: Outcome): boolean =>
-  outcome.noticedBy !== undefined && scope.tests.includes(fileOf(outcome.noticedBy));
+const needsTest = (tests: string[], outcome: Outcome): boolean =>
+  outcome.noticedBy === undefined ? !isPassed(outcome) : tests.includes(fileOf(outcome.noticedBy));
 
-/**
- * The sources with a mutant to test: those with changed lines, and those with a mutant that a changed test noticed before.
- * A mutant that no run remembers was proved by no test a branch can change; the weekly run on main tests it.
- */
-export const sourcesIn = (scope: Scope, outcomes: Outcome[]): string[] => {
+/** A changed test can catch an open mutant even if it never covered that source before. */
+export const sourcesIn = (scope: Scope, { outcomes, open }: { outcomes: Outcome[]; open: string[] }): string[] => {
   if (!scope.since) return mutatedSources();
-  const touched = new Set(outcomes.filter((outcome) => noticedByTouched(scope, outcome)).map(({ source }) => source));
-  return mutatedSources().filter((source) => source in scope.lines || touched.has(source));
+  const touched = new Set(Object.keys(scope.lines));
+  if (scope.tests.length > 0) {
+    for (const source of open) touched.add(source);
+    for (const { source } of outcomes.filter((outcome) => needsTest(scope.tests, outcome))) touched.add(source);
+  }
+  return mutatedSources().filter((source) => touched.has(source));
 };
 
 /** Whether a mutant spanning these lines is on a line the scope tests again. */

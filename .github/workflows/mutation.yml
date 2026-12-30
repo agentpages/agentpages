@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mutation-${{ github.ref }}
+  group: mutation-${{ github.event_name == 'schedule' && 'weekly' || github.ref }}
   cancel-in-progress: false
 jobs:
   plan:
@@ -40,8 +40,14 @@ jobs:
         run: |
           base=""
           if [ "$GITHUB_EVENT_NAME" = push ]; then
-            base="$BEFORE"
-            if [[ -z "$base" || "$base" = 0000000000000000000000000000000000000000 ]]; then base=HEAD^1; fi
+            verified=reports/mutation/known/verified.txt
+            if [[ -f "$verified" ]] && git merge-base --is-ancestor "$(cat "$verified")" HEAD; then
+              base=$(cat "$verified")
+            elif [[ -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]]; then
+              base=HEAD^1
+            else
+              base="$BEFORE"
+            fi
           elif [ -n "$INPUT_BASE" ]; then
             base=$(git rev-parse --verify --end-of-options "$INPUT_BASE^{commit}")
           elif [ "$GITHUB_REF" != refs/heads/main ]; then
@@ -80,10 +86,14 @@ jobs:
           overwrite: true
           retention-days: 14
   remember:
-    if: ${{ !cancelled() && needs.plan.outputs.has_shards == 'true' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.has_shards == 'true' || github.ref == 'refs/heads/main') }}
     needs: [plan, mutation]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - *restore
       - &download
         uses: actions/download-artifact@v4
@@ -93,15 +103,20 @@ jobs:
           merge-multiple: true
           path: reports/mutation/learned
       - run: |
-          mkdir -p reports/mutation/known
+          mkdir -p reports/mutation/known reports/mutation/learned
           cd reports/mutation/learned
           find . -type f \( -path './packages/*.jsonl' -o -path './runs/*.jsonl' \) -exec cp --parents -t ../known/ {} +
+      - run: node scripts/mutation/report.ts remember
+        env:
+          MUTATION_FULL: ${{ needs.plan.outputs.base == '' }}
+          MUTATION_SHARDS: ${{ needs.plan.outputs.shards }}
+          MUTATION_PLAN: ${{ needs.plan.result }}
       - uses: actions/cache/save@v4
         with:
           path: reports/mutation/known
           key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
   report:
-    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule') }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     needs: [plan, mutation]
     runs-on: ubuntu-latest
     permissions:
@@ -109,7 +124,9 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/install
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - *download
       - run: node scripts/mutation/report.ts
         env:

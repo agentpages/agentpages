@@ -1,10 +1,10 @@
-import { remembered, rememberedRuns } from "./memory.ts";
+import { openSources, remembered, rememberedRuns } from "./memory.ts";
 import { scopeSince, sourcesIn } from "./scope.ts";
 import { shardsOf } from "./shards.ts";
 
 const scope = scopeSince(process.env.MUTATION_BASE ?? "");
 const outcomes = remembered();
-const chosen = sourcesIn(scope, outcomes);
+const chosen = sourcesIn(scope, { outcomes, open: openSources() });
 
 const plan = (): string[] => {
   const shards = shardsOf(scope, { chosen, outcomes, runs: rememberedRuns() });
