@@ -16,7 +16,7 @@ const WALL_PER_MS = 0.45;
 
 const LARGE_RUN_MS = 20 * 60_000;
 
-/** GitHub runs 20 jobs of the account at once. Past that, shards wait for each other; quick, browser and a second run keep the rest. */
+/** GitHub runs 20 jobs of the account at once. Past that, shards wait for each other; other workflows use the rest. */
 export const MAX_SHARDS = 16;
 
 /** The mean of a full run on main in December 2026, for a source that no run has measured. */
@@ -64,17 +64,31 @@ const bySource = (outcomes: Outcome[]): Map<string, Outcome[]> => {
   return sources;
 };
 
-/** Shares the chosen sources out over as few shards as take about SHARD_WALL_MS each, the costliest first, each to the shard with the least so far. A shard's `ms` is its expected time on the clock. */
+const distribute = (groups: Shard[], count: number): Shard[] => {
+  const shards = Array.from({ length: Math.min(groups.length, count) }, (): Shard => ({ ms: 0, sources: [] }));
+  for (const group of groups.toSorted((a, b) => b.ms - a.ms)) {
+    const shard = lightest(shards);
+    shard.ms += group.ms;
+    shard.sources.push(...group.sources);
+  }
+  return shards;
+};
+
+const totalMs = (groups: Shard[]): number => groups.reduce((sum, { ms }) => sum + ms, 0);
+
+/** Keep a package together until it needs several shards. When all slots are taken, balance the package groups by cost. */
 export const shardsOf = (scope: Scope, { chosen, outcomes, runs }: { chosen: string[]; outcomes: Outcome[]; runs: Run[] }): Shard[] => {
   const known = bySource(outcomes);
   const ratio = wallPerMs(runs);
-  const costs = chosen.map((source) => ({ source, ms: ratio * costOf(scope, { source, its: known.get(source) ?? [] }) })).toSorted((a, b) => b.ms - a.ms);
-  const total = costs.reduce((sum, { ms }) => sum + ms, 0);
-  const shards = Array.from({ length: Math.min(MAX_SHARDS, costs.length, Math.ceil(total / SHARD_WALL_MS)) }, (): Shard => ({ ms: 0, sources: [] }));
-  costs.forEach(({ source, ms }) => {
-    const shard = lightest(shards);
-    shard.ms += ms;
-    shard.sources.push(source);
-  });
-  return shards;
+  const packages = new Map<string, Shard[]>();
+  for (const source of chosen) {
+    const name = source.split("/")[1] ?? source;
+    const ms = ratio * costOf(scope, { source, its: known.get(source) ?? [] });
+    packages.set(name, [...(packages.get(name) ?? []), { sources: [source], ms }]);
+  }
+  const groups = [...packages.values()];
+  const total = totalMs(groups.flat());
+  const target = Math.max(SHARD_WALL_MS, total / MAX_SHARDS);
+  const batches = groups.flatMap((group) => distribute(group, Math.ceil(totalMs(group) / target)));
+  return distribute(batches, Math.min(MAX_SHARDS, Math.ceil(total / SHARD_WALL_MS)));
 };

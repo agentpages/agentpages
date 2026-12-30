@@ -27,3 +27,21 @@ test("sources expected to have no mutant to test still spread over the shards by
   const shards = shardsOf(sinceBase({}), { chosen: sources, outcomes: [], runs: [] });
   expect(Math.max(...shards.map(({ sources: its }) => its.length))).toBe(Math.ceil(sources.length / shards.length));
 });
+
+const planFor = (chosen: string[], ms: number): string[][] => {
+  const outcomes = chosen.map((source) => ({ source, ms, mutant: "one" }));
+  return shardsOf({ since: false }, { chosen, outcomes, runs: [] }).map(({ sources }) => sources);
+};
+
+test("a shard keeps the files of a small package together when a second package has the same cost", () => {
+  const one = ["packages/a/src/a.ts", "packages/a/src/b.ts"];
+  const two = ["packages/b/src/a.ts", "packages/b/src/b.ts"];
+  expect(planFor([...one, ...two], 900_000)).toStrictEqual([one, two]);
+});
+
+test("a large package splits across shards within the job limit", () => {
+  const files = Array.from({ length: MAX_SHARDS * 2 }, (_, index) => `packages/large/src/${index}.ts`);
+  const shards = planFor(files, 3_000_000);
+  expect(shards).toHaveLength(MAX_SHARDS);
+  expect(shards.flat().toSorted()).toStrictEqual(files.toSorted());
+});

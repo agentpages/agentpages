@@ -37,13 +37,13 @@ A fact is written once, next to what it describes. Link to it; do not restate it
 
 ## Tests
 
-A test states a requirement from the spec or a feature from [spec/features.md](spec/features.md), starts its title with the tag (`[STATE-3]`), and checks it through a package's public API. [spec/untested.txt](spec/untested.txt) lists the requirements no test covers yet, and [spec/untagged.txt](spec/untagged.txt) the files whose tests go with the document editor that is being replaced. It must fail when the behavior breaks and survive a rewrite of the internals. No tests of private functions, no mocks of our own packages, no assertions that restate the implementation.
+A test states a requirement from the spec or a feature from [spec/features.md](spec/features.md), starts its title with the tag (`[STATE-3]`), and checks it through a package's public API. [spec/untested.txt](spec/untested.txt) lists the requirements no test covers yet, and [spec/untagged.txt](spec/untagged.txt) the files that test the old document editor or the mutation tools. It must fail when the behavior breaks and survive a rewrite of the internals. No tests of private functions, no mocks of our own packages, no assertions that restate the implementation.
 
 - **Conformance tests** check one implementation against the spec. They are written once and run against every adapter.
 - **End-to-end tests** live in `tests/` and run the whole system in one process with in-memory adapters: an agent publishes over MCP, a page loads in a host, viewers write, the agent reads it back. No network, no external services.
 - **Browser tests** live in `browser/` and run the built command in Chromium, for what no test in Node can show. Install it once with `pnpm exec playwright install chromium`.
 - **Tests of speed** count work, such as what is read or the steps taken. Only browser tests read a clock.
-- **Mutation testing** changes the code and reruns the tests. Every change must make a test fail. A pull request tests every change on a line it adds or alters, and every change noticed before by a test file that it alters or deletes, or whose imports it alters. Any other change keeps the outcome of an earlier run while the test that noticed it still covers it. A weekly run on `main` tests every change again. While you work, run `pnpm test:mutation <file>` for every change in a file, or `pnpm test:mutation changed` for what your branch changed.
+- **Mutation testing** changes the code and reruns the tests. The required score is 100%. After each push to `main`, [Mutation](.github/workflows/mutation.yml) tests mutants on changed lines and those caught before by a test that changed, was deleted or imports a changed helper. Each shard runs only tests whose static imports or setup files [reach](scripts/mutation/reach.ts) its sources. Every Monday it tests all mutants again. While you work, run `pnpm test:mutation <file>` for one file or `pnpm test:mutation changed` for your branch.
 
 ## Rules and their enforcers
 
@@ -63,20 +63,21 @@ A test states a requirement from the spec or a feature from [spec/features.md](s
 | Tests set no time limit of their own | `pnpm lint:source` |
 | Behavior | `pnpm test` |
 | Behavior that only a browser shows | CI, `pnpm test:browser` |
-| Tests detect every code change | `pnpm test:mutation` |
+| Tests detect every code change | Mutation after merge and weekly, `pnpm test:mutation` |
+| Survivors, uncovered mutants, errors and unfinished runs stay visible | Mutation fails and updates the issue “Mutation survivors on main” |
 | Spec and code agree on version and features | `pnpm test` |
 | Every spec requirement has a test or is listed as untested, and every test starts with a known tag | `pnpm lint:spec` |
 | A feature is marked built exactly when a test names it | `pnpm lint:spec` |
 | Public API changes show up in the diff | `pnpm lint:api`, updated with `pnpm api:update` |
 | The MCP Apps text the spec builds on is unchanged | weekly CI, `pnpm check:upstream` |
-| Changes reach `main` only by pull request with CI passing | branch rules |
+| Changes reach `main` only by pull request with CI passing | branch rules require `check` and `pr-description` |
 | Markdown lives in an allowed place, links resolve | `pnpm lint:docs` |
 | Packages resolve for every consumer | `pnpm lint:packages` |
 | Bundle budgets | `pnpm size` |
 | Pull request description within 250 words | CI |
 | Design rules 1 to 7 | review |
 
-`pnpm check:quick` builds, then runs all of them at the same time except `test:mutation`, `test:browser` and `check:upstream`. `pnpm check` adds `test:mutation changed`. CI runs the same commands and `test:browser`, with mutation testing split into shards that take equally long. A push to `main` tests no change again: it keeps what its pull request learned. A shard that runs out of time stops, remembers what it decided and fails; the next run keeps every outcome whose source and tests are as they were, and goes on from there. To run all of it for a pushed branch that has no pull request yet, start it by hand: `gh workflow run CI --ref <branch>`.
+`pnpm check:quick` builds, then runs the lints, type checks, tests and size checks together. `pnpm check` adds `test:mutation changed`. On pull requests and pushes to `main`, [CI](.github/workflows/ci.yml) splits the quick checks across jobs and runs browser tests with speed tests on their own runner. Mutation groups sources by package and remembers outcomes so a shard that runs out of time can resume. A clean run closes the issue once every tracked file is clear. To run either workflow on a pushed branch, use `gh workflow run CI --ref <branch>` or `gh workflow run Mutation --ref <branch>`.
 
 ## Roles
 
