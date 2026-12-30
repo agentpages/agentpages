@@ -107,7 +107,9 @@ export const mergeReports = (previous: State, run: Run): State => {
   run.unfinished ||= run.shards.length !== run.reports.length || pending.length > 0;
   const files = new Map(Object.entries(previous));
   if (run.full && !run.unfinished) files.clear();
-  covered.forEach((result) => update(files, result));
+  covered.forEach((result) => {
+    update(files, result);
+  });
   for (const file of pending) files.set(file, files.get(file) ?? "pending");
   return Object.fromEntries([...files].filter(([file]) => file === ADDITIONAL || run.current.has(file)));
 };

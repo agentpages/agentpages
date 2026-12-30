@@ -10,17 +10,19 @@ const GLOBAL = new Set([
 ]);
 
 const affectsPackages = (file: string): boolean => /^(?:packages\/|tsconfig[^/]*\.json$|tsdown[^/]*\.ts$)/u.test(file);
-const isSpeed = (file: string): boolean => /-speed\.spec\.ts$/u.test(file);
+const isSpeed = (file: string): boolean => file.endsWith("-speed.spec.ts");
+
+const packageTargets = (file: string, folder: string): string[] => [
+  ...(file === `${folder}README.md` ? ["tests/readme.test.ts"] : []),
+  ...(!file.endsWith(".ts") || file === `${folder}tsdown.config.ts` ? [`${folder}src/index.ts`] : []),
+];
 
 const targetsOf = (file: string): string[] => {
   if (file.startsWith("spec/")) return ["tests/support/spec.ts"];
   if (!/^(?:packages|scripts|tests)\//u.test(file)) return [];
   const targets = existsSync(file) ? [file] : [];
   const folder = /^packages\/[^/]+\//u.exec(file)?.[0];
-  if (folder === undefined) return targets;
-  if (file === `${folder}README.md`) targets.push("tests/readme.test.ts");
-  if (!file.endsWith(".ts") || file === `${folder}tsdown.config.ts`) targets.push(`${folder}src/index.ts`);
-  return targets;
+  return folder === undefined ? targets : [...targets, ...packageTargets(file, folder)];
 };
 
 const affectedTests = (changed: string[]): string[] => {
