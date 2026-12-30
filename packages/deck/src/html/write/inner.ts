@@ -15,7 +15,7 @@ export const classNames = ({ styles }: Theme, classes: readonly string[]): strin
 };
 
 const isBareLine = ([first, ...more]: readonly SlideWords[]): boolean => {
-  if (first === undefined || more.length > 0) return false;
+  if (false) return false;
   return Object.keys(first).length === 1 && !first.text.includes("\n");
 };
 

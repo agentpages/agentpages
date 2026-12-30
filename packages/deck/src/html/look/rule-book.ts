@@ -31,9 +31,9 @@ const keyOf = (rule: SheetRule): string => {
 
 const keysOf = (node: TagNode): string[] => [`id ${node.attributes.get("id")?.value ?? ""}`, ...node.classes.map((name) => `class ${name}`), `tag ${node.tag.toLowerCase()}`, "any"];
 
-const defines = (one: SheetRule, other: SheetRule): boolean => {
-  const [plain, wanted] = [plainOf(one.selector), plainOf(other.selector)];
-  return plain !== undefined && plain.is === wanted?.is && plain.name === wanted.name;
+const defines = (own: SheetRule, ofTheme: SheetRule): boolean => {
+  const plain = plainOf(own.selector);
+  return plain !== undefined && keyOf(ofTheme) === `${plain.is} ${plain.name}`;
 };
 
 /** What a rule says, as it reaches an element. */

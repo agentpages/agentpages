@@ -91,3 +91,39 @@ css_form line 1, column 21, <style>: This is not CSS near "olor:red}}": "{" is e
 ---
 <style>p{background:url(file:dusk) center}</style><section><p>x</p></section>
 style_value line 1, column 10, p: background: A picture behind something is url(file:<id>) with the size cover, contain or 100%. For another size, place an <img>
+---
+<section><p id="a b">x</p></section>
+attribute_value line 1, column 13, <p id="a b">: id is "a b", and takes 1 to 128 letters, digits, _ and -
+---
+<section><p id="a">x</p><p id="b">y</p><line from="a.right" to="c"></section>
+target_none line 1, column 61, <line>: No element has the id "c". There are: a, b
+---
+<section><p id="a">x</p><line from="a.right" to="c"></section>
+target_none line 1, column 46, <line>: No element has the id "c". There are: a
+---
+<section><ul><li>a<ul style="padding-left:8px"><li>b</li></ul></li></ul></section>
+style_value line 1, column 30, <ul>: padding-left on <ul> is not kept: an item of a list holds words and their look. Set row-gap for the space between items, or use list-style: none on the list for items that are boxes
+---
+<section><li>a<ul style="padding-left:8px"><li>b</li></ul></li></section>
+style_value line 1, column 26, <ul>: padding-left on <ul> is not kept: an item of a list holds words and their look. Set row-gap for the space between items, or use list-style: none on the list for items that are boxes
+---
+<section><p style="width:calc(10% * 10%)">x</p></section>
+style_value line 1, column 20, <p>: width: A length is multiplied only by a number
+---
+<style>tr{color:shiny}</style><section><table><tr><td>a</td></tr></table></section>
+style_value line 1, column 11, tr: color is "shiny", and takes a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
+---
+<section><table><tr>a<td>b</td></tr></table></section>
+tag_unknown line 1, column 21, <tr>: A <tr> holds cells, and here are words. Write <tr> with <th> and <td>, and other words over or under the table
+---
+<section><table><tr><td colspan="x">b</td></tr></table></section>
+attribute_value line 1, column 25, <td>: colspan is "x", and takes a whole number from 1 to 99
+---
+<section><p style="display:contents">x</p></section>
+style_value line 1, column 20, <p>: display is "contents", and takes block, flex, grid
+---
+<section><p style="display:table">x</p></section>
+style_value line 1, column 20, <p>: display is "table", and takes block, flex, grid
+---
+<section><p id="i0">x</p><p id="i1">x</p><p id="i2">x</p><p id="i3">x</p><p id="i4">x</p><p id="i5">x</p><p id="i6">x</p><p id="i7">x</p><p id="i8">x</p><p id="i9">x</p><p id="i10">x</p><p id="i11">x</p><p id="i12">x</p><p id="i13">x</p><p id="i14">x</p><p id="i15">x</p><p id="i16">x</p><p id="i17">x</p><p id="i18">x</p><p id="i19">x</p><p id="i20">x</p><p id="i21">x</p><p id="i22">x</p><p id="i23">x</p><p id="i24">x</p><p id="i25">x</p><p id="i26">x</p><p id="i27">x</p><p id="i28">x</p><p id="i29">x</p><p id="i30">x</p><line from="i0.right" to="z"></section>
+target_none line 1, column 549, <line>: No element has the id "z". There are: i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10, i11, i12, i13, i14, i15, i16, i17, i18, i19, i20, i21, i22, i23, i24, i25, i26, i27, i28, i29
