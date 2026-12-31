@@ -4,7 +4,7 @@ import type { SlideElement } from "../elements/elements.js";
 import { type ReadIn, readInto } from "./html.js";
 import { slidesOf } from "./fills.js";
 import { addSection } from "./sections.js";
-import { addSlides, newSlides, withWords } from "./slides.js";
+import { addSlides, type NewSlide, newSlides, withWords } from "./slides.js";
 import { thingOf } from "../elements/thing.js";
 import { inField, refusedFor } from "./refused.js";
 import { type Bench, spotIn } from "./targets.js";
@@ -26,19 +26,19 @@ export const elementsFrom = ({ draft }: Pick<Bench, "draft">, html: { html: stri
     return { elements, notes, contents, unnamed };
   });
 
-/** Reads HTML as slides. */
-export const slidesFrom = ({ draft }: Pick<Bench, "draft">, html: { html: string; replaced?: ReadonlySet<string>; kept?: string }): ReadIn =>
+/** Reads HTML as slides, of which there is at least one. */
+export const slidesFrom = ({ draft }: Pick<Bench, "draft">, html: { html: string; replaced?: ReadonlySet<string>; kept?: string }): [NewSlide, ...NewSlide[]] =>
   inField("content.html", () => {
-    const read = readInto(draft, { ...html, as: "slides" });
-    if (read.slides.length === 0) throw refusedFor("op_form", "It has no slide. Put each slide in a <section>.");
-    return read;
+    const [first, ...more] = newSlides(readInto(draft, { ...html, as: "slides" }));
+    if (first === undefined) throw refusedFor("op_form", "It has no slide. Put each slide in a <section>.");
+    return [first, ...more];
   });
 
 /** Adds slides or a section, which go into the outline. */
 const insertInOutline = (bench: Bench, { content, at }: { content: Added; at: ThingTarget }): void => {
   const { draft } = bench;
   if ("section" in content) addSection(bench, { section: content.section, at });
-  else addSlides(draft, { slides: "slides" in content ? slidesOf(draft, content.slides) : newSlides(slidesFrom(bench, content)), at });
+  else addSlides(draft, { slides: "slides" in content ? slidesOf(draft, content.slides) : slidesFrom(bench, content), at });
 };
 
 export const insert = (bench: Bench, { at: place, side, content }: { at: DeckPlace; side: DeckSide; content: DeckInserted }): void => {

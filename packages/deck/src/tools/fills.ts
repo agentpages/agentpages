@@ -30,8 +30,8 @@ const addStyles = (draft: Draft, layout: string): void => {
   draft.share(addingOps({ colors: {}, fonts: {}, kinds: {}, styles }));
 };
 
-const readFilled = (draft: Draft, { filled, names, kept }: { filled: Filled; names: ReadonlySet<string>; kept?: string }): NewSlide[] =>
-  newSlides(readInto(draft, { html: filled.html, as: "slides", names, say: (fault) => faultIn(filled, fault), ...(kept !== undefined && { kept }) }));
+const readFilled = (draft: Draft, { filled, names, kept }: { filled: Filled; names: ReadonlySet<string>; kept?: string | undefined }): NewSlide[] =>
+  newSlides(readInto(draft, { html: filled.html, as: "slides", names, say: (fault) => faultIn(filled, fault), kept }));
 
 /** A slide from a layout, and the names of what it got nothing for. */
 const madeFrom = (draft: Draft, one: DeckFill): { slides: NewSlide[]; left: string[] } => {
@@ -39,8 +39,8 @@ const madeFrom = (draft: Draft, one: DeckFill): { slides: NewSlide[]; left: stri
   mustHaveNames(layout, one);
   addStyles(draft, layout);
   const filled = fill(layout, { words: new Map(Object.entries(one.words ?? {})), notes: one.notes });
-  const kept = one.id === undefined ? {} : { kept: mustBeFree(draft, one.id) };
-  return { slides: readFilled(draft, { filled, names: new Set(namesIn(layout)), ...kept }), left: filled.left };
+  const kept = one.id === undefined ? undefined : mustBeFree(draft, one.id);
+  return { slides: readFilled(draft, { filled, names: new Set(namesIn(layout)), kept }), left: filled.left };
 };
 
 /** Makes slides from layouts. */

@@ -1,13 +1,6 @@
-import type { DeckOp } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { commitsAfter, type AgentDeck, elementOf, idsOn, newDeck, slideOf, slides } from "./support/deck-tools.ts";
+import { elementOf, idsOn, newDeck, slideOf, slides, writtenBy } from "./support/deck-tools.ts";
 import { PLAN, text } from "./support/deck-words.ts";
-
-/** The documents that the last edit wrote, each as its collection and its id. */
-const writtenBy = async (deck: AgentDeck, ...ops: DeckOp[]): Promise<string[]> => {
-  const { seq } = await deck.edit(...ops);
-  return (await commitsAfter(deck, seq - 1)).flatMap(({ changes }) => changes.map(({ collection, id }) => `${collection}/${id}`));
-};
 
 test("[DECK-100] an edit of some words writes their document and no other", async () => {
   const deck = await newDeck(PLAN);

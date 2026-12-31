@@ -1,6 +1,6 @@
 import { viewOf } from "./read.js";
 import { Refused } from "@agentpages/things";
-import { elementsIn, type Snapshot } from "./snapshot.js";
+import type { Snapshot } from "./snapshot.js";
 import type { Bench, Targeted } from "./targets.js";
 
 interface Guard {
@@ -9,12 +9,11 @@ interface Guard {
 }
 
 /** The hash of each thing that was there before the first op, by its id. */
-const hashesOf = (was: Snapshot, { kind, ids }: Targeted): Map<string, string> => {
-  const elements = elementsIn(was);
+const hashesOf = ({ slides }: Snapshot, { kind, ids }: Targeted): Map<string, string> => {
+  const elements = new Map([...slides.values()].flatMap(({ hashes }) => Array.from(hashes)));
   return new Map(
     ids.flatMap((id): [string, string][] => {
-      const slide = was.slides.get(kind === "slides" ? id : (elements.get(id)?.slide ?? ""));
-      const hash = kind === "slides" ? slide?.hash : slide?.hashes.get(id);
+      const hash = kind === "slides" ? slides.get(id)?.hash : elements.get(id);
       return hash === undefined ? [] : [[id, hash]];
     }),
   );
@@ -24,8 +23,9 @@ const asField = (hashes: readonly string[]): string => `ifHash: ${JSON.stringify
 
 /** Refuses to take away what the agent has not read as it is now. What an earlier op of the edit made needs no hash. */
 export const mustBeRead = ({ was }: Pick<Bench, "was">, { named, guard: { ifHash, force = false } }: { named: Targeted; guard: Guard }): void => {
+  if (force) return;
   const hashes = hashesOf(was, named);
-  if (force || hashes.size === 0) return;
+  if (hashes.size === 0) return;
   const [now, sent] = [[...hashes.values()], [ifHash ?? []].flat()];
   const current = [...hashes.keys()].map((id) => viewOf(was, { kind: named.kind === "slides" ? "slide" : "element", id })).join("\n");
   const again = `Look at what is there in \`current\`. If it may go, send ${asField(now)}, or force: true.`;

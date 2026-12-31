@@ -3,7 +3,7 @@ import type { ThingTarget } from "@agentpages/things";
 import { ELEMENT_KINDS } from "../elements/elements.js";
 import type { Draft } from "./draft.js";
 import { inField, refusedFor } from "./refused.js";
-import { elementsIn, type ElementOn, listedIn, type Snapshot } from "./snapshot.js";
+import { elementsIn, type ElementOn, listedIn, type OpenSlide, type Snapshot } from "./snapshot.js";
 
 /** An op at work: the deck as the ops before it leave it, and as it was before the first. */
 export interface Bench {
@@ -24,17 +24,16 @@ const MOST_LISTED = 30;
 
 const listed = (ids: readonly string[]): string => (ids.length === 0 ? "There are none" : `There are: ${ids.slice(0, MOST_LISTED).join(", ")}${ids.length > MOST_LISTED ? " and more" : ""}`);
 
-/** Refuses an id that is none of some. */
-const mustBeIn = (ids: readonly string[], { id, name }: { id: string; name: string }): void => {
-  if (!ids.includes(id)) throw refusedFor("target_none", `There is no ${name} ${JSON.stringify(id)} in the deck. ${listed(ids)}.`);
-};
-
-export const mustBeSlide = ({ slides }: Snapshot, id: string): void => {
-  mustBeIn([...slides.keys()], { id, name: "slide" });
+/** A slide that is there. */
+export const slideIn = ({ slides }: Snapshot, id: string): OpenSlide => {
+  const found = slides.get(id);
+  if (found !== undefined) return found;
+  throw refusedFor("target_none", `There is no slide ${JSON.stringify(id)} in the deck. ${listed([...slides.keys()])}.`);
 };
 
 const mustBeSection = ({ deck: { outline } }: Snapshot, id: string): void => {
-  mustBeIn(outline.filter((one) => one.kind === "section").map((one) => one.id), { id, name: "section" });
+  const ids = outline.filter((one) => one.kind === "section").map((one) => one.id);
+  if (!ids.includes(id)) throw refusedFor("target_none", `There is no section ${JSON.stringify(id)} in the deck. ${listed(ids)}.`);
 };
 
 /** An element that is there. */
@@ -63,7 +62,7 @@ export const namedIn = ({ draft }: Bench, target: DeckThings): Targeted =>
     const elements = elementsIn(now);
     for (const id of named.ids) {
       if (named.kind === "section") mustBeSection(now, id);
-      else if (named.kind === "slides") mustBeSlide(now, id);
+      else if (named.kind === "slides") slideIn(now, id);
       else foundIn(elements, id);
     }
     return named;
@@ -92,7 +91,7 @@ const isIn = ({ was, section }: { was: Snapshot; section: string | undefined }):
 /** The elements that have all that was asked for, as the deck was before the first op. Those that an op removed since are left out. */
 const matching = ({ draft, was }: Bench, { where: { kind, class: name, slide, section } }: DeckWhere): string[] => {
   if (kind !== undefined) mustBeKind(kind);
-  if (slide !== undefined) mustBeSlide(was, slide);
+  if (slide !== undefined) slideIn(was, slide);
   const [style, inSection, there] = [name === undefined ? undefined : styleNamed(was, name), isIn({ was, section }), elementsIn(draft.now)];
   return [...elementsIn(was)]
     .filter(([id, { slide: on }]) => there.has(id) && (slide ?? on) === on && inSection(on))
@@ -109,7 +108,7 @@ export const namedWhere = (bench: Bench, target: DeckWhere): Targeted =>
   });
 
 /** Whether a target is of slides or elements, by their ids. */
-export const isThings = (target: DeckSettable): target is DeckThings => ["section", "slide", "slides", "element", "elements"].some((name) => name in target);
+export const isOnSlides = (target: DeckSettable): target is Exclude<DeckThings, { section: string }> => ["slide", "slides", "element", "elements"].some((name) => name in target);
 
 const besideOrIn = (id: string, side: DeckSide): ThingTarget => (side === "before" || side === "after" ? { side, of: id } : { side, in: id });
 
@@ -124,7 +123,7 @@ export const spotIn = ({ draft: { now } }: Bench, { place, side }: { place: Deck
     return { kind: "slides", at: besideOrIn(place.section, side) };
   }
   if ("element" in place) return { kind: "elements", slide: foundIn(elementsIn(now), place.element).slide, at: besideOrIn(place.element, side) };
-  mustBeSlide(now, place.slide);
+  slideIn(now, place.slide);
   if (side === "before" || side === "after") return { kind: "slides", at: { side, of: place.slide } };
   return { kind: "elements", slide: place.slide, at: { side } };
 };

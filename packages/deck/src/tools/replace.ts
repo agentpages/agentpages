@@ -1,7 +1,7 @@
 import type { DeckOp } from "@agentpages/protocol";
 import type { SlideElement } from "../elements/elements.js";
 import { mustBeRead } from "./guard.js";
-import { addSlides, type NewSlide, newSlides, withWords } from "./slides.js";
+import { addSlides, type NewSlide, withWords } from "./slides.js";
 import { elementsFrom, type ReadElements, slidesFrom } from "./insert.js";
 import { renamed, rekeyed } from "./making.js";
 import { inField } from "./refused.js";
@@ -25,11 +25,10 @@ const replaceSlide = (bench: Bench, { id, html }: { id: string; html: string }):
   const { draft } = bench;
   const was = draft.slide(id);
   const gone = idsOf(was.slide.elements);
-  const [first, ...more] = newSlides(slidesFrom(bench, { html, kept: id, replaced: gone }));
-  if (first === undefined) return;
+  const [first, ...more] = slidesFrom(bench, { html, kept: id, replaced: gone });
   if (was.words.notes.length > 0 && first.words.notes.length === 0) draft.notices.add(`This dropped the notes of ${id}. To keep them, send them in an <aside> in its <section>.`);
   rewrite(bench, { made: first, gone });
-  if (more.length > 0) addSlides(draft, { slides: more, at: { side: "after", of: id } });
+  addSlides(draft, { slides: more, at: { side: "after", of: id } });
 };
 
 /** What was read, in which the first element of a kind that has no id of its own is the one that is replaced. */
@@ -49,9 +48,7 @@ const replaceElement = (bench: Bench, { id, html }: { id: string; html: string }
   const { slide, words } = draft.slide(on);
   const { elements: others, contents, notes } = keeping(element, elementsFrom(bench, { html, replaced: idsOf([element]) }));
   const now = { ...slide, elements: swapped(slide.elements, { id, others }) };
-  const replaced = idsOf([element]);
-  const left = { notes: words.notes, contents: new Map([...words.contents].filter(([held]) => !replaced.has(held))) };
-  rewrite(bench, { made: { id: on, slide: now, words: withWords(left, { contents, notes }) }, gone: replaced });
+  rewrite(bench, { made: { id: on, slide: now, words: withWords(words, { contents, notes }) }, gone: idsOf([element]) });
 };
 
 /** Writes a slide or an element anew from HTML. */

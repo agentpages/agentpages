@@ -11,8 +11,8 @@ import { rewriteWords } from "./written.js";
 
 type Values = Record<string, string | null>;
 
-/** The marks that say what a property says too. */
-const MARKS: Readonly<Record<string, string>> = { "font-weight": "bold", "font-style": "italic" };
+/** What of words says what a property says: the property, and a mark that says it too. */
+const SAID_AS: Readonly<Partial<Record<string, readonly string[]>>> = { "font-weight": ["font-weight", "bold"], "font-style": ["font-style", "italic"] };
 
 const given = (style: Values): Record<string, string> => Object.fromEntries(Object.entries(style).flatMap(([name, value]) => (value === null ? [] : [[name, value]])));
 
@@ -24,7 +24,7 @@ const mustBeOf = (style: Values, { what, takes }: { what: string; takes: (name: 
 
 const styleQuoted = (bench: Bench, { target, style }: { target: DeckQuote; style: Values }): void => {
   mustBeOf(style, { what: "words have", takes: (name) => WORD_LOOK.includes(name) });
-  const names = Object.keys(style).flatMap((name) => [name].concat(MARKS[name] ?? []));
+  const names = Object.keys(style).flatMap((name) => SAID_AS[name] ?? [name]);
   restyleWords(bench, {
     target,
     restyle: (run) => {

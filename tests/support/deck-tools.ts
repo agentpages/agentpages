@@ -67,6 +67,12 @@ export const elementOf = async ({ read }: AgentDeck, id: string): Promise<string
 export const commitsAfter = async ({ server }: AgentDeck, after: number): Promise<Commit[]> =>
   asResult(TOOL_SCHEMAS.state_commits.result, await called(server, ["state_commits", { pageId: PAGE, scope: "page", since: after }])).commits;
 
+/** The documents that the last edit wrote, each as its collection and its id. */
+export const writtenBy = async (deck: AgentDeck, ...ops: DeckOp[]): Promise<string[]> => {
+  const { seq } = await deck.edit(...ops);
+  return (await commitsAfter(deck, seq - 1)).flatMap(({ changes }) => changes.map(({ collection, id }) => `${collection}/${id}`));
+};
+
 /** The theme as CSS. */
 export const themeOf = ({ read }: AgentDeck): Promise<string> => read({ kind: "theme" });
 
