@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { changedFiles, gitLines, trackedFiles, untracked } from "../shared.ts";
 import { FOLDER, isPassed, type Outcome } from "./memory.ts";
@@ -48,7 +48,7 @@ const importsOf = (file: string): string[] =>
 const reachedFrom = (test: string): Set<string> => {
   const reached = new Set<string>();
   const visit = (file: string): void => {
-    if (reached.has(file) || !existsSync(file)) return;
+    if (reached.has(file) || statSync(file, { throwIfNoEntry: false })?.isFile() !== true) return;
     reached.add(file);
     importsOf(file).forEach(visit);
   };
