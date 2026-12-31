@@ -100,6 +100,40 @@ test("[DECK-52] what all slides of a deck have takes the place of a color or a f
   await expect(themeOf(deck)).resolves.toMatch(/section\{background:#101820; color:#f2ede1; font-family:Georgia, serif;/u);
 });
 
+const UNPAIRED_SLIDES: readonly [label: string, slide: Record<string, string>][] = [
+  ["a gradient ground with light text", { background: "linear-gradient(#101820, #000000)", color: "#ffffff" }],
+  ["a dark ground with no text color", { background: "#101820" }],
+];
+
+test.for(UNPAIRED_SLIDES)("[DECK-52] a starter adds both paper and ink when slides have %s", async ([, slide]) => {
+  const deck = await newDeck();
+  const { notices } = await deck.edit({ op: "set", target: THEME, attrs: { kinds: { slide } } }, fills({ layout: "title", id: "t", words: { title: "Hi" } }));
+  const placed = without(await slideOf(deck, "t"));
+
+  expect(notices).toContainEqual(saying(/did not have: paper #\w+; ink #\w+; accent/u));
+  expect(placed).toMatch(/<section [^>]*background:var\(--ink\)/u);
+  expect(placed).toContain('<h1 class="title" style="color:var(--paper)">Hi</h1>');
+});
+
+test("[DECK-52] a color token named like a starter font does not leak into font-family", async () => {
+  const deck = await newDeck();
+  await deck.edit({ op: "set", target: THEME, attrs: { colors: { body: "#222222", head: "#111111" } } }, fills({ layout: "title", id: "t", words: { title: "Hi" } }));
+  const theme = await themeOf(deck);
+
+  expect(theme).toContain("--body:#222222");
+  expect(theme).toContain("--head:#111111");
+  expect(theme).not.toContain("font-family:var(--head)");
+  expect(theme).not.toContain("font-family:var(--body)");
+});
+
+test("[DECK-52] a font token named like a starter color falls back to the literal color", async () => {
+  const deck = await newDeck();
+  await deck.edit({ op: "set", target: THEME, attrs: { fonts: { ink: "Georgia" } } }, fills({ layout: "title", id: "t", words: { title: "Hi" } }));
+
+  await expect(slideOf(deck, "t")).resolves.toMatch(/<section [^>]*background:#16262c/u);
+  await expect(themeOf(deck)).resolves.toContain("--ink:Georgia");
+});
+
 test("[DECK-5] [DECK-52] a starter leaves the slides of a deck as they are, and its words are seen on its ground", async () => {
   const deck = await newDeck(PILOT);
   await deck.edit(fills({ layout: "title", id: "t", words: { title: "Next year" } }));
