@@ -16,6 +16,8 @@ type SentKind = "items" | "rows";
 
 const MARKED: Readonly<Record<SentKind, string>> = { items: `<li>${MARK}</li>`, rows: `<tr><td>${MARK}</td></tr>` };
 
+const STRUCTURAL = /<(?:li|tr|td|th|thead|tbody|tfoot)[\s>]/iu;
+
 /** Whether some HTML is items of a list. */
 export const areItems = (html: string): boolean => /^\s*<li[\s>]/iu.test(html);
 
@@ -40,6 +42,7 @@ const only = (elements: readonly SlideElement[], id: string | undefined): SlideE
 
 /** Reads a slide that has only one element, or only its notes, with the HTML that was sent in its place. */
 const readBack = (draft: Draft, { id, elements, held, sent, as }: { id: string; elements: SlideElement[]; held: NewSlide["words"]; sent: string; as: SentKind | undefined }): NewSlide[] => {
+  if (as === undefined && STRUCTURAL.test(sent)) throw notInline(sent);
   const html = writeSlide({ slide: { ...draft.slide(id).slide, elements }, notes: held.notes }, { theme: draft.now.deck.theme, contents: held.contents });
   const filled = putAt(html, { mark: as === undefined ? MARK : MARKED[as], field: "content.html", sent });
   return newSlides(readInto(draft, { html: filled.html, as: "slides", kept: id, replaced: new Set(within(elements).map((one) => one.id)), say: (fault) => faultIn(filled, fault) }));

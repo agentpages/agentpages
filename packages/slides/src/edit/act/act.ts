@@ -29,4 +29,4 @@ export const setOp = (id: string, set: Record<string, unknown>): ThingOp => ({ o
 export const moveOp = (ids: readonly string[], at: ThingTarget): ThingOp => ({ op: "move", root: ELEMENTS, ids: [...ids], at });
 
 /** The ops that give elements the looks that a drag showed. */
-export const looksOps = (looks: ReadonlyMap<string, Style>): ThingOp[] => [...looks].map(([id, look]) => setOp(id, look));
+export const looksOps = (looks: ReadonlyMap<string, Style>): ThingOp[] => [...looks].filter(([, look]) => Object.keys(look).length > 0).map(([id, look]) => setOp(id, look));

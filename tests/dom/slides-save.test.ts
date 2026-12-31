@@ -57,6 +57,22 @@ test("[DECK-63] steps are taken back one by one and done again, until something 
   expect(savedBy(deck)).toBe(8);
 });
 
+test("[DECK-63] dragging back to the starting point keeps redo and makes no commit", async () => {
+  const deck = await editDeck(BOXES);
+  move(deck, { x: 100 });
+  use(deck, "Undo");
+  await deck.pass();
+  const before = savedBy(deck);
+  const start = { x: 300, y: 300 };
+  drag(deck, { on: elementIn(deck, "A"), path: [start, { x: 400, y: 300 }, start], altKey: true });
+  await deck.pass();
+
+  expect(savedBy(deck)).toBe(before);
+  expect(canDo(deck)).toStrictEqual([false, true]);
+  use(deck, "Redo");
+  expect(placeOf(deck, "A")).toBe("300 200 300 200");
+});
+
 test("[DECK-63] an undo goes over the slides in the order of the steps, and to where each was", async () => {
   const deck = await editDeck(`${BOXES}<section><div style="${BOX};left:200px;top:200px"><p>C</p></div></section>`);
   move(deck, { x: 100 });

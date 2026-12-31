@@ -31,3 +31,17 @@ test("[LIVE-18] one undo takes back the parts of a change, and not what was type
 
   expect(page(editor)).toStrictEqual(["ax|"]);
 });
+
+test("[LIVE-18] an undo separates a new large insert from the edit before the undone one", () => {
+  const editor = editing(["a|"]);
+  insert(editor, "X");
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 600);
+  onTestFinished(() => { clock.mockRestore(); });
+  insert(editor, "b".repeat(12_000));
+  press(editor, "Ctrl-z");
+  expect(page(editor)).toStrictEqual(["aX|"]);
+
+  insert(editor, "c".repeat(12_000));
+  press(editor, "Ctrl-z");
+  expect(page(editor)).toStrictEqual(["aX|"]);
+});

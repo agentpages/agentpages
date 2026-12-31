@@ -10,7 +10,7 @@ const TOGETHER_MS = 500;
 type StackItem = Y.UndoManager["undoStack"][number];
 
 /** Whether a change comes so soon after the one before it that it is undone with it, as each part of a change after the first does. */
-const isTogether = (transaction: Y.Transaction, last: number): boolean => isLaterPart(transaction) || Date.now() - last < TOGETHER_MS;
+const isTogether = (transaction: Y.Transaction, manager: Y.UndoManager): boolean => isLaterPart(transaction) || Date.now() - manager.lastChange < TOGETHER_MS;
 
 /** Whether a change is undone or redone with the one before it. */
 const joined = new WeakMap<StackItem, boolean | undefined>();
@@ -20,7 +20,7 @@ const joined = new WeakMap<StackItem, boolean | undefined>();
  * than the Store takes. What is said of letters that go stays said, for who moved them meanwhile kept them.
  */
 const historyOf = ({ text, most }: Bound): Y.UndoManager => {
-  let [weight, last] = [0, 0];
+  let weight = 0;
   let isJoined: boolean | undefined;
   const manager = new Y.UndoManager([text, spansOf(yjsOf(text))], {
     trackedOrigins: new Set([BINDING]),
@@ -29,12 +29,11 @@ const historyOf = ({ text, most }: Bound): Y.UndoManager => {
     captureTransaction: (transaction) => {
       if (transaction.origin !== BINDING) return true;
       const added = weightOf(transaction);
-      const isSoon = isTogether(transaction, last);
+      const isSoon = isTogether(transaction, manager);
       const isOver = added > 0 && weight + added > most;
       if (!isSoon || isOver) manager.stopCapturing();
       isJoined = isSoon && isOver;
       weight = isSoon && !isOver ? weight + added : added;
-      last = Date.now();
       return true;
     },
   });

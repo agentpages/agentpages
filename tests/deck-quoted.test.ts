@@ -86,6 +86,16 @@ test("[DECK-40] [DECK-56] changes nothing beside the words, and names the elemen
   expect(said).not.toMatch(/^@[tlqc] /mu);
 });
 
+test.each([
+  ["Delft", "a</li><li>b"],
+  ["Ana leads sales", "and <li>more</li>"],
+  ["high", "a<td>b</td>"],
+])("[DECK-56] refuses to replace %s with inline HTML that adds an item or cell (%s)", async (find, sent) => {
+  const deck = await newDeck(PLAN);
+
+  await expect(deck.refused(replaced(find, html(sent)))).resolves.toMatchObject({ code: "not_inline" });
+});
+
 const REFUSED: Refusal[] = [
   ["find_none", "Conflict", replaced("seven weeks", text("x")), /seven weeks.*as they are/u],
   ["find_none", "Conflict", replaced("2031", text("x")), /no text alone.*chart/u],

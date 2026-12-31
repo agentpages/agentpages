@@ -8,6 +8,17 @@ test("[DECK-100] an edit of some words writes their document and no other", asyn
   await expect(writtenBy(deck, { op: "replace", target: { find: "six weeks" }, content: text("ten weeks") })).resolves.toStrictEqual(["words/p"]);
 });
 
+test("[DECK-100] editing another text leaves the items of a list shown as a paragraph intact", async () => {
+  const list = '<ul id="l"><li><b>one</b></li><li>two</li></ul>';
+  const deck = await newDeck(`<section id="s1">${list}<p id="p">three</p></section>`);
+  await deck.edit({ op: "set", target: { element: "l" }, attrs: { tag: "p" } });
+  const written = await writtenBy(deck, { op: "replace", target: { find: "three" }, content: text("four") });
+  await deck.edit({ op: "set", target: { element: "l" }, attrs: { tag: "ul" } });
+
+  expect(written).toStrictEqual(["words/p"]);
+  await expect(elementOf(deck, "l")).resolves.toBe(list);
+});
+
 test("[DECK-100] a slide without notes gets no document for them, and one with notes does", async () => {
   const deck = await newDeck(PLAN);
   const written = await writtenBy(deck, slides('<section id="s2"><p id="n">a</p></section><section id="s3"><p id="m">b</p><aside>c</aside></section>'));

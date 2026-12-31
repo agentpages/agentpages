@@ -1,6 +1,7 @@
 import type { Mark, Node } from "prosemirror-model";
 import type { SlideElement } from "../elements/elements.js";
 import type { ElementText, ListItem, SlideWords, TableCell } from "../html/content.js";
+import type { WordsForm } from "./forms.js";
 import { lookIn } from "./look.js";
 
 const wordsMarked = ({ type: { name }, attrs }: Mark): Partial<SlideWords> => {
@@ -75,3 +76,10 @@ export const textIn = (doc: Node, { attributes: { tag } }: Pick<SlideElement, "a
 
 /** The notes of a slide. */
 export const notesIn: (doc: Node) => SlideWords[][] = once((doc) => textsIn(doc).map(wordsIn));
+
+/** What a document says in the form of something else. */
+export const readAs = (doc: Node, form: WordsForm): WordsForm => {
+  if ("notes" in form) return { notes: notesIn(doc) };
+  if ("items" in form) return READS.list(doc);
+  return "rows" in form ? READS.table(doc) : READS.words(doc);
+};
