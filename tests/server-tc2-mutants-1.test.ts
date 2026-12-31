@@ -201,7 +201,7 @@ test("[FILES-15] [FILES-19] export handles empty tabs, lists pdf when printing, 
   expect(exactPdf).toMatchObject({ mimeType: "application/pdf" });
   expect(overPdf).toMatchObject({
     error: "LimitExceeded",
-    message: `The file of ${String(exactBytes + 1)} bytes is larger than maxFileBytes ${String(exactBytes)}. Split the text into more tabs, and save each.`,
+    message: `The file of ${String(exactBytes + 1)} bytes is larger than maxFileBytes ${String(exactBytes)}. Split the text into more tabs or export one part at a time, and save each.`,
   });
 });
 

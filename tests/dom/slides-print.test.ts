@@ -172,7 +172,8 @@ test("[DECK-94] a video that failed already holds nothing up, and one whose pict
   vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(2);
   showPictures({ canDraw: false });
 
-  expect([failed, await deck.print(PDF), picturesIn(deck, "poster")]).toStrictEqual([[null], undefined, [null]]);
+  await expect(deck.print(PDF)).rejects.toThrow("The browser cannot draw on a canvas.");
+  expect([failed, picturesIn(deck, "poster")]).toStrictEqual([[null], [null]]);
 });
 
 test("[DECK-94] a video whose file is not there holds nothing up", async () => {

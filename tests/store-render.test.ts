@@ -136,7 +136,7 @@ test("[RENDER-17] [RENDER-26] one render runs and four wait, and the next ones a
   asked.push(rendering(target));
   await inTurn([1, 2, 3, 4, 5], finish);
 
-  expect(refusals.map(failureOf)).toMatchObject([5, 6].map(() => ({ error: "RateLimited", retryable: true, retryAfterMs: 3000, message: "Too many pictures and files are being made now. Wait 3000 ms, then repeat the same call." })));
+  expect(refusals.map(failureOf)).toMatchObject([5, 6].map(() => ({ error: "RateLimited", retryable: true, retryAfterMs: 5000, message: "Too many pictures and files are being made now. Wait 5000 ms, then repeat the same call." })));
   expect(alone).toBe(1);
   expect((await Promise.all([...asked.slice(0, 5), ...asked.slice(7)])).map(({ kind }) => kind)).toStrictEqual(Array.from({ length: 6 }, () => "result"));
   expect(jobs).toHaveLength(6);
