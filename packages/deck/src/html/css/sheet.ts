@@ -89,7 +89,8 @@ const atRuleFault = (sheet: Sheet, node: AtrulePlain): void => {
 /** A rule in a rule starts with `&`, which stands for the selector around it. */
 const nestedFault = (sheet: Sheet, { node, element }: { node: RulePlain; element: string }): void => {
   const nested = selectorText(node.prelude, sheet);
-  sheet.faults.add({ code: "selector_unknown", place: node.loc.start, element: nested, reason: `A rule in a rule is not read. Write it on its own, as ${nested.replaceAll("&", element)} { }` });
+  const outer = element.includes(",") ? `:is(${element})` : element;
+  sheet.faults.add({ code: "selector_unknown", place: node.loc.start, element: nested, reason: `A rule in a rule is not read. Write it on its own, as ${nested.replaceAll("&", outer)} { }` });
 };
 
 const declarationsIn = (nodes: readonly CssNodePlain[], { sheet, element }: { sheet: Sheet; element: string }): Declaration[] =>

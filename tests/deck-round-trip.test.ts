@@ -14,7 +14,12 @@ const readTwice = (html: string): { first: HtmlResult; again: HtmlResult; withSt
   return { first, again: accepted(written, { theme, hasSlides: true }), withStyles: accepted(`${writeTheme(theme)}\n${written}`, { theme, hasSlides: true }) };
 };
 
-test.for(keptDecks)("[DECK-6] the deck %s reads the same after it was written", ([, html]) => {
+const KEPT: readonly (readonly [string, string])[] = [
+  ...keptDecks,
+  ["a preserved newline beside a margin", '<section><p style="white-space:pre">a<span style="margin-left:4px"><b>\n</b>c</span>b</p></section>'],
+];
+
+test.for(KEPT)("[DECK-6] the deck %s reads the same after it was written", ([, html]) => {
   const { first, again, withStyles } = readTwice(html);
   expect(again).toEqual({ ...first, added: NO_THEME, notices: [] });
   expect(withStyles).toEqual(again);

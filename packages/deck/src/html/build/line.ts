@@ -10,7 +10,7 @@ export const isLine = (inside: HtmlInside): boolean =>
   !isBox(inside) || isWords(inside) || (inside.display === "block" && inside.children.every(isWords) && boxLookOf(inside).every((name) => name === "display"));
 
 /** Whether something takes up no line: space alone, or an element with nothing in it. */
-export const isNothing = (inside: HtmlInside): boolean => {
+const isNothing = (inside: HtmlInside): boolean => {
   if (!isBox(inside)) return isBlank(inside);
   return inside.node.tag !== "br" && !isDrawn(inside) && inside.children.every(isNothing);
 };

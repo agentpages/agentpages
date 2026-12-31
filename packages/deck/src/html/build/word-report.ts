@@ -2,8 +2,7 @@ import type { StyleName } from "../../properties/styles.js";
 import { cut } from "../faults/faults.js";
 import { INITIAL } from "../look/base.js";
 import { ofWords, reportAttributes } from "./attributes.js";
-import type { HtmlBox } from "./boxes.js";
-import { isNothing } from "./line.js";
+import { type HtmlBox, isShown } from "./boxes.js";
 import { type HtmlMaking, refuseLook, reportLook } from "./making.js";
 
 /** What makes a box of words, which no line of words has. */
@@ -24,7 +23,7 @@ const reportLevel = ({ notices }: HtmlMaking, { node, look: { isPositioned, entr
 
 /** Refuses the space beside an element of a line that has no words to be beside. */
 const reportGap = (making: HtmlMaking, box: HtmlBox): void => {
-  if (!isNothing(box)) return;
+  if (isShown(box, box.look.environment)) return;
   refuseLook(making, {
     box,
     code: "words_box",

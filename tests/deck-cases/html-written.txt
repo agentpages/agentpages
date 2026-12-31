@@ -642,3 +642,10 @@ NOTICE The mark of an <li> that holds a box, or that has a number and is in no l
 <section>
   <ul><li><span style="color:#ff0000">a</span></li></ul>
 </section>
+---
+<section><table><tr><td style="writing-mode:vertical-rl">a</td></tr></table></section>
+<section>
+  <table>
+    <tr><td style="writing-mode:vertical-rl">a</td></tr>
+  </table>
+</section>

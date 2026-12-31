@@ -88,3 +88,12 @@ test.for(["p::before", "p:before", "P::BEFORE", "section ::before"])("[DECK-3] %
   expect(slides[0]?.slide.elements.map(({ style }) => style)).toEqual([{ "padding-left": "9px", opacity: "0.5" }]);
   expect(contents.get("a")).toEqual({ words: [{ text: "1 ", look: { color: "#ff0000" } }, { text: "x" }] });
 });
+
+const NESTED: readonly [css: string, advice: string][] = [
+  [".a { &:first-child { color: red } }", ".a:first-child { }"],
+  [".a, .b { &:first-child { color: red } }", ":is(.a, .b):first-child { }"],
+];
+
+test.for(NESTED)("[DECK-3] a nested rule %s suggests writing %s", ([css, advice]) => {
+  expect(refused(ruled(css, '<p class="a">x</p>'))).toEqual([expect.stringContaining(`Write it on its own, as ${advice}`)]);
+});

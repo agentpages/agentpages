@@ -1,4 +1,5 @@
 import type { StyleName } from "../../properties/styles.js";
+import { isInherited } from "../look/base.js";
 import type { HtmlBox } from "./boxes.js";
 import { WORD_LOOK } from "./marks.js";
 import { reportAttributes } from "./attributes.js";
@@ -11,7 +12,7 @@ const CELL_LOOK: readonly StyleName[] = [
 ];
 
 /** Whether a cell keeps a property. */
-export const isOfCell = (name: StyleName): boolean => WORD_LOOK.includes(name) || CELL_LOOK.includes(name);
+export const isOfCell = (name: StyleName): boolean => isInherited(name) || WORD_LOOK.includes(name) || CELL_LOOK.includes(name);
 
 /** Whether an element is a cell of a table. */
 export const isCell = ({ node: { tag } }: HtmlBox): boolean => tag === "th" || tag === "td";
