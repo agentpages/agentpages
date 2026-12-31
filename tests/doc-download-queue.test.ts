@@ -8,7 +8,7 @@ import { settle } from "./support/host.ts";
 import { type HeldRenderer, heldRenderer, PICTURE } from "./support/renderer.ts";
 import { call, inTurn, op, PAGE, publishing, resultOf, uuid } from "./support/store.ts";
 
-const RETRY_AFTER_MS = 3000;
+const RETRY_AFTER_MS = 5000;
 
 const TYPED = { kind: "type", typeId: "doc" };
 
@@ -50,7 +50,7 @@ test("[RENDER-26] [REL-22] a page has one download in the queue, and its owner r
   await settle();
   await inTurn([1, 2], finish);
 
-  const refusal = { ...LIMITED, message: "Another download of this page is being made now. Wait 3000 ms, then repeat the same call." };
+  const refusal = { ...LIMITED, message: "Another download of this page is being made now. Wait 5000 ms, then repeat the same call." };
 
   expect(others).toMatchObject(others.map(() => refusal));
   await expect(first).resolves.toStrictEqual(PRINTED);
@@ -69,7 +69,7 @@ test("[RENDER-26] downloads of many pages leave the last places to renders and t
   const beyond = await render(doc);
   await inTurn([1, 2, 3, 4, 5], finish);
 
-  await expect(downloads[3]).resolves.toMatchObject({ ...LIMITED, message: "Too many files are being made now. Wait 3000 ms, then repeat the same call." });
+  await expect(downloads[3]).resolves.toMatchObject({ ...LIMITED, message: "Too many files are being made now. Wait 5000 ms, then repeat the same call." });
   await expect(Promise.all(downloads.slice(0, 3))).resolves.toStrictEqual([PRINTED, PRINTED, PRINTED]);
   await expect(Promise.all(kept)).resolves.toMatchObject([{ version: 1 }, { file: { id: "x" } }]);
   expect(beyond).toMatchObject(LIMITED);
@@ -115,7 +115,7 @@ test("[FILES-19] [RENDER-25] [RENDER-26] a page that was republished while its P
   await inTurn([1, 2, 3], finish);
   await waiting;
 
-  expect(jobs.map(({ version, print }) => [version, print])).toStrictEqual([[1, undefined], [2, true], [2, true]]);
+  expect(jobs.map(({ version, print }) => [version, print])).toStrictEqual([[1, undefined], [2, "page"], [2, "page"]]);
 });
 
 const downloadIn = ({ client: { files } }: Connected): ReturnType<Files["download"]> => {

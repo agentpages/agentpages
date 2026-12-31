@@ -1,6 +1,6 @@
-import { type Clip, type OpenPage, takePicture, type Watch, type WatchedPage, watchPage } from "@agentpages/renderer";
-import type { Inspection } from "@agentpages/protocol";
-import type { Rendered, RenderJob } from "@agentpages/server";
+import { type Clip, type OpenPage, takePicture, type Task, type Watch, type WatchedPage, watchPage } from "@agentpages/renderer";
+import type { Inspection, Printout } from "@agentpages/protocol";
+import type { Rendered } from "@agentpages/server";
 import { Readable } from "node:stream";
 import { vi } from "vitest";
 
@@ -47,11 +47,11 @@ export interface Taking {
   taken: () => boolean;
 }
 
-/** What a view says of its parts: nothing, when it has none. */
-export const saying = (inspection?: Inspection): OpenPage["inspect"] => () => Promise.resolve(inspection);
+/** What a view says when it is asked: nothing, when it has no parts. */
+export const saying = <T>(answer?: T) => (): Promise<T | undefined> => Promise.resolve(answer);
 
-/** Takes a picture of a page, some of whose answers a test chooses, or of a block or some parts of it. */
-export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<RenderJob, "y" | "block" | "inspect">> = {}): Taking => {
+/** Takes a picture of a page, some of whose answers a test chooses, or of a block or some parts of it, or prints it. */
+export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<Task, "y" | "block" | "inspect" | "print">> = {}): Taking => {
   const { watch, emit } = watched();
   const calls: string[] = [];
   const clips: Clip[] = [];
@@ -62,7 +62,8 @@ export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<RenderJ
   const picture = takePicture(
     {
       loaded: () => noting("loaded", page.loaded ?? (() => Promise.resolve())),
-      inspect: (asked) => noting(`inspect ${asked.join(" ")}`, () => (page.inspect ?? saying())(asked)),
+      inspect: (asked) => noting(`inspect ${asked.join(" ")}`, () => (page.inspect ?? saying<Inspection>())(asked)),
+      print: (asked) => noting(`print ${String(asked.part)}`, () => (page.print ?? saying<Printout>())(asked)),
       scrollTo: (top) => noting(`scrollTo ${top}`, () => Promise.resolve()),
       measure: () => noting("measure", page.measure ?? (() => Promise.resolve({ width: 800, height: 2000 }))),
       showBlock: (id) => noting(`showBlock ${id}`, () => page.showBlock?.(id) ?? Promise.resolve(null)),
@@ -70,6 +71,7 @@ export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<RenderJ
         clips.push(...(clip === undefined ? [] : [clip]));
         return noting("capture", () => Promise.resolve({ data: "UE5H", size: { width: 800, height: 600 } }));
       },
+      picture: ({ sheets, sheet }) => noting(`picture ${sheets.join(" ")}`, () => Promise.resolve({ data: "UEsD", size: sheet })),
     },
     { watch, viewport: { width: 800, height: 600 }, y: 0, ...place, settleTimeoutMs: 10_000 },
   );

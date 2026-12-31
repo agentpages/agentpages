@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { MAX_COUNT } from "../common/constants.js";
-import { CountSchema, IdSchema, type Raw } from "../common/schemas.js";
+import { CountSchema, IdSchema, NoArraySchema, type Raw } from "../common/schemas.js";
 import { MAX_FINDINGS } from "./constants.js";
 import type { AtEdges, LayoutFinding, LaidOut, PartReport } from "./types.js";
 
@@ -17,7 +17,10 @@ const LaidOutSchema: Raw<LaidOut> = v.object({
 
 const elements: Raw<LaidOut[]> = v.pipe(v.array(LaidOutSchema), v.minLength(1), v.maxLength(2));
 
-const AtEdgesSchema: Raw<AtEdges> = v.object({ left: v.exactOptional(CountSchema), top: v.exactOptional(CountSchema), right: v.exactOptional(CountSchema), bottom: v.exactOptional(CountSchema) });
+const AtEdgesSchema: Raw<AtEdges> = v.pipe(
+  NoArraySchema,
+  v.object({ left: v.exactOptional(CountSchema), top: v.exactOptional(CountSchema), right: v.exactOptional(CountSchema), bottom: v.exactOptional(CountSchema) }),
+);
 
 export const LayoutFindingSchema: Raw<LayoutFinding> = v.variant("kind", [
   v.object({ kind: v.literal("overflow"), elements, content: v.object({ width: CountSchema, height: CountSchema }) }),

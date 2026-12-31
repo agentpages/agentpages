@@ -52,8 +52,10 @@ export const caughtBetween: (input: [Point, Point], things: ReadonlyMap<string, 
 // @public
 export const chordOf: (key: KeyPress) => string;
 
+// Warning: (ae-forgotten-export) The symbol "File_2" needs to be exported by the entry point index.d.ts
+//
 // @public
-export const createPictures: (files: Files | undefined) => Pictures;
+export const createPictures: (files: Files | undefined, addressOf?: (file: File_2) => string) => Pictures;
 
 // @public
 export interface Crop {
@@ -69,6 +71,9 @@ export interface Crop {
 
 // @public
 export const cursorOf: (handle: HandleName, angle: number) => string;
+
+// @public
+export const dataOf: (input: File_2) => string;
 
 // @public
 export interface DragActs {

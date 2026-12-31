@@ -5,6 +5,7 @@ export { framedIn } from "./page/archive.js";
 export { OPENING_MARK } from "./page/opening.js";
 export type { Box, Clip } from "./page/part.js";
 export { type OpenPage, takePicture } from "./page/picture.js";
+export { zipOf } from "./page/zip.js";
 export { type Watch, type WatchedPage, watchPage } from "./page/watch.js";
 export type { RenderProcess } from "./process/process.js";
 export { footprintIn, treeMemory, treePids } from "./process/memory.js";

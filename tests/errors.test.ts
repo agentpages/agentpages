@@ -17,7 +17,7 @@ import {
 } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { RESERVED_FORMAT, RULES } from "./support/rules.ts";
+import { RESERVED_FORMATS, RULES } from "./support/rules.ts";
 import { shapeOfType } from "./support/shapes.ts";
 import { errorRows } from "./support/spec.ts";
 import { subject, SUBJECTS, verdict } from "./support/subjects.ts";
@@ -105,8 +105,8 @@ test("[ERR-3] the message says what is allowed of a number, a map and a JSON obj
   expect(refusal(["baseVersion"], 0.5)).toBe(`${version} 0.5.`);
   expect(refusal(["baseVersion"], -1)).toBe(`${version} -1.`);
   expect(refusal(["baseVersion"], "2")).toBe(`${version} the text "2".`);
-  expect(refusal(["exports"], { [RESERVED_FORMAT]: { title: "a", mimeType: "a/b", extension: "a" } })).toBe(
-    `exports.${RESERVED_FORMAT}: this name must be 1 to 128 letters, digits, _ or -, and not "${RESERVED_FORMAT}", which every page has already.`,
+  expect(RESERVED_FORMATS.map((format) => refusal(["exports"], { [format]: { title: "a", mimeType: "a/b", extension: "a" } }))).toStrictEqual(
+    RESERVED_FORMATS.map((format) => `exports.${format}: this name must be 1 to 128 letters, digits, _ or -, and not "pdf" or "png", which every page has already.`),
   );
   expect(refusal(["collections"], { tasks: { schema: [] } })).toBe("collections.tasks.schema: must be a JSON object, not an empty list.");
   expect(refusal(["collections"], [])).toBe("collections: must be a JSON object, not an empty list.");

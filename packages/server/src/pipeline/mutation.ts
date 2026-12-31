@@ -199,7 +199,7 @@ export const slowMutation = <P extends { opId: string }, T, Found, Made, R, Who 
       handle<P, T, Begun<R, Found>, Who>(
         {
           schemas,
-          spec: { target: withOpId(change.target) },
+          spec: { target: withOpId(change.target), ...(change.malformed && { malformed: change.malformed }) },
           inside: beginning(memory, change),
           after: async (begun, within) => {
             if ("first" in begun) return ok(begun.first);

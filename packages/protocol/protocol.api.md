@@ -2158,7 +2158,16 @@ export const MAX_INSPECTED = 100;
 export const MAX_LIMIT = 100;
 
 // @public
+export const MAX_LOSS_LENGTH = 1e3;
+
+// @public
 export const MAX_PART_SCALE = 4;
+
+// @public
+export const MAX_SHEET_SIDE = 4096;
+
+// @public
+export const MAX_SHEETS = 1e3;
 
 // @public
 export const MCP_APPS_VERSION = "2026-01-26";
@@ -2419,7 +2428,7 @@ export interface PagesDeleteParams {
 }
 
 // @public
-export type PagesDownloadParams = Pick<PagesExportParams, "format" | "part">;
+export type PagesDownloadParams = Pick<PagesExportParams, "format" | "part" | "notes">;
 
 // @public (undocumented)
 export interface PagesDownloadResult extends Pick<PagesExportResult, "losses"> {
@@ -2434,6 +2443,7 @@ export interface PagesExportParams {
     format: string;
     // (undocumented)
     name: string;
+    notes?: true;
     // (undocumented)
     opId: string;
     part?: string;
@@ -2632,6 +2642,9 @@ export const PEOPLE = "people";
 // @public (undocumented)
 export const PING = "ping";
 
+// @public (undocumented)
+export const PNG_FORMAT = "png";
+
 // @public
 export interface Port {
     listen(receive: (data: unknown) => void): Cancel;
@@ -2677,6 +2690,16 @@ export interface Present<T = JsonObject> {
 export interface Presented {
     // (undocumented)
     url: string;
+}
+
+// @public
+export interface Printout extends Pick<Inspection, "seq" | "parts"> {
+    losses: string[];
+    sheet: {
+        width: number;
+        height: number;
+    };
+    sheets: string[];
 }
 
 // @public
@@ -3364,6 +3387,11 @@ export interface ViewMethods {
         result: Inspection;
     };
     // (undocumented)
+    "agentpages/view/print": {
+        params: ViewPrintParams;
+        result: Printout;
+    };
+    // (undocumented)
     "agentpages/view/reveal": {
         params: ViewRevealParams;
         result: Empty;
@@ -3383,6 +3411,16 @@ export interface ViewportCheck {
 
 // @public
 export const viewportProblem: (input: ViewportCheck) => Problem | undefined;
+
+// @public
+export type ViewPrintParams = {
+    as: "pdf";
+    part?: string;
+    notes?: true;
+} | {
+    as: "png";
+    part?: string;
+};
 
 // @public
 export interface ViewRequest {

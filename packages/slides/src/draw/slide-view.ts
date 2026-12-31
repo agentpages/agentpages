@@ -1,5 +1,5 @@
 import { type Slide, themeCss } from "@agentpages/deck";
-import { type Area, make, type Point } from "@agentpages/parts";
+import { type Area, make, makeSvg, type Point } from "@agentpages/parts";
 import { BASE_CSS } from "./base-css.js";
 import { classesOf } from "./blocks.js";
 import { drawElements } from "./elements.js";
@@ -70,6 +70,11 @@ export class SlideView {
   /** What an element is drawn as. Undefined when the slide has none with the id. */
   drawn(id: string): HTMLElement | SVGElement | undefined {
     return this.#drawn.get(id);
+  }
+
+  /** Puts the styles of the slide into a drawing too: those of a drawing are all that a browser keeps of a shadow in an archive. */
+  keepStyles(): void {
+    this.#root.append(makeSvg("svg", { attributes: { width: 0, height: 0 }, children: [makeSvg("style", { children: [this.#sheet.textContent] })] }));
   }
 
   /** Draws what goes by the layout of the slide, once it has one. */

@@ -1,4 +1,4 @@
-import { type DocNames, type FilesLimits, insteadOf, MAIN, PDF_FORMAT, PROSE } from "@agentpages/protocol";
+import { type DocNames, type FilesLimits, insteadOf, MAIN, type PagesDownloadParams, PDF_FORMAT, PNG_FORMAT, PROSE } from "@agentpages/protocol";
 import type { Reader } from "@agentpages/storage";
 import { tabOf } from "../documents/text.js";
 import { found, modelOf } from "../live/find.js";
@@ -17,7 +17,7 @@ export interface Exporting {
 }
 
 const notExported = (format: string, { formats, renderer }: Pick<Exporting, "renderer"> & { formats: Iterable<string> }): Outcome<never> => {
-  const all = [...formats, ...(renderer === undefined ? [] : [PDF_FORMAT])];
+  const all = [...formats, ...(renderer === undefined ? [] : [PDF_FORMAT, PNG_FORMAT])];
   return refuse({ error: "InvalidParams", message: `format: this page is not saved as ${format}. ${insteadOf(format, all)}` });
 };
 
@@ -50,14 +50,21 @@ const converted = async (tx: Reader, { context, exporting }: { context: Asked; e
   return ok({ pageId: page.info.pageId, isPrint: false, make });
 };
 
-/** What makes a file of a page: the renderer a PDF, the model of its type every other format. */
+/** Refuses `notes: true` for any format other than `pdf`. */
+export const notesMismatch = ({ format, notes }: Pick<PagesDownloadParams, "format" | "notes">): { error: "InvalidParams"; message: string } | undefined =>
+  notes && format !== PDF_FORMAT ? { error: "InvalidParams", message: "notes: only a pdf has notes. Ask for format pdf, or leave notes out." } : undefined;
+
+const isPrinted = (format: string): boolean => format === PDF_FORMAT || format === PNG_FORMAT;
+
+/** What makes a file of a page: the renderer a PDF or a ZIP of pictures, the model of its type every other format. */
 export const fileOf = (tx: Reader, { context, exporting }: { context: Asked; exporting: Exporting }): Promise<Outcome<FileMaking>> => {
   const { renderer } = exporting;
-  return context.params.format === PDF_FORMAT && renderer !== undefined ? printed(tx, { context, renderer }) : converted(tx, { context, exporting });
+  const { format } = context.params;
+  return isPrinted(format) && renderer !== undefined ? printed(tx, { context, renderer }) : converted(tx, { context, exporting });
 };
 
 /** A file that was made, unless it is larger than a file may be. */
 export const sized = (made: MadeFile, { maxFileBytes }: FilesLimits): Outcome<MadeFile> =>
   made.bytes.length > maxFileBytes
-    ? refuse({ error: "LimitExceeded", message: `The file of ${String(made.bytes.length)} bytes is larger than maxFileBytes ${String(maxFileBytes)}. Split the text into more tabs, and save each.` })
+    ? refuse({ error: "LimitExceeded", message: `The file of ${String(made.bytes.length)} bytes is larger than maxFileBytes ${String(maxFileBytes)}. Split the text into more tabs or export one part at a time, and save each.` })
     : ok(made);

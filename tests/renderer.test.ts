@@ -75,12 +75,15 @@ test("[RENDER-17] a process that ends by itself while the page is open was stopp
   expect([await rendered, vi.getTimerCount()]).toStrictEqual([{ kind: "overrun" }, 0]);
 });
 
-test("[RENDER-17] a page that keeps its browser busy for 5 seconds after it should have settled is ended", async () => {
-  const { child, gotAfter, rendered } = await begun();
-  await pass(14_999);
+test.each([
+  { label: "a page", seconds: 5, wait: 14_999, before: 14_999, job: JOB },
+  { label: "a file", seconds: 15, wait: 0, before: 24_999, job: { ...JOB, print: "page" as const } },
+])("[RENDER-17] $label that keeps its browser busy for $seconds seconds after it should have settled is ended", async ({ wait, before, job }) => {
+  const { child, gotAfter, rendered } = await begun(undefined, job);
+  await pass(wait);
   child.say({ kind: "opened" });
 
-  expect([await gotAfter(14_999), await gotAfter(1)]).toStrictEqual([[], ["SIGTERM"]]);
+  expect([await gotAfter(before), await gotAfter(1)]).toStrictEqual([[], ["SIGTERM"]]);
   await expect(rendered).resolves.toStrictEqual({ kind: "overrun" });
   expect(vi.getTimerCount()).toBe(0);
 });

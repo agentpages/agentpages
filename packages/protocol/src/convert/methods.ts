@@ -9,6 +9,8 @@ export interface PagesExportParams {
   format: string;
   /** The part of the page to export. For a document, a tab, and `MAIN` without it. */
   part?: string;
+  /** For a `pdf`: with what is written beside the parts. */
+  notes?: true;
 }
 
 export interface PagesExportResult {
@@ -18,7 +20,7 @@ export interface PagesExportResult {
 }
 
 /** What to download of a page, as `PagesExportParams` has it. */
-export type PagesDownloadParams = Pick<PagesExportParams, "format" | "part">;
+export type PagesDownloadParams = Pick<PagesExportParams, "format" | "part" | "notes">;
 
 export interface PagesDownloadResult extends Pick<PagesExportResult, "losses"> {
   /** The bytes of the file, as base64. */

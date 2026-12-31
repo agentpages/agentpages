@@ -77,15 +77,15 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
     view.isInitialized = true;
     view.stopPings = startPings({ peer, timers: ports.timers, timeoutMs, lost: unresponsive(view, on) });
     tell();
+    beginAsking();
     attendance.begin();
-    inspector.begin();
   };
   const frames = framing(serving, { ports, peer: () => peer });
   const peer = createPeer(ports, {
     request: answering(serving, { ...ports, ...(frames && { frame: frames.request }) }),
     notification: hearing({ on, begin, frames, setPresence: (data) => { if (view.isInitialized) attendance.set(data); } }),
   });
-  const inspector = askingView(peer, timeoutMs);
+  const { begin: beginAsking, ...asking } = askingView(peer, timeoutMs);
   const say = speaker(peer, view);
   const attendance = createAttendance([serving, ports], say(OTHERS));
   const hearsCommits = (): boolean => capability.state?.liveChanges === true && view.isInitialized;
@@ -99,7 +99,7 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
   };
   return {
     threads: (threads) => { view.threads = threads; tell(); },
-    inspect: inspector.inspect,
+    ...asking,
     close: () => (view.closed ??= close()),
   };
 };
