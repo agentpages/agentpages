@@ -39,8 +39,21 @@ export interface Printout extends Pick<Inspection, "seq" | "parts"> {
   losses: string[];
 }
 
+/** A file to make of a page, in a format of its type's `exports`. Without `part`, of all of it. */
+export interface ViewExportParams {
+  format: string;
+  part?: string;
+}
+
+/** A file that a view made, as base64, and what it does not carry, each in words for a person. */
+export interface ViewExportResult {
+  blob: string;
+  losses: string[];
+}
+
 export interface ViewMethods {
   "agentpages/view/reveal": { params: ViewRevealParams; result: Empty };
   "agentpages/view/inspect": { params: ViewInspectParams; result: Inspection };
   "agentpages/view/print": { params: ViewPrintParams; result: Printout };
+  "agentpages/view/export": { params: ViewExportParams; result: ViewExportResult };
 }

@@ -15,6 +15,8 @@ import { Port } from '@agentpages/protocol';
 import { Printout } from '@agentpages/protocol';
 import { Timers } from '@agentpages/protocol';
 import { ViewerAccess } from '@agentpages/protocol';
+import { ViewExportParams } from '@agentpages/protocol';
+import { ViewExportResult } from '@agentpages/protocol';
 import { ViewPrintParams } from '@agentpages/protocol';
 import { ViewRequest } from '@agentpages/protocol';
 import { ViewThreads } from '@agentpages/protocol';
@@ -81,6 +83,7 @@ export const mount: (input: Serving & {
 // @public (undocumented)
 export interface Mounted {
     close(): Promise<void>;
+    export(asked: ViewExportParams): Promise<ViewExportResult | undefined>;
     inspect(parts: string[]): Promise<Inspection | undefined>;
     print(asked: ViewPrintParams): Promise<Printout | undefined>;
     threads(threads: ViewThreads): void;

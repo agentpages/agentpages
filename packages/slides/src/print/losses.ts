@@ -27,13 +27,14 @@ const ALWAYS: readonly [says: string, isOn: (slide: StillSlide) => boolean][] = 
   ["Transitions are left out", ({ slide: { attributes: { transition = "none" } } }) => transition !== "none"],
 ];
 
-const phrased = (says: string, { slides, shown }: { slides: readonly StillSlide[]; shown: number }): string => {
+const phrased = (says: string, { slides, shown }: { slides: readonly Pick<StillSlide, "id" | "number">[]; shown: number }): string => {
   const named = slides.slice(0, shown).map(({ id, number }) => `${String(number)} (${id})`).join(", ");
   const others = slides.length > shown ? ` and ${String(slides.length - shown)} more` : "";
   return `${says}: slide${slides.length === 1 ? "" : "s"} ${named}${others}.`;
 };
 
-const lossOf = (says: string, slides: readonly StillSlide[]): string[] => {
+/** A loss, with the first slides that have it, in as few words as a loss may have. */
+export const lossOf = (says: string, slides: readonly Pick<StillSlide, "id" | "number">[]): string[] => {
   if (slides.length === 0) return [];
   for (let shown = Math.min(NAMED, slides.length); shown > 1; shown -= 1) {
     const line = phrased(says, { slides, shown });

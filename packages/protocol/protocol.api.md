@@ -563,6 +563,15 @@ export const DATA = "data";
 export const DECK = "deck";
 
 // @public
+export const DECK_EXPORTS: {
+    readonly pptx: {
+        readonly title: "PowerPoint";
+        readonly mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+        readonly extension: "pptx";
+    };
+};
+
+// @public
 export interface DeckCells {
     // (undocumented)
     col?: number;
@@ -3373,6 +3382,22 @@ export interface Viewer {
 // @public
 export type ViewerAccess = "read" | "write";
 
+// @public
+export interface ViewExportParams {
+    // (undocumented)
+    format: string;
+    // (undocumented)
+    part?: string;
+}
+
+// @public
+export interface ViewExportResult {
+    // (undocumented)
+    blob: string;
+    // (undocumented)
+    losses: string[];
+}
+
 // @public (undocumented)
 export interface ViewInspectParams {
     // (undocumented)
@@ -3381,6 +3406,11 @@ export interface ViewInspectParams {
 
 // @public (undocumented)
 export interface ViewMethods {
+    // (undocumented)
+    "agentpages/view/export": {
+        params: ViewExportParams;
+        result: ViewExportResult;
+    };
     // (undocumented)
     "agentpages/view/inspect": {
         params: ViewInspectParams;

@@ -43,6 +43,11 @@ export const aroundPoints: (points: readonly Point[]) => Area;
 // @public
 export const awaitHold: (input: Hold) => void;
 
+// Warning: (ae-forgotten-export) The symbol "File_2" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const blobOf: (input: File_2) => string;
+
 // @public
 export const carried: <A extends Area>(area: A, input: [Area, Area]) => A;
 
@@ -52,10 +57,8 @@ export const caughtBetween: (input: [Point, Point], things: ReadonlyMap<string, 
 // @public
 export const chordOf: (key: KeyPress) => string;
 
-// Warning: (ae-forgotten-export) The symbol "File_2" needs to be exported by the entry point index.d.ts
-//
 // @public
-export const createPictures: (files: Files | undefined, addressOf?: (file: File_2) => string) => Pictures;
+export const createPictures: (files: Pick<Files, "get"> | undefined, addressOf?: (file: File_2, id: string) => string) => Pictures;
 
 // @public
 export interface Crop {
@@ -287,6 +290,9 @@ export interface Pull {
     // (undocumented)
     keepsRatio: boolean;
 }
+
+// @public (undocumented)
+export const px: (length: string) => number;
 
 // @public
 export const REACHES: Readonly<Record<HandleName, Point>>;

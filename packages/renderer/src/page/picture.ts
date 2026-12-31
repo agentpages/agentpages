@@ -1,4 +1,4 @@
-import type { Inspection, Printout, ViewPrintParams } from "@agentpages/protocol";
+import type { Inspection, Printout, ViewExportParams, ViewExportResult, ViewPrintParams } from "@agentpages/protocol";
 import type { Picture, Rendered } from "@agentpages/server";
 import type { Task } from "../messages.js";
 import { type Box, type Clip, clipOf } from "./part.js";
@@ -8,6 +8,8 @@ import type { Watch } from "./watch.js";
 export interface OpenPage {
   /** Resolves once the page and its fonts are loaded. */
   loaded(): Promise<unknown>;
+  /** Has the view make a file of the page. Resolves with nothing when it makes none. */
+  export(asked: ViewExportParams): Promise<ViewExportResult | undefined>;
   /** Shows these parts of the page in turn. Resolves with what the view says of them, or with nothing when it has no parts. */
   inspect(parts: string[]): Promise<Inspection | undefined>;
   /** Shows what is this many pixels down the page. */
@@ -35,6 +37,7 @@ const arrive = async (page: OpenPage, { y, block }: Place): Promise<Box | null> 
 
 interface Settled extends Pick<Picture, "inspection" | "printout"> {
   settled: boolean;
+  made?: ViewExportResult;
 }
 
 /** A view answers once it has drawn all of its parts, so there is nothing else to wait for. */
@@ -42,6 +45,18 @@ const inspected = async (page: OpenPage, parts: string[]): Promise<Settled> => {
   await page.loaded();
   const inspection = await page.inspect(parts);
   return { settled: true, ...(inspection && { inspection }) };
+};
+
+const isMissing = (inspection: Inspection | undefined, part: string | undefined): inspection is Inspection =>
+  inspection !== undefined && (inspection.parts.length === 0 || (part !== undefined && inspection.reports.length === 0));
+
+/** A view that makes a file answers once it has made it. */
+const exported = async (page: OpenPage, asked: ViewExportParams): Promise<Settled> => {
+  await page.loaded();
+  const inspection = await page.inspect(asked.part === undefined ? [] : [asked.part]);
+  if (isMissing(inspection, asked.part)) return { settled: true, inspection };
+  const made = await page.export(asked);
+  return { settled: true, ...(made && { made }) };
 };
 
 const settled = async (page: OpenPage, { quiet, ...place }: Pick<Watch, "quiet"> & Place): Promise<Settled> => {
@@ -74,7 +89,9 @@ type Taken = Extract<Rendered, { kind: "picture" | "no-block" }>;
 
 const isPictured = (print: Task["print"], printout: Printout | undefined): printout is Printout => print !== true && print?.as === "png" && printout !== undefined;
 
-const take = async (page: OpenPage, { viewport, y, block, print, printout }: Pick<Taking, "viewport" | "y" | "block" | "print"> & Pick<Settled, "printout">): Promise<Pick<Picture, "data" | "size"> | null> => {
+const take = async (page: OpenPage, { viewport, y, block, print, export: format, printout, made }: Pick<Taking, "viewport" | "y" | "block" | "print" | "export"> & Pick<Settled, "printout" | "made">): Promise<Pick<Picture, "data" | "size"> | null> => {
+  if (made !== undefined) return { data: made.blob, size: viewport };
+  if (format !== undefined) return { data: "", size: viewport };
   if (isPictured(print, printout)) return page.picture(printout);
   if (block === undefined) {
     await page.scrollTo(y);
@@ -84,22 +101,25 @@ const take = async (page: OpenPage, { viewport, y, block, print, printout }: Pic
   return box === null ? null : page.capture(clipOf(box, { crop: block.crop, window: viewport }));
 };
 
-const shown = (page: OpenPage, { watch: { quiet }, inspect, print, ...place }: Omit<Taking, "settleTimeoutMs" | "viewport">): Promise<Settled> => {
+const shown = (page: OpenPage, { watch: { quiet }, inspect, print, export: format, ...place }: Omit<Taking, "settleTimeoutMs" | "viewport">): Promise<Settled> => {
   if (inspect !== undefined) return inspected(page, inspect);
+  if (format !== undefined) return exported(page, format);
   return print === undefined || print === true ? settled(page, { quiet, ...place }) : laidOut(page, { print, quiet, ...place });
 };
 
-const needsSheets = (print: Task["print"]): boolean => print !== undefined && print !== true && (print.as === "png" || print.part !== undefined);
+const needsView = ({ inspect, print, export: format }: Pick<Taking, "inspect" | "print" | "export">): boolean =>
+  inspect !== undefined || format !== undefined || (print !== undefined && print !== true && (print.as === "png" || print.part !== undefined));
 
 /**
  * Takes a picture of a page, or of a block of it, or prints it, once it has settled, or when it has not settled in time.
- * There is none when the view did not show the parts to inspect or lay out in time.
+ * There is none when the view did not show the parts to inspect, lay out or export in time.
  */
 export const takePicture = async (page: OpenPage, { settleTimeoutMs, viewport, ...asked }: Taking): Promise<Taken | undefined> => {
-  const outcome = await Promise.race([shown(page, asked), late(settleTimeoutMs)]);
-  if ((asked.inspect !== undefined || needsSheets(asked.print)) && !outcome.settled) return undefined;
-  const taken = await take(page, { viewport, ...asked, ...(outcome.printout && { printout: outcome.printout }) });
+  const { made, ...outcome } = await Promise.race([shown(page, asked), late(settleTimeoutMs)]);
+  if (needsView(asked) && !outcome.settled) return undefined;
+  const taken = await take(page, { viewport, ...asked, ...(outcome.printout && { printout: outcome.printout }), ...(made && { made }) });
   if (taken === null) return { kind: "no-block" };
   const { width, height } = await page.measure();
-  return { kind: "picture", picture: { ...taken, ...outcome, page: { width: countOf(width), height: countOf(height) }, ...asked.watch.collected() } };
+  const losses = made && { losses: made.losses };
+  return { kind: "picture", picture: { ...taken, ...outcome, ...losses, page: { width: countOf(width), height: countOf(height) }, ...asked.watch.collected() } };
 };
