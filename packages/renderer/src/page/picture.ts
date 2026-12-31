@@ -89,13 +89,15 @@ const shown = (page: OpenPage, { watch: { quiet }, inspect, print, ...place }: O
   return print === undefined || print === true ? settled(page, { quiet, ...place }) : laidOut(page, { print, quiet, ...place });
 };
 
+const needsSheets = (print: Task["print"]): boolean => print !== undefined && print !== true && (print.as === "png" || print.part !== undefined);
+
 /**
  * Takes a picture of a page, or of a block of it, or prints it, once it has settled, or when it has not settled in time.
- * There is none when the view did not show the parts to inspect in time.
+ * There is none when the view did not show the parts to inspect or lay out in time.
  */
 export const takePicture = async (page: OpenPage, { settleTimeoutMs, viewport, ...asked }: Taking): Promise<Taken | undefined> => {
   const outcome = await Promise.race([shown(page, asked), late(settleTimeoutMs)]);
-  if (asked.inspect !== undefined && !outcome.settled) return undefined;
+  if ((asked.inspect !== undefined || needsSheets(asked.print)) && !outcome.settled) return undefined;
   const taken = await take(page, { viewport, ...asked, ...(outcome.printout && { printout: outcome.printout }) });
   if (taken === null) return { kind: "no-block" };
   const { width, height } = await page.measure();

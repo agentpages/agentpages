@@ -51,7 +51,7 @@
     },
     {
       "path": "packages/shell/dist/index.js",
-      "limit": "18.5 kB"
+      "limit": "18.7 kB"
     },
     {
       "path": "packages/doc/dist/view.html",

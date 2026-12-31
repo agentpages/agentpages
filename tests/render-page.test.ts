@@ -125,11 +125,22 @@ test("[RENDER-25] a page whose view cannot lay it out is printed once it has set
 test.each([
   { name: "fonts never load", page: { loaded: () => new Promise(() => {}) }, place: {} },
   { name: "view does not lay it out in time", page: { print: () => new Promise<undefined>(() => {}) }, place: { print: { as: "pdf" as const } } },
+  { name: "fonts never load while printing a page", page: { loaded: () => new Promise(() => {}) }, place: { print: true as const } },
 ])("[RENDER-12] [RENDER-25] a picture of a page whose $name is taken all the same", async ({ page, place }) => {
   const { picture } = taking(page, place);
   await pass(10_000);
 
   await expect(picture).resolves.toMatchObject({ picture: { settled: false } });
+});
+
+test.each([
+  { name: "png", print: { as: "png" as const } },
+  { name: "a pdf of one part", print: { as: "pdf" as const, part: "s1" } },
+])("[DECK-96] [RENDER-25] there is no file when the view does not lay out $name in time", async ({ print }) => {
+  const { picture } = taking({ print: () => new Promise<undefined>(() => {}) }, { print });
+  await pass(10_000);
+
+  await expect(picture).resolves.toBeUndefined();
 });
 
 const WIDE = { x: 100, y: 0, width: 400, height: 100 };

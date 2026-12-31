@@ -65,6 +65,15 @@ test("[RENDER-24] the description of pages_render says that what comes from the 
   expect(stating).toStrictEqual(["pages_render"]);
 });
 
+test("[STORE-1] the description of pages_export names part, png, and notes and not tab", () => {
+  const description = TOOL_DESCRIPTIONS.pages_export;
+
+  expect(description).toContain("`part`");
+  expect(description).toContain("`png`");
+  expect(description).toContain("`notes: true`");
+  expect(description).not.toContain("`tab`");
+});
+
 test("[TOOLS-3] a name is a tool name exactly when the registry has it", () => {
   expect(TOOL_NAMES.every(isToolName)).toBe(true);
   expect(["toString", "constructor", "pages_open", "", "agentpages/state/get"].filter(isToolName)).toStrictEqual([]);

@@ -78,9 +78,9 @@ interface Begun {
 }
 
 /** A render whose process runs. */
-export const begun = async (heeded?: Signal[]): Promise<Begun> => {
+export const begun = async (heeded?: Signal[], job: RenderJob = JOB): Promise<Begun> => {
   const rendering = renderingWith(heeded);
-  const rendered = rendering.renderer.render(JOB).catch(String);
+  const rendered = rendering.renderer.render(job).catch(String);
   await pass();
   const child = current(rendering);
   const gotAfter = async (ms: number): Promise<unknown[]> => {

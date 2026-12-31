@@ -99,3 +99,17 @@ test("[VIEW-20] a host asks a view to lay its page out once it is initialized", 
   expect(asked).toStrictEqual({ jsonrpc: "2.0", id: idOf(asked), method: PRINT, params: { as: "png", part: "s1" } });
   expect(await printing).toStrictEqual(PRINTOUT);
 });
+
+test("[VIEW-20] a host distinguishes no print method from a failed print, and a view reports a thrown handler", async () => {
+  const { mounted, view } = subject();
+  const missing = mounted.print({ as: "pdf" });
+  await view.send({ jsonrpc: "2.0", id: idOf(await firstAsked(view)), error: { code: METHOD_NOT_FOUND, message: "Method not found." } });
+  expect(await missing).toBeUndefined();
+
+  const broken = mounted.print({ as: "pdf" });
+  await view.send({ jsonrpc: "2.0", id: idOf(await view.next()), error: { code: ERRORS.Internal.code, message: "boom" } });
+  await expect(broken).rejects.toThrow("boom");
+
+  const { host } = await connected(undefined, { print: () => Promise.reject(new Error("slide failed")) });
+  expect(await host.ask(PRINT, { as: "pdf" })).toMatchObject({ error: { code: ERRORS.Internal.code, message: "Error: slide failed" } });
+});

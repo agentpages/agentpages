@@ -5,7 +5,7 @@ import { end, ended, type RenderProcess } from "./process.js";
 const CAPTURE_MS = 5000;
 
 /** A file takes longer than a picture: it has every slide of a long deck. */
-const FILE_MS = 30_000;
+const FILE_MS = 15_000;
 
 /**
  * What a new process renders, once it has ended. A process that ends while the page is open was stopped by the page:

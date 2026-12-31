@@ -745,7 +745,7 @@ interface PartReport {
 **A PDF of a page**
 
 - `export` and `download` of section 4.4 with the `format` `pdf` print the page as it is once it has settled, under the rules of this section for a render: as a light window of 1280 by 800 shows it, in the styles for print, on A4 paper unless the page says otherwise. `losses` says when the page had not settled. `[RENDER-25]`
-- Renders, exports as `pdf` and downloads in every format take their turns in one queue, in which one runs and a few wait. A page has at most one download in it, and downloads leave its last places to the others. Whatever finds no place returns `RateLimited` with `retryAfterMs`, and a view tries its download again (REL-12). When a turn comes, the access of the caller is checked again and the page is read anew. `[RENDER-26]`
+- Renders, exports as `pdf` or `png` and downloads in every format take their turns in one queue, in which one runs and a few wait. A page has at most one download in it, and downloads leave its last places to the others. Whatever finds no place returns `RateLimited` with `retryAfterMs`, and a view tries its download again (REL-12). When a turn comes, the access of the caller is checked again and the page is read anew. `[RENDER-26]`
 
 **Isolation**
 

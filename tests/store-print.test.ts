@@ -2,7 +2,9 @@ import type { Answer, Printout } from "@agentpages/protocol";
 import { slidesType } from "@agentpages/slides";
 import { expect, test } from "vitest";
 import { type FakeRenderer, PICTURE, rendererOf, type Shown } from "./support/renderer.ts";
-import { call, failureOf, HTML, op, PAGE } from "./support/store.ts";
+import { docWorld } from "./support/doc-world.ts";
+import { DOWNLOAD } from "./support/downloads.ts";
+import { ask, call, failureOf, HOST_REQUEST, HTML, op, PAGE, PUBLISHED, world } from "./support/store.ts";
 import { DECK_PORTS } from "./support/stored-deck.ts";
 import { storePage } from "./support/stored-page.ts";
 
@@ -56,4 +58,30 @@ test("[DECK-97] there is no file of a deck that shows nothing, of a slide that i
     { error: "NotFound", message: "The page has no part s9. Its parts are s1, s2." },
     { error: "InvalidParams", message: "This page has no parts. Leave `part` out to see all of it." },
   ]);
+});
+
+test("[FILES-15] notes with a non-pdf format is refused before page lookup and access checks", async () => {
+  const { renderer, jobs } = rendererOf(laidOut());
+  const target = world({ ports: { renderer } });
+  const notes = { format: "png", notes: true };
+  const refusal = { error: "InvalidParams", message: "notes: only a pdf has notes. Ask for format pdf, or leave notes out." };
+  const { url } = await storePage({ type: slidesType(HTML), ports: { ...DECK_PORTS, renderer } });
+
+  expect(failureOf(await call(target, ["pages_export", { pageId: PAGE, opId: op(51), fileId: "x", name: "x", ...notes }]))).toMatchObject(refusal);
+  expect(failureOf(await ask(target, { method: DOWNLOAD, params: notes, url: "https://pages.test/p/missing/secret" }))).toMatchObject(refusal);
+  expect(failureOf(await target.view({ method: DOWNLOAD, params: notes, url, principal: { kind: "render", pageId: PAGE }, requestId: HOST_REQUEST }))).toMatchObject(refusal);
+  expect(jobs).toStrictEqual([]);
+});
+
+test("[FILES-15] a document has no png without opening a browser, and an html page prints as a page", async () => {
+  const { renderer, jobs } = rendererOf(PICTURE);
+  const doc = await docWorld({ renderer });
+  const refused = await doc.agent("pages_export", { opId: op(52), fileId: "x", name: "x", format: "png" });
+  const html = world({ ports: { renderer } });
+  await call(html, PUBLISHED);
+  const printed = await call(html, ["pages_export", { pageId: PAGE, opId: op(53), fileId: "p", name: "p", format: "pdf" }]);
+
+  expect(refused).toMatchObject({ error: "InvalidParams", message: "format: png is a file of the sheets that a view lays out, and this page has none. Ask for pdf." });
+  expect(jobs).toMatchObject([{ pageId: PAGE, print: "page" }]);
+  expect(printed).toMatchObject({ kind: "result", result: { file: { mimeType: "application/pdf" } } });
 });

@@ -4,7 +4,7 @@ import type { Page } from "../pages/records.js";
 import { ok, refuse, slowQuery } from "../pipeline/index.js";
 import { anew } from "../render/queue.js";
 import type { Arrival } from "../state/scope.js";
-import { type Exporting, fileOf, sized } from "./convert.js";
+import { type Exporting, fileOf, notesMismatch, sized } from "./convert.js";
 import type { FileMaking } from "./print.js";
 
 /** `pages/download` of a Store with these limits: the file that `pages/export` would save, for whoever reads the page. */
@@ -13,6 +13,7 @@ export const pagesDownload =
   <P extends PagesDownloadParams>(arrival: Arrival<P, PagesDownloadResult>) =>
     slowQuery<P, Page, FileMaking,PagesDownloadResult>(arrival.schemas, {
       ...toRead(arrival),
+      malformed: notesMismatch,
       run: (context, tx) =>
         context.principal.kind === "render"
           ? Promise.resolve(refuse({ error: "Forbidden", message: "A render downloads nothing." }))

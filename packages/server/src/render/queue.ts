@@ -7,7 +7,7 @@ const PLACES = 5;
 const KEPT_FROM_DOWNLOADS = 2;
 
 /** About how long a file takes: in six attempts a view waits out the slowest print. */
-const RETRY_AFTER_MS = 3000;
+const RETRY_AFTER_MS = 5000;
 
 /** What runs when its turn comes. */
 type Turn<T> = () => Promise<Outcome<T>>;
