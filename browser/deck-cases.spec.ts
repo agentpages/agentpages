@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { casesOf, unfolded } from "../tests/support/deck-cases.ts";
+import { unfoldedCases } from "../tests/support/deck-cases.ts";
 import { BASE, photo } from "./support/deck-pictures.ts";
 import { differenceOf } from "./support/look.ts";
 
@@ -20,9 +20,11 @@ const MOST = 0.004;
 /** What a notice says is lost, which a picture shows. */
 const LOST = /^NOTICE (?:The mark of an <li>|list-style-type)/mu;
 
-for (const [html, written] of casesOf("written").filter(([, result]) => !LOST.test(result))) {
-  test(`[DECK-3] a browser shows ${html} as it shows what is stored of it`, async ({ page }) => {
-    const original = await pictureOf(page, unfolded(html));
+const folded = (text: string): string => text.replaceAll("\n", "\\n").replaceAll("\r", "\\r").replaceAll("\t", "\\t");
+
+for (const [html, written] of unfoldedCases("written").filter(([, result]) => !LOST.test(result))) {
+  test(`[DECK-3] a browser shows ${folded(html)} as it shows what is stored of it`, async ({ page }) => {
+    const original = await pictureOf(page, html);
     const stored = await pictureOf(page, written.replaceAll(/^NOTICE .*$/gmu, ""));
     const { share, place } = await differenceOf(page, [original, stored]);
     expect(share, `% of the picture that differs, at ${place}`).toBeLessThan(MOST);
