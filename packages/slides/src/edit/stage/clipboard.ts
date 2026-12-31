@@ -35,33 +35,36 @@ const clipFrom = (text: string, random: () => number): Copied | undefined => {
   return { things, contents: contentsIn(read.output.contents) };
 };
 
-/** Puts what is selected on a clipboard. Returns whether there was something. */
-const copyTo = (event: ClipboardEvent, { scene, selected }: EditedSlide): boolean => {
-  if (scene === undefined || selected.length === 0) return false;
+/** Puts what is selected on a clipboard. */
+const copyTo = (data: DataTransfer, [event, { scene, selected }]: [ClipboardEvent, EditedSlide]): void => {
+  if (scene === undefined || selected.length === 0) return;
   const words = selected.map((id) => wordsOfText(scene.element(id).one, scene.source.contents)).filter((text) => text !== "");
   event.preventDefault();
-  event.clipboardData?.setData(CLIP_TYPE, textOf(clipOf(scene, selected)));
-  event.clipboardData?.setData("text/plain", words.join("\n"));
-  return true;
+  data.setData(CLIP_TYPE, textOf(clipOf(scene, selected)));
+  data.setData("text/plain", words.join("\n"));
 };
 
-const pasteFrom = (event: ClipboardEvent, edited: EditedSlide): void => {
+const pasteFrom = (data: DataTransfer, [event, edited]: [ClipboardEvent, EditedSlide]): void => {
   const { scene } = edited;
-  const clip = clipFrom(event.clipboardData?.getData(CLIP_TYPE) ?? "", edited.random);
+  const clip = clipFrom(data.getData(CLIP_TYPE), edited.random);
   if (scene === undefined || clip === undefined) return;
   event.preventDefault();
   edited.take(pasteStep(scene, { clip, newId: edited.newIds() }), "Pasted");
 };
 
-/** Copies, cuts and pastes elements by the clipboard of the computer, also from one deck to another. */
+type ClipboardAct = (data: DataTransfer, held: [ClipboardEvent, EditedSlide]) => void;
+
+/** Copies, cuts and pastes elements by the clipboard of the computer, also from one deck to another. An event that a script makes without a clipboard is left to the browser. */
 export const followClipboard = ({ stage: { box }, edited }: StageParts): void => {
-  box.addEventListener("copy", (event) => {
-    copyTo(event, edited);
+  const follow = (type: "copy" | "cut" | "paste", act: ClipboardAct): void => {
+    box.addEventListener(type, (event) => {
+      if (event.clipboardData !== null) act(event.clipboardData, [event, edited]);
+    });
+  };
+  follow("copy", copyTo);
+  follow("cut", (data, held) => {
+    copyTo(data, held);
+    edited.run("delete");
   });
-  box.addEventListener("cut", (event) => {
-    if (copyTo(event, edited)) edited.run("delete");
-  });
-  box.addEventListener("paste", (event) => {
-    pasteFrom(event, edited);
-  });
+  follow("paste", pasteFrom);
 };

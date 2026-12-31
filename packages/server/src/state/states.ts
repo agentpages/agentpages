@@ -1,7 +1,7 @@
 import { type StateLimits, toBase64 } from "@agentpages/protocol";
 import type { Key, Reader, Value } from "@agentpages/storage";
 import { keptAt, modelOf } from "../live/find.js";
-import { countIn, type Deps, inTurn, list, type ListedRows, type Listing, ok, type Outcome, recordOf } from "../pipeline/index.js";
+import { countIn, type Deps, inTurn, list, type ListedRows, type Listing, ok, type Outcome, pageOf, recordOf } from "../pipeline/index.js";
 import { documentsPrefix } from "./keys.js";
 
 type Row = ListedRows["rows"][number];
@@ -23,16 +23,17 @@ const stateIn = async (tx: Reader, { sought: { deps, scope, collection }, row: [
 
 const withState = (stored: Value, state: Uint8Array | undefined): Value => ({ ...recordOf(stored), ...(state !== undefined && { state: toBase64(state) }) });
 
-/** The first rows with the states of their documents, as many as `maxLiveBytes` has room for, and at least one. */
+/** The first rows with their states, up to maxLiveBytes and always including the first document. */
 const withStates = async (tx: Reader, { sought, rows }: { sought: Sought; rows: readonly Row[] }): Promise<Row[]> => {
+  const page: Row[] = [];
   let bytes = 0;
-  const read = await inTurn(rows, async (row): Promise<Row[]> => {
-    if (bytes > sought.maxLiveBytes) return [];
+  await inTurn(rows, async (row) => {
+    if (bytes > sought.maxLiveBytes) return;
     const state = await stateIn(tx, { sought, row });
     bytes += state?.length ?? 0;
-    return bytes > sought.maxLiveBytes && row !== rows[0] ? [] : [[row[0], withState(row[1], state)]];
+    if (page.length === 0 || bytes <= sought.maxLiveBytes) page.push([row[0], withState(row[1], state)]);
   });
-  return read.flat();
+  return page;
 };
 
 /** A page of documents with the states of those that are live (LIVE-19). */
@@ -40,7 +41,5 @@ export const listWithStates = async (listing: Listing, sought: Sought): Promise<
   const listed = await list(listing);
   if (!listed.ok) return listed;
   const rows = await withStates(listing.tx, { sought, rows: listed.value.rows });
-  if (rows.length === listed.value.rows.length) return ok({ ...listed.value, rows });
-  const cut = await list({ ...listing, paging: { ...listing.paging, limit: rows.length } });
-  return cut.ok ? ok({ ...cut.value, rows }) : cut;
+  return ok({ rows, next: pageOf(listing.prefix, [listed.value.rows, rows.length]).next ?? listed.value.next });
 };

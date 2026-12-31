@@ -3,7 +3,8 @@ import { wordsOfText } from "../../draw/title.js";
 import type { Contents } from "../../words/words.js";
 import type { SlideScene } from "../scene/scene.js";
 
-const TEXTS: Readonly<Record<string, string>> = { h1: "Heading", h2: "Heading", h3: "Heading", ul: "List", ol: "List", table: "Table", pre: "Code" };
+/** What texts are by their tags. Only a text has a tag. */
+const TEXTS: ReadonlyMap<string | undefined, string> = new Map([["h1", "Heading"], ["h2", "Heading"], ["h3", "Heading"], ["ul", "List"], ["ol", "List"], ["table", "Table"], ["pre", "Code"]]);
 
 const KINDS = { text: "Text", group: "Group", picture: "Picture", video: "Video", shape: "Shape", line: "Line", chart: "Chart", drawing: "Drawing", frame: "Page" } as const;
 
@@ -11,7 +12,7 @@ const MOST_WORDS = 80;
 
 const kindInWords = ({ kind, children, attributes: { tag } }: SlideElement): string => {
   if (kind === "group") return `${KINDS.group} of ${String(children.length)}`;
-  return (kind === "text" && tag !== undefined ? TEXTS[tag] : undefined) ?? KINDS[kind];
+  return TEXTS.get(tag) ?? KINDS[kind];
 };
 
 /** An element in words, for who does not see it. */

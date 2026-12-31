@@ -46,23 +46,21 @@ export const fold = (text: string, labels: QuoteLabels = new Map()): Folded => {
   return folded;
 };
 
-const placesOf = (words: string, text: string): number[] => {
-  if (words === "") return [];
-  const places: number[] = [];
-  for (let at = text.indexOf(words); at !== -1; at = text.indexOf(words, at + words.length)) places.push(at);
-  return places;
+const placesOf = function* (words: string, text: string): Generator<number> {
+  if (words === "") return;
+  for (let at = text.indexOf(words); at !== -1; at = text.indexOf(words, at + words.length)) yield at;
 };
 
 const exactly =
   (words: string) =>
   (text: string): QuoteSpan[] =>
-    placesOf(words, text).map((from) => ({ from, to: from + words.length }));
+    [...placesOf(words, text)].map((from) => ({ from, to: from + words.length }));
 
 const loosely = (quote: string, labelsAt?: (index: number) => QuoteLabels | undefined) => {
   const words = fold(quote).text.trim();
   return (text: string, index: number): QuoteSpan[] => {
     const folded = fold(text, labelsAt?.(index));
-    return placesOf(words, folded.text).map((at) => {
+    return [...placesOf(words, folded.text)].map((at) => {
       const spans = folded.spans.slice(at, at + words.length);
       return { from: least(spans.map(({ from }) => from)), to: most(spans.map(({ to }) => to)) };
     });

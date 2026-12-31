@@ -8,7 +8,7 @@ export const followHover = ({ stage, edited }: StageParts): void => {
     const { scene } = edited;
     if (scene === undefined) return;
     const { picked, held, isGround } = underPointer(scene, { stage, edited, event });
-    const over = isGround || picked === undefined ? undefined : scene.element(picked);
+    const over = isGround ? undefined : scene.element(picked);
     element.style.cursor = over !== undefined && canMove(over) ? "move" : "";
     edited.hover(held === undefined ? over?.one.id : undefined);
   };

@@ -1,4 +1,4 @@
-import type { LineEnd, ThingOp } from "@agentpages/deck";
+import type { ElementAttributes, LineEnd, ThingOp } from "@agentpages/deck";
 import { movedBy, type Point, shifted } from "@agentpages/parts";
 import { isPinned, type SceneElement, type SlideScene } from "../scene/scene.js";
 import { type HandAct, type Lifted, looksOps, moveOp, setOp } from "./act.js";
@@ -7,7 +7,9 @@ import { pinnedOnSlide } from "./leave.js";
 import { aroundElements, levelsOf } from "./levels.js";
 import { liftedBy } from "./lift.js";
 
-const endMoved = (end: LineEnd | undefined, { x, y }: Point): LineEnd | undefined => (end !== undefined && "x" in end ? { x: Math.round(end.x + x), y: Math.round(end.y + y) } : end);
+/** The ends of a line that are points, moved by so much. An end that the line does not have stays so. */
+const endsMoved = ({ from, to }: ElementAttributes, { x, y }: Point): Record<string, LineEnd> =>
+  Object.fromEntries(([["from", from], ["to", to]] as const).flatMap(([name, end]) => (end !== undefined && "x" in end ? [[name, { x: Math.round(end.x + x), y: Math.round(end.y + y) }]] : [])));
 
 /** Pins an element on the slide itself, over all that is there. */
 const takeOut = (scene: SlideScene, { one, by }: { one: Grabbed; by: Point }): ThingOp[] => {
@@ -26,7 +28,7 @@ interface Motion {
 
 const moved = (scene: SlideScene, { one, by }: { one: Grabbed; by: Point }): Motion => {
   const { id, kind, attributes } = one.element.one;
-  if (kind === "line") return { look: liftedBy(one, by), ops: () => [setOp(id, { from: endMoved(attributes.from, by), to: endMoved(attributes.to, by) })] };
+  if (kind === "line") return { look: liftedBy(one, by), ops: () => [setOp(id, endsMoved(attributes, by))] };
   if (!isPinned(one.element.look)) return { look: liftedBy(one, by), ops: () => takeOut(scene, { one, by }) };
   const look = changeTo(one, { to: movedBy(one.area, by), parent: {} });
   return { look, ops: () => looksOps(new Map([[id, look]])) };

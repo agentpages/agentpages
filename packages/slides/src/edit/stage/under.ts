@@ -4,21 +4,23 @@ import type { SlideScene } from "../scene/scene.js";
 import type { EditedSlide } from "./edited-slide.js";
 import { pathUnder } from "./hit.js";
 
-/** What a pointer is over. */
-export interface Under {
+/** What a pointer is over, beside what a click there selects. */
+interface Hit {
   /** The elements there, from the outside in. */
   path: readonly string[];
   /** What of them is selected already. */
   held: string | undefined;
-  /** What a click selects. */
-  picked: string | undefined;
-  /** Whether a drag from here draws a frame, as there is nothing here but what all else is on. */
-  isGround: boolean;
   /** The address of a link there. */
   link: string | undefined;
   /** The groups that fill the slide, which a click goes through. */
   passed: readonly string[];
 }
+
+/** What a pointer is over, and what a click selects. A drag from the ground draws a frame, as there is nothing there but what all else is on. */
+export type Under = Hit & ({ isGround: true; picked: string | undefined } | { isGround: false; picked: string });
+
+/** What a pointer is over where it moves something. */
+export type Moved = Extract<Under, { isGround: false }>;
 
 const passedIn = (scene: SlideScene, path: readonly string[]): string[] => {
   const first = path.findIndex((id) => scene.element(id).one.kind !== "group" || !scene.isBackdrop(id));
@@ -37,5 +39,6 @@ export const underPointer = (scene: SlideScene, { stage, edited, event }: StageP
   const passed = passedIn(scene, path);
   const held = path.find((id) => edited.selected.includes(id));
   const picked = held ?? pickedBy({ path, passed: passed.length }, edited.around);
-  return { path, held, picked, passed, link: linkAt(event), isGround: picked === undefined || (held === undefined && scene.isBackdrop(picked)) };
+  const hit = { path, held, passed, link: linkAt(event) };
+  return picked === undefined || (held === undefined && scene.isBackdrop(picked)) ? { ...hit, isGround: true, picked } : { ...hit, isGround: false, picked };
 };
