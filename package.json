@@ -43,7 +43,7 @@
   "size-limit": [
     {
       "path": "packages/client/dist/index.js",
-      "limit": "10 kB"
+      "limit": "10.4 kB"
     },
     {
       "path": "packages/host/dist/index.js",

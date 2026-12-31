@@ -17,22 +17,24 @@ interface Heard {
   params: unknown;
 }
 
+type Asked = Parameters<PeerHandlers["request"]>[0];
+
 interface Subject {
   peer: Peer;
   port: Port;
   other: Scripted;
   timers: ManualTimers;
-  requests: Heard[];
+  requests: Asked[];
   notifications: Heard[];
 }
 
 const echo: PeerHandlers["request"] = (message) => Promise.resolve({ result: message });
 
 /** A peer that answers with `serve` and counts its ids from 1, and the scripted peer at the other end. */
-const subject = (serve: (message: Heard) => Promise<Served> = echo): Subject => {
+const subject = (serve: PeerHandlers["request"] = echo): Subject => {
   const { port, peer: other } = scriptedPort();
   const timers = manualTimers();
-  const requests: Heard[] = [];
+  const requests: Asked[] = [];
   const notifications: Heard[] = [];
   const handlers: PeerHandlers = {
     request: (message) => {
@@ -128,8 +130,8 @@ test("[RPC-1] a request is answered under its id with what the handler made of i
   const answers = [await other.next(), await other.next()];
 
   expect(requests).toStrictEqual([
-    { method: "known", params: { a: 1 } },
-    { method: "agentpages/absent", params: undefined },
+    { id: "host-1", method: "known", params: { a: 1 } },
+    { id: 7, method: "agentpages/absent", params: undefined },
   ]);
   expect(answers).toStrictEqual([
     { jsonrpc: "2.0", id: "host-1", result: { done: true } },
@@ -254,7 +256,7 @@ test("[RPC-4] a closed peer sends nothing more: no answer to the request it was 
 
   expect(asked).toStrictEqual({ kind: "closed" });
   expect(timers.waiting()).toBe(0);
-  expect(await heardAndSaid(target)).toStrictEqual({ ...NOTHING, requests: [{ method: "held", params: undefined }] });
+  expect(await heardAndSaid(target)).toStrictEqual({ ...NOTHING, requests: [{ id: 9, method: "held", params: undefined }] });
 });
 
 /** Answers the request `last` with its last answer, and any other with `other`. */
@@ -282,8 +284,8 @@ test("[RPC-4] a peer that serves its last answer posts it, without the mark, the
   expect(await heardAndSaid(target)).toStrictEqual({
     ...NOTHING,
     requests: [
-      { method: "held", params: undefined },
-      { method: "last", params: undefined },
+      { id: 7, method: "held", params: undefined },
+      { id: 8, method: "last", params: undefined },
     ],
   });
 });

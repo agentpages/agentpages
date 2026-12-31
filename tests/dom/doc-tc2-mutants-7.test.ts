@@ -86,7 +86,7 @@ const setupHistory = (access: ViewerAccess): { element: HTMLElement; editor: Doc
     get: () => Promise.reject(new Error("unused")),
     list: () => Promise.reject(new Error("unused")),
     commit: (input) => { spy.commits.push(input); return Promise.resolve(spy.commitReply); },
-    follow: (_spec, to) => { to.reset([]); to.current(true); return () => {}; },
+    follow: (_spec, to) => { to.reset([], 0); to.current(true); return () => {}; },
     live: makeLive(spy),
   };
   const editor = mountDocEditor(element, { scriptsOrigin: "https://scripts.example", state, timers: manualTimers(), random: () => 0.4, access, openLink: () => {}, first: MAIN });

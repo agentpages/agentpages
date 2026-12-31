@@ -4,6 +4,7 @@ import { startPoll } from "../heads/poll.js";
 import { createAttendance } from "../presence/attendance.js";
 import { startPings } from "../liveness/ping.js";
 import type { HostPorts, Mounted, Serving } from "../types.js";
+import { askingView } from "./asking.js";
 import { type FrameViews, framesOf } from "./frames.js";
 import { answering } from "./requests.js";
 
@@ -58,30 +59,33 @@ const speaker =
     if (view.isInitialized) peer.notify({ method, params });
   };
 
+const unresponsive = (view: View, on: Serving["on"]) => (): void => {
+  view.isResponsive = false;
+  on({ kind: "unresponsive" });
+};
+
 /** Serves one view of one page for one viewer over `ports`, until closed. */
 export const serve = (serving: Serving, ports: HostPorts): Mounted => {
   const { capability, on } = serving;
   const { requestTimeoutMs: timeoutMs } = capability.limits;
   const view: View = { isInitialized: false, isResponsive: true, stopPings: () => {} };
-  const lost = (): void => {
-    view.isResponsive = false;
-    on({ kind: "unresponsive" });
-  };
   const tell = (): void => {
     if (view.isInitialized && view.threads !== undefined) peer.notify({ method: THREADS, params: view.threads });
   };
   const begin = (): void => {
     if (view.isInitialized) return;
     view.isInitialized = true;
-    view.stopPings = startPings({ peer, timers: ports.timers, timeoutMs, lost });
+    view.stopPings = startPings({ peer, timers: ports.timers, timeoutMs, lost: unresponsive(view, on) });
     tell();
     attendance.begin();
+    inspector.begin();
   };
   const frames = framing(serving, { ports, peer: () => peer });
   const peer = createPeer(ports, {
     request: answering(serving, { ...ports, ...(frames && { frame: frames.request }) }),
     notification: hearing({ on, begin, frames, setPresence: (data) => { if (view.isInitialized) attendance.set(data); } }),
   });
+  const inspector = askingView(peer, timeoutMs);
   const say = speaker(peer, view);
   const attendance = createAttendance([serving, ports], say(OTHERS));
   const hearsCommits = (): boolean => capability.state?.liveChanges === true && view.isInitialized;
@@ -95,6 +99,7 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
   };
   return {
     threads: (threads) => { view.threads = threads; tell(); },
+    inspect: inspector.inspect,
     close: () => (view.closed ??= close()),
   };
 };

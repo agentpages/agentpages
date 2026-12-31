@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 interface Process {
   pid: number;
   parent: number;
 }
 
-const processes = (): Process[] =>
+/** Every process of this computer, at one moment. */
+export const processes = (): Process[] =>
   [...execFileSync("ps", ["-axo", "pid=,ppid=,stat="], { encoding: "utf8" }).matchAll(/^ *(?<pid>\d+) +(?<parent>\d+) +[^Z\n]/gmu)].map(([, pid, parent]) => ({ pid: Number(pid), parent: Number(parent) }));
 
 /** Every process under this one, its children first. */
@@ -23,8 +24,11 @@ export const alive = (pids: number[]): number[] => processes().map(({ pid }) => 
  *
  * https://chromium.googlesource.com/chromium/src/+/main/docs/security/process-sandboxes-by-platform.md
  */
-export const isConfined = (pid: number): boolean => {
-  if (process.platform === "linux") return /^Seccomp:\s+2$/mu.test(readFileSync(`/proc/${pid}/status`, "utf8"));
+const isConfined = (pid: number): boolean => {
+  if (process.platform === "linux") return existsSync(`/proc/${pid}`) && /^Seccomp:\s+2$/mu.test(readFileSync(`/proc/${pid}/status`, "utf8"));
   const script = "import ctypes, sys; print(ctypes.CDLL('/usr/lib/libSystem.B.dylib').sandbox_check(int(sys.argv[1]), None, 0))";
   return execFileSync("python3", ["-I", "-c", script, String(pid)], { encoding: "utf8" }).trim() === "1";
 };
+
+/** Those of these processes that the operating system confines. macOS says of one that has ended that it is confined, so only those that still run afterwards count. */
+export const confinedOf = (pids: number[]): number[] => alive(pids.filter((pid) => isConfined(pid)));

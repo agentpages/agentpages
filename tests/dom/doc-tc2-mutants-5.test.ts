@@ -94,7 +94,7 @@ const mountRig = (options: RigOptions = {}): Rig => {
     commit: () => Promise.resolve(COMMIT_OK),
     follow: (_spec: unknown, listener: Follower) => {
       shelfListener = listener;
-      listener.reset(options.docs ?? []);
+      listener.reset(options.docs ?? [], 0);
       listener.current(true);
       return () => {};
     },

@@ -39,7 +39,7 @@ const mountTabs = (docs: Document[], random: () => number = () => 0.5): TabRig =
     },
     follow: (_spec: unknown, to: Follower) => {
       watcher = to;
-      to.reset(docs);
+      to.reset(docs, 0);
       to.current(true);
       return () => {};
     },

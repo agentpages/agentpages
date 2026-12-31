@@ -1,31 +1,8 @@
 import { parseSync, type TSSignature, type TSTupleElement, type TSType, type TSTypeReference } from "oxc-parser";
+import { FIELD_RULES } from "./field-rules.ts";
 import { RULES, type RuleName } from "./rules.ts";
 import { ANYTHING, array, type Bounds, type Field, format, later, literal, object, record, type Shape, simple, tuple, union } from "./values.ts";
 import { numberIn, typeBlocks } from "./spec.ts";
-
-/** Section 2.1 of the spec: the rule a field follows, by its name. Every number is a count unless named here. */
-const FIELD_RULES: Record<string, RuleName> = {
-  collection: "id", id: "id", typeId: "id", threadId: "id", entryId: "id", fileId: "id", format: "id", part: "id", requestId: "id", frame: "id", key: "id", topic: "id", topics: "id",
-  pageId: "uuid", opId: "uuid", viewId: "uuid",
-  updatedAt: "timestamp", createdAt: "timestamp", at: "timestamp",
-  title: "name", name: "name", mimeType: "name",
-  description: "description", quote: "description", "BoardProperties.alt": "description",
-  body: "body", guides: "body",
-  blob: "base64", update: "base64", state: "base64",
-  limit: "limit", cursor: "cursor",
-  "agentpages/frames/open.url": "frameUrl", "Capability.version": "version",
-  "ViewThreads.tab": "id", "CommentsCompose.tab": "id",
-  "DocQuote.find": "quote", "DocView.text": "quote", "DeckQuote.find": "quote", "DeckView.text": "quote", "BoardView.text": "quote", "where.text": "quote",
-  "NewBoardElement.at": "coordinate", "BoardPoint.x": "coordinate", "BoardPoint.y": "coordinate", "BoardSpot.x": "coordinate", "BoardSpot.y": "coordinate", "BoardBox.x": "coordinate", "BoardBox.y": "coordinate",
-  "BoardProperties.size": "boardSide", "BoardFinding.size": "boardSide",
-  "BoardProperties.text": "boardText", "BoardProperties.points": "points", "BoardProperties.file": "id",
-  "BoardSpot.gap": "gap", "BoardArrange.gap": "gap", "BoardArrange.columns": "columns",
-  "BoardBox.w": "span", "BoardBox.h": "span",
-  "boxes.x": "whole", "boxes.y": "whole", "boxes.w": "whole", "boxes.h": "whole",
-  "BoardFinding.elements": "id", "BoardFinding.element": "id", "BoardFinding.line": "id",
-  "viewport.width": "side", "viewport.height": "side",
-  "crop.x": "share", "crop.y": "share", "crop.width": "share", "crop.height": "share",
-};
 
 /** Sections 5.7 to 5.9: the id of a block, a slide or an element is what the Store finds it by, and any text can be looked for. */
 const UNRULED = new Set(["DocView.id", "DeckView.id", "DeckFill.id", "section.id", "BoardView.id"]);
@@ -46,11 +23,20 @@ const OF_THEIR_OWN = new Set(["boxes"]);
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", guides: "id", exports: "exportFormat" };
 
-/** Sections 5.4 and 5.5: a thread has at least one entry, a reaction someone, a render at most so many diagnostics. */
+/** The items of these lists are ids. */
+const ITEM_RULES: Record<string, RuleName> = { parts: "id" };
+
+const MAX_PARTS = numberIn(/such as slides, at most (\d+)\. The view/u);
+
+/** Sections 4.5, 5.4 and 5.5: a thread has at least one entry, a reaction someone, a render at most so many diagnostics. */
 const LIST_BOUNDS: Record<string, Bounds> = {
   entries: { min: 1, max: Infinity },
   by: { min: 1, max: Infinity },
   diagnostics: { min: 0, max: numberIn(/At most (\d+) diagnostics are returned/u) },
+  findings: { min: 0, max: numberIn(/A `PartReport` has at most (\d+) of them/u) },
+  "LayoutFinding.elements": { min: 1, max: 2 },
+  parts: { min: 0, max: MAX_PARTS },
+  reports: { min: 0, max: MAX_PARTS },
 };
 
 /** Fields the tables use in shorthand, which no `ts` block declares, or only as something else. */
@@ -117,6 +103,9 @@ function ruled(shape: Shape, rule: RuleName | undefined): Shape {
 const bounded = (shape: Shape, bounds: Bounds | undefined): Shape =>
   bounds !== undefined && shape.item !== undefined ? array(shape.item, bounds) : shape;
 
+const itemized = (shape: Shape, rule: RuleName | undefined): Shape =>
+  rule !== undefined && shape.item !== undefined ? array(ruled(shape.item, rule)) : shape;
+
 const keyed = (shape: Shape, rule: RuleName | undefined): Shape =>
   rule !== undefined && shape.kind === "record" && shape.item !== undefined ? record(shape.item, RULES[rule]) : shape;
 
@@ -133,7 +122,7 @@ const fieldOf = (member: TSSignature, parent: string): Field[] => {
   const path = `${parent}.${name}`;
   const rule = UNRULED.has(path) ? undefined : (FIELD_RULES[path] ?? FIELD_RULES[name]);
   const declared = ruled(shapeOf(member.typeAnnotation.typeAnnotation, name), rule);
-  return [{ name, optional: member.optional, shape: bounded(keyed(declared, KEY_RULES[name]), LIST_BOUNDS[name]) }];
+  return [{ name, optional: member.optional, shape: bounded(itemized(keyed(declared, KEY_RULES[name]), ITEM_RULES[name]), LIST_BOUNDS[path] ?? LIST_BOUNDS[name]) }];
 };
 
 const objectOf = (members: TSSignature[], parent: string): Shape =>
@@ -194,20 +183,11 @@ const compositeOf = (node: TSType, parent: string): Shape => {
   if (node.type === "TSLiteralType") return literal(literalValue(node));
   if (node.type === "TSTypeLiteral") return objectOf(node.members, parent);
   if (node.type === "TSTypeReference") return referenceOf(node, parent);
-  return wrappedOf(node, parent);
-};
-
-/** A type in brackets, or a tuple of types of fixed length. */
-const wrappedOf = (node: TSType, parent: string): Shape => {
-  if (node.type === "TSParenthesizedType") return shapeOf(node.typeAnnotation, parent);
-  if (node.type === "TSTupleType") {
-    const items = node.elementTypes.flatMap((item) => ("type" in item && item.type.startsWith("TS") && item.type !== "TSNamedTupleMember" && item.type !== "TSOptionalType" && item.type !== "TSRestType" ? [shapeOf(item, parent)] : []));
-    return array(union(items), { min: items.length, max: items.length });
-  }
   throw new Error(`The spec uses ${node.type}, which these tests do not understand.`);
 };
 
 function shapeOf(node: TSType, parent: string): Shape {
+  if (node.type === "TSParenthesizedType") return shapeOf(node.typeAnnotation, parent);
   if (node.type === "TSNumberKeyword") return format("count");
   return simple(KEYWORDS[node.type] ?? "") ?? compositeOf(node, parent);
 }

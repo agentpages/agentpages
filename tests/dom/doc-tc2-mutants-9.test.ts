@@ -95,7 +95,7 @@ const buildState = (opts: ShelfCaseOpts): ShelfStateBag => {
     live: buildLive(mentionBytes(opts.mentionIds ?? []), liveTargets),
     follow: (_spec, to) => {
       follower = to;
-      if (opts.deferReset !== true) { to.reset(opts.docs ?? []); to.current(true); }
+      if (opts.deferReset !== true) { to.reset(opts.docs ?? [], 0); to.current(true); }
       return () => { stops += 1; };
     },
     commit: (input) => { commits.push(input); return Promise.resolve(COMMIT_OK); },
@@ -104,7 +104,7 @@ const buildState = (opts: ShelfCaseOpts): ShelfStateBag => {
     limits: { maxDocumentBytes: 1024, maxLiveBytes: 1_000_000, maxUpdateBytes: 65_536, maxOpsPerCommit: 10, liveChanges: true, models: [] },
     watchUnsent: (notify) => { notify(0, true); return () => {}; },
   };
-  return { state, commits, liveTargets, unfollowed: () => stops, resetDocs: (docs) => { follower?.reset(docs); } };
+  return { state, commits, liveTargets, unfollowed: () => stops, resetDocs: (docs) => { follower?.reset(docs, 0); } };
 };
 
 const mountShelfCase = (opts: ShelfCaseOpts): ShelfHarness => {

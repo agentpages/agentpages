@@ -1,4 +1,4 @@
-import { BLOCK_ATTRIBUTE } from "@agentpages/protocol";
+import { BLOCK_ATTRIBUTE, type Inspection } from "@agentpages/protocol";
 import { OPENING_MARK, type OpenPage, type Report, startProxy, takePicture, type Task, watchPage } from "@agentpages/renderer";
 import { lookup } from "node:dns/promises";
 import { once } from "node:events";
@@ -8,6 +8,11 @@ import { networkInterfaces } from "node:os";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { capturing } from "./capture.js";
 import { folderOf } from "./folder.js";
+
+declare global {
+  /** What the document that frames the page has for the process of a render. */
+  var inspectPage: (parts: string[]) => Promise<Inspection | undefined>;
+}
 
 interface Parent {
   once(event: "message", heard: (task: Task) => void): unknown;
@@ -100,6 +105,11 @@ const render = async (browser: Browser, task: Task): Promise<void> => {
           if (document.readyState !== "complete") await new Promise((resolve) => { addEventListener("load", resolve); });
           await document.fonts.ready;
         }),
+      inspect: async (parts) => {
+        const inspection = await page.evaluate((asked) => inspectPage(asked), parts);
+        await root.evaluate(() => new Promise((painted) => { requestAnimationFrame(() => { requestAnimationFrame(painted); }); }));
+        return inspection;
+      },
       scrollTo: (y) => root.evaluate((_, top) => { scrollTo({ top, behavior: "instant" }); }, y),
       measure: () => root.evaluate(({ scrollWidth, scrollHeight }) => ({ width: scrollWidth, height: scrollHeight })),
       showBlock: showingBlocks(page, task.viewport),
@@ -107,7 +117,7 @@ const render = async (browser: Browser, task: Task): Promise<void> => {
     },
     { ...task, watch },
   );
-  await say(taken);
+  if (taken !== undefined) await say(taken);
 };
 
 /** Says why the browser does not start, on one line. */

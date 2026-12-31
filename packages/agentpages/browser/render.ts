@@ -1,3 +1,5 @@
 import { mountRender } from "@agentpages/shell";
 
-mountRender(document);
+const { inspect } = mountRender(document);
+
+Object.assign(globalThis, { inspectPage: inspect });

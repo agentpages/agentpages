@@ -1,7 +1,7 @@
 import { UI_INITIALIZE } from "@agentpages/protocol";
 import { mountWhiteboardView } from "@agentpages/whiteboard";
 import { expect, test } from "vitest";
-import { bench, CAPABILITY, initialized } from "../support/client.ts";
+import { bench, initialized, STATELESS } from "../support/client.ts";
 import { setting } from "../support/drawn-boards.ts";
 import { nodeOf, one, placeOf, type ViewedBoard, viewBoard } from "../support/whiteboard-view.ts";
 
@@ -38,8 +38,6 @@ test("[BOARD-17] a board is there without files, and its pictures are named", as
 
   expect([image?.alt, image?.hasAttribute("src")]).toStrictEqual(["Dusk", false]);
 });
-
-const { state: _state, ...STATELESS } = CAPABILITY;
 
 test("[WHITEBOARD-1] a view of a host without state says that it cannot open the board", async () => {
   const { host, ports } = bench();
