@@ -51,7 +51,7 @@ test("[DECK-8] the HTML is read up to a hundred faults, and the last fault says 
 
 test("[DECK-8] CSS with too many brackets in each other is not read", () => {
   expect(refusedWithCodes(`<style>p{color:${"f(".repeat(25)}}</style><section><p>x</p></section>`)).toStrictEqual([
-    "limit line 1, column 8, <style>: The CSS has too many brackets in each other. Close each one",
+    "limit line 1, column 8, the HTML: The CSS has too many brackets in each other. Close each one",
   ]);
 });
 

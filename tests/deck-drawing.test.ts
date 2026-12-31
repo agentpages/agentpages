@@ -65,3 +65,8 @@ test("[DECK-6] a deep item with nothing before it is kept", () => {
 test("[DECK-4] the colours and fonts of a theme are set where the caller says", () => {
   expect(themeCss({ ...NO_THEME, colors: { ink: "#102030" }, fonts: { body: "serif" } }, ":host")).toBe(":host{--ink:#102030; --body:serif}");
 });
+
+test("[DECK-4] the looks of kinds are written as the rules of their tags, and those of kinds that nobody knows are left out", () => {
+  const kinds = { slide: { color: "#102030" }, drawing: { opacity: "0.5" }, poster: { color: "#ffffff" } };
+  expect(themeCss({ ...NO_THEME, kinds }, ":root")).toBe("section{color:#102030}\nsvg{opacity:0.5}");
+});

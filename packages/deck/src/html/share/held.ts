@@ -1,28 +1,24 @@
 import type { ThemeStyle } from "../../theme/theme.js";
 
-/** The styles of a deck and those that are added to it, by their ids and their names. */
+/** The styles of a deck and those that are added to it, in the order they apply. */
 export class Held {
-  readonly #byId = new Map<string, { style: ThemeStyle; order: number }>();
-  readonly #byName = new Map<string, ThemeStyle>();
+  readonly #styles: ThemeStyle[];
 
   constructor(styles: readonly ThemeStyle[]) {
-    for (const style of styles) this.add(style);
+    this.#styles = [...styles];
   }
 
   add(style: ThemeStyle): void {
-    this.#byId.set(style.id, { style, order: this.#byId.size });
-    if (!this.#byName.has(style.name)) this.#byName.set(style.name, style);
+    this.#styles.push(style);
   }
 
-  named(name: string): ThemeStyle | undefined {
-    return this.#byName.get(name);
+  hasNamed(wanted: string): boolean {
+    return this.#styles.some(({ name }) => name === wanted);
   }
 
   /** Some styles in the order they apply. */
-  inOrder(ids: Iterable<string>): ThemeStyle[] {
-    return [...ids]
-      .flatMap((id) => this.#byId.get(id) ?? [])
-      .toSorted((one, other) => one.order - other.order)
-      .map(({ style }) => style);
+  inOrder(ids: Iterable<string> | undefined): ThemeStyle[] {
+    const wanted = new Set(ids);
+    return this.#styles.filter(({ id }) => wanted.has(id));
   }
 }

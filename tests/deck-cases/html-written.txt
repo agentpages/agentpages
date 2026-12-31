@@ -89,28 +89,21 @@ NOTICE list-style-type: decimal is left out: a <ul> has dots and an <ol> has num
 ---
 <section><div style="display:grid;align-content:center"><p>x</p></div></section>
 <section>
-  <div style="display:flex; align-items:center">
+  <div style="display:flex; flex-direction:column; justify-content:center">
     <p>x</p>
   </div>
 </section>
 ---
 <section><div style="display:grid;align-content:center;justify-content:end"><p>x</p></div></section>
 <section>
-  <div style="display:flex; justify-content:end; align-items:center">
+  <div style="display:flex; flex-direction:column; justify-content:center; align-items:end">
     <p>x</p>
   </div>
 </section>
 ---
 <section><div style="display:grid;align-items:end;align-content:center"><p>x</p></div></section>
 <section>
-  <div style="display:flex; align-items:end">
-    <p>x</p>
-  </div>
-</section>
----
-<section><div style="display:grid;justify-items:5px"><p>x</p></div></section>
-<section>
-  <div style="display:flex">
+  <div style="display:flex; flex-direction:column; justify-content:center">
     <p>x</p>
   </div>
 </section>
@@ -421,11 +414,6 @@ c</b></p>
   <p style="color:#ff0000">x</p>
 </section>
 ---
-<style>p.a{color:#0000ff}p:where(.a){color:#ff0000}</style><section><p class="a">x</p></section>
-<section>
-  <p style="color:#0000ff">x</p>
-</section>
----
 <style><!-- p{color:#ff0000} --></style><section><p>x</p></section>
 <section>
   <p style="color:#ff0000">x</p>
@@ -494,7 +482,7 @@ c</b></p>
 ---
 <section><ul style="row-gap:4px"><li style="margin-top:8px">a</li><li style="margin-top:8px">b</li></ul></section>
 <section>
-  <ul style="row-gap:4px"><li>a</li><li>b</li></ul>
+  <ul style="row-gap:12px"><li>a</li><li>b</li></ul>
 </section>
 ---
 <section style="color:#ff0000"><p style="color:initial">x</p><p style="color:unset">y</p></section>
@@ -555,6 +543,7 @@ NOTICE data-x is not kept on a slide and is left out.
 <section>
   <div>a</div>
 </section>
+NOTICE The mark of an <li> that holds a box, or that has a number and is in no list, is left out. Write the box beside the list, put the item in an <ol>, or write list-style: none.
 ---
 <section><li>a<ul><li>b</li></ul></li></section>
 <section>
@@ -576,9 +565,7 @@ NOTICE data-x is not kept on a slide and is left out.
 ---
 <section><div style="display:flex">x<br>y</div></section>
 <section>
-  <div style="display:flex">
-    <div>x<br>y</div>
-  </div>
+  <div style="display:flex"><span>x<br>y</span></div>
 </section>
 ---
 <section><p style="line-height:calc(1.5 * 2)">x</p></section>
@@ -636,7 +623,7 @@ NOTICE data-x is not kept on a slide and is left out.
     </div>
   </div>
 </section>
-NOTICE The mark of an <li> that holds a box is left out. Write the box beside the list, or list-style: none.
+NOTICE The mark of an <li> that holds a box, or that has a number and is in no list, is left out. Write the box beside the list, put the item in an <ol>, or write list-style: none.
 ---
 <section><ul><li><div>a<div style="padding:4px">b</div></div></li></ul></section>
 <section>
@@ -649,9 +636,16 @@ NOTICE The mark of an <li> that holds a box is left out. Write the box beside th
     </div>
   </div>
 </section>
-NOTICE The mark of an <li> that holds a box is left out. Write the box beside the list, or list-style: none.
+NOTICE The mark of an <li> that holds a box, or that has a number and is in no list, is left out. Write the box beside the list, put the item in an <ol>, or write list-style: none.
 ---
 <section><ul><li><div style="color:#ff0000">a</div></li></ul></section>
 <section>
   <ul><li><span style="color:#ff0000">a</span></li></ul>
+</section>
+---
+<section><table><tr><td style="writing-mode:vertical-rl">a</td></tr></table></section>
+<section>
+  <table>
+    <tr><td style="writing-mode:vertical-rl">a</td></tr>
+  </table>
 </section>

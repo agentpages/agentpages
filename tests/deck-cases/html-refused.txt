@@ -2,7 +2,7 @@
 style_value line 1, column 92, <li>: The items of a list have one space between all of them. Set row-gap on the list
 ---
 <section><ul><li style="padding:4px">a</li></ul></section>
-style_value line 1, column 25, <li>: padding on <li> is not kept: an item of a list holds words and their look. Set row-gap for the space between items, or use list-style: none on the list for items that are boxes
+style_value line 1, column 25, <li>: padding on <li> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes
 ---
 <section><ul><li foo="1">a</li></ul></section>
 attribute_unknown line 1, column 18, <li>: There is no foo here. It takes id, class, style
@@ -29,7 +29,7 @@ drawing_form line 1, column 48, <path>: A drawing has no foo. Its look is in att
 drawing_form line 1, column 55, <path>: fill leads out of the drawing. It takes only #id, of something in the same <svg>
 ---
 <style>path{fill:url(https://a.test/b.svg#c)}</style><section><svg viewBox="0 0 1 1"><path d="M0 0"/></svg></section>
-drawing_form line 1, column 86, <path>: fill leads out of the drawing. It takes only #id, of something in the same <svg>
+drawing_form line 1, column 13, <path>: fill leads out of the drawing. It takes only #id, of something in the same <svg>
 ---
 <section><svg viewBox="0 0 1 1"><path d="M0 0" style="transform:spin"/></svg></section>
 drawing_form line 1, column 55, <path>: transform of <path> is not kept in a drawing. Write it as an attribute, such as transform="rotate(20 960 540)"
@@ -41,20 +41,20 @@ drawing_form line 1, column 55, <path>: mix-blend-mode of <path> is not kept in 
 drawing_form line 1, column 55, <path>: filter of <path> is not kept in a drawing. There are fill, fill-opacity, fill-rule, stroke, stroke-width, stroke-opacity, stroke-dasharray, stroke-dashoffset, stroke-linecap, stroke-linejoin, stroke-miterlimit, opacity, clip-path, clip-rule, mask, font-family, font-size, font-weight, font-style, text-anchor, dominant-baseline, letter-spacing, stop-color, stop-opacity, marker-start, marker-mid, marker-end, vector-effect, paint-order, visibility
 ---
 <style>div:has(p){color:#ff0000}</style><section><div><p>x</p></div></section>
-selector_unknown line 1, column 8, div:has(p): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+selector_unknown line 1, column 8, div:has(p): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p:not(){color:#ff0000}</style><section><p>x</p></section>
-selector_unknown line 1, column 8, p:not(): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+selector_unknown line 1, column 8, p:not(): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p{color:red;}   }   x</style><section><p>x</p></section>
 css_form line 1, column 24, <style>: This is not CSS near "r:red;}   }   x": selector is expected. Write name: value; in selector { }
 css_form line 1, column 29, <style>: This is not CSS near ";}   }   x": "{" is expected. Write name: value; in selector { }
 ---
 <style>a b c d e f g h i j k l:hover{color:red}</style><section><p>x</p></section>
-selector_unknown line 1, column 8, a b c d e f g h i j k l:hover: This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+selector_unknown line 1, column 8, a b c d e f g h i j k l:hover: This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>a b c d e f g h i j k l m:hover{color:red}</style><section><p>x</p></section>
-selector_unknown line 1, column 8, a b c d e f g h i j k l m:hover: This selector goes through 13 elements, and 12 are the most. Put a class on the element
+selector_unknown line 1, column 8, a b c d e f g h i j k l m:hover: This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p{background:linear-gradient(#ff0000,#0000ff) repeat no-repeat}</style><section><p>x</p></section>
 style_value line 1, column 10, p: background: A pattern repeats both ways or not at all: write repeat or no-repeat
@@ -76,7 +76,7 @@ attribute_value line 1, column 15, <img>: src is "", and takes file: and the id 
 attribute_value line 1, column 13, <p>: step is "", and takes a whole number from 1 to 99
 ---
 <style>p{ &.a{color:red} }</style><section><p>x</p></section>
-selector_unknown line 1, column 11, &.a: A rule in a rule is not read. Write it on its own, as p &.a { }
+selector_unknown line 1, column 11, &.a: A rule in a rule is not read. Write it on its own, as p.a { }
 ---
 <style>p{color:red; @media print{color:blue}}</style><section><p>x</p></section>
 at_rule line 1, column 21, @media: A slide has one size and no motion in CSS. Write plain rules; for a reveal, put step="1" and enter="fade" on the element
@@ -102,10 +102,10 @@ target_none line 1, column 61, <line>: No element has the id "c". There are: a, 
 target_none line 1, column 46, <line>: No element has the id "c". There are: a
 ---
 <section><ul><li>a<ul style="padding-left:8px"><li>b</li></ul></li></ul></section>
-style_value line 1, column 30, <ul>: padding-left on <ul> is not kept: an item of a list holds words and their look. Set row-gap for the space between items, or use list-style: none on the list for items that are boxes
+style_value line 1, column 30, <ul>: padding-left on <ul> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes
 ---
 <section><li>a<ul style="padding-left:8px"><li>b</li></ul></li></section>
-style_value line 1, column 26, <ul>: padding-left on <ul> is not kept: an item of a list holds words and their look. Set row-gap for the space between items, or use list-style: none on the list for items that are boxes
+style_value line 1, column 26, <ul>: padding-left on <ul> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes
 ---
 <section><p style="width:calc(10% * 10%)">x</p></section>
 style_value line 1, column 20, <p>: width: A length is multiplied only by a number
@@ -127,3 +127,9 @@ style_value line 1, column 20, <p>: display is "table", and takes block, flex, g
 ---
 <section><p id="i0">x</p><p id="i1">x</p><p id="i2">x</p><p id="i3">x</p><p id="i4">x</p><p id="i5">x</p><p id="i6">x</p><p id="i7">x</p><p id="i8">x</p><p id="i9">x</p><p id="i10">x</p><p id="i11">x</p><p id="i12">x</p><p id="i13">x</p><p id="i14">x</p><p id="i15">x</p><p id="i16">x</p><p id="i17">x</p><p id="i18">x</p><p id="i19">x</p><p id="i20">x</p><p id="i21">x</p><p id="i22">x</p><p id="i23">x</p><p id="i24">x</p><p id="i25">x</p><p id="i26">x</p><p id="i27">x</p><p id="i28">x</p><p id="i29">x</p><p id="i30">x</p><line from="i0.right" to="z"></section>
 target_none line 1, column 549, <line>: No element has the id "z". There are: i0, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10, i11, i12, i13, i14, i15, i16, i17, i18, i19, i20, i21, i22, i23, i24, i25, i26, i27, i28, i29
+---
+<section><div style="display:grid;justify-items:5px"><p>x</p></div></section>
+style_unknown line 1, column 35, <div>: justify-items is not kept. Use a flex group with align-items, or align-self on each
+---
+<style>p.a{color:#0000ff}p:where(.a){color:#ff0000}</style><section><p class="a">x</p></section>
+selector_unknown line 1, column 26, p:where(.a): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
