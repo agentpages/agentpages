@@ -13,16 +13,17 @@ const single = { full: false, unfinished: false, current: new Set([file, other])
 const run = { ...single, shards: [file, other], reports: [report(file, ["Survived"]), report(other, ["NoCoverage"])] };
 const previous = mergeReports({}, run);
 
-test("each shard contributes survivors, uncovered mutants and errors with source locations", () => {
-  const statuses = ["Survived", "NoCoverage", "RuntimeError", "CompileError"];
-  const state = mergeReports({}, { ...run, reports: [report(file, [...statuses, "Killed", "Timeout"]), report(other, ["Killed"])] });
+test("each shard contributes survivors and uncovered mutants, ignoring kills, timeouts and non-cutoff errors", () => {
+  const statuses = ["Survived", "NoCoverage"];
+  const state = mergeReports({}, { ...run, reports: [report(file, [...statuses, "Killed", "Timeout", "RuntimeError", "CompileError"]), report(other, ["Killed"])] });
   expect(state).toStrictEqual({ [file]: statuses.map((status) => ({ file, status, line: 17, mutatorName: mutation.mutatorName, replacement: mutation.replacement })) });
 });
 
-test("an incremental run replaces findings, drops a clean file and retains an untested one", () => {
+test("an incremental run replaces findings, drops a clean or runtime-error file and retains an untested one", () => {
   const clean = mergeReports(previous, { ...single, reports: [report(file, ["Killed"])] });
   expect(clean).toStrictEqual({ [other]: previous[other] });
-  expect(mergeReports(clean, { ...single, shards: [other], reports: [report(other, ["RuntimeError"])] })).toMatchObject({ [other]: [{ status: "RuntimeError" }] });
+  expect(mergeReports(clean, { ...single, shards: [other], reports: [report(other, ["Survived"])] })).toMatchObject({ [other]: [{ status: "Survived" }] });
+  expect(mergeReports(clean, { ...single, shards: [other], reports: [report(other, ["RuntimeError"])] })).toStrictEqual({});
 });
 
 test("only a finished full run clears untested files", () => {

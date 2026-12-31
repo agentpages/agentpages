@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import type { Outcome, Run } from "./memory.ts";
 import { fileOf } from "./order.ts";
+import { testsReaching } from "./reach.ts";
 import { inputsOf, type Scope } from "./scope.ts";
 
 export interface Shard {
@@ -76,7 +77,51 @@ const distribute = (groups: Shard[], count: number): Shard[] => {
 
 const totalMs = (groups: Shard[]): number => groups.reduce((sum, { ms }) => sum + ms, 0);
 
-/** Keep a package together until it needs several shards. When packages compete for slots, balance individual sources by cost. */
+const reachCount = (group: Shard[]): number => testsReaching(group.flatMap(({ sources }) => sources)).length;
+
+const orderedByReach = (packages: Map<string, Shard[]>): Shard[] =>
+  [...packages.entries()]
+    .map(([name, files]) => ({ name, reach: reachCount(files), files }))
+    .toSorted((a, b) => a.reach - b.reach || a.name.localeCompare(b.name))
+    .flatMap(({ files }) => files);
+
+interface Cut {
+  start: number;
+  remainingMs: number;
+  left: number;
+}
+
+const nextShard = (items: Shard[], { start, remainingMs, left }: Cut): { shard: Shard; next: number } => {
+  const target = remainingMs / left;
+  const sources: string[] = [];
+  let ms = 0;
+  let index = start;
+  const limit = left === 1 ? items.length : items.length - left + 1;
+  while (index < limit) {
+    const item = items[index];
+    if (item === undefined) break;
+    if (left > 1 && sources.length > 0 && Math.abs(ms + item.ms - target) > Math.abs(ms - target)) break;
+    sources.push(...item.sources);
+    ms += item.ms;
+    index += 1;
+  }
+  return { shard: { sources, ms }, next: index };
+};
+
+const partition = (items: Shard[], count: number): Shard[] => {
+  const shards: Shard[] = [];
+  let start = 0;
+  let remainingMs = totalMs(items);
+  for (let left = Math.min(items.length, count); left > 0; left -= 1) {
+    const { shard, next } = nextShard(items, { start, remainingMs, left });
+    shards.push(shard);
+    start = next;
+    remainingMs -= shard.ms;
+  }
+  return shards;
+};
+
+/** Keep a package together until it needs several shards. When packages compete for slots, partition them in order of test reach. */
 export const shardsOf = (scope: Scope, { chosen, outcomes, runs }: { chosen: string[]; outcomes: Outcome[]; runs: Run[] }): Shard[] => {
   const known = bySource(outcomes);
   const ratio = wallPerMs(runs);
@@ -90,5 +135,5 @@ export const shardsOf = (scope: Scope, { chosen, outcomes, runs }: { chosen: str
   const sources = groups.flat();
   const target = Math.max(SHARD_WALL_MS, totalMs(sources) / MAX_SHARDS);
   const batches = groups.flatMap((group) => distribute(group, Math.ceil(totalMs(group) / target)));
-  return batches.length < MAX_SHARDS ? batches : distribute(sources, MAX_SHARDS);
+  return batches.length < MAX_SHARDS ? batches : partition(orderedByReach(packages), MAX_SHARDS);
 };
