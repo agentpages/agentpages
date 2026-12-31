@@ -21,7 +21,8 @@ test.each([
   click(deck, { on: elementIn(deck, "A") });
   click(deck, { on: other(deck), shiftKey: true });
 
-  expect([saidIn(deck), shownOver(deck, "grip")]).toStrictEqual(["2 selected", []]);
+  expect(saidIn(deck)).toBe("2 selected");
+  expect(shownOver(deck, "grip")).toStrictEqual([]);
 });
 
 test("[DECK-67] a frame around what is locked does not select it", async () => {

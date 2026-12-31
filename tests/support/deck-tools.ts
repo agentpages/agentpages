@@ -64,7 +64,7 @@ export const slideOf = async ({ read }: AgentDeck, id: string): Promise<string> 
 export const elementOf = async ({ read }: AgentDeck, id: string): Promise<string> => htmlIn(await read({ kind: "element", id }));
 
 /** The commits after one, as the log has them. */
-export const commitsAfter = async ({ server }: AgentDeck, after: number): Promise<Commit[]> =>
+const commitsAfter = async ({ server }: AgentDeck, after: number): Promise<Commit[]> =>
   asResult(TOOL_SCHEMAS.state_commits.result, await called(server, ["state_commits", { pageId: PAGE, scope: "page", since: after }])).commits;
 
 /** The documents that the last edit wrote, each as its collection and its id. */

@@ -44,6 +44,13 @@ export const boxed = (words: string, look: string): string => `<div style="posit
 /** A slide with two boxes, A and B. */
 export const BOXES = `<section>${boxed("A", "left:200px;top:200px")}${boxed("B", "left:800px;top:240px")}</section>`;
 
+/** Selects the named elements in order, holding Shift after the first. */
+export const selectElements = (deck: ViewedDeck, names: readonly string[]): void => {
+  names.forEach((name, at) => {
+    click(deck, { on: elementIn(deck, name), shiftKey: at > 0 });
+  });
+};
+
 /** Says where a browser lays out an element that flows, by its words. */
 export const layAt = (deck: ViewedDeck, [words, area]: [string, Area]): void => {
   laid.set(elementIn(deck, words).dataset.element ?? "", area);

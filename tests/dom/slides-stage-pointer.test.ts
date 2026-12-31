@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { inside } from "../support/opened-view.ts";
-import { BOXES, click, drag, editDeck, elementIn, handleIn, letGo, placeOf, point, pull, saidIn, savedBy, shownOver } from "../support/slides-edit.ts";
+import { BOXES, click, drag, editDeck, elementIn, handleIn, letGo, placeOf, point, pull, saidIn, savedBy, selectElements, shownOver } from "../support/slides-edit.ts";
 import { sectionIn, type ViewedDeck } from "../support/slides-view.ts";
 
 const cursorIn = ({ element }: ViewedDeck): string => inside(element, ".box").style.cursor;
@@ -43,8 +43,7 @@ test("[DECK-61] ⌘ or Ctrl on what is no link selects it, and opens nothing", a
 
 test("[DECK-64] what is dragged by the first of several selected is still first, and its place is said", async () => {
   const deck = await editDeck(BOXES);
-  click(deck, { on: elementIn(deck, "A") });
-  click(deck, { on: elementIn(deck, "B"), shiftKey: true });
+  selectElements(deck, ["A", "B"]);
   drag(deck, { on: elementIn(deck, "A"), path: [{ x: 0, y: 0 }, { x: 40, y: 20 }], altKey: true });
 
   expect(saidIn(deck)).toBe("At 240, 220, 300 by 200");

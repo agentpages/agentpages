@@ -16,7 +16,7 @@ test("[DECK-66] a group of pinned elements is painted where the last of them was
   expect([await grouped(["A", "B"]), await grouped(["A", "B", "C"])]).toStrictEqual([["AB", "X", "C", "D"], ["X", "ABC", "D"]]);
 });
 
-const groupInFlow = (deck: ViewedDeck): void => {
+const groupPair = (deck: ViewedDeck): void => {
   click(deck, { on: elementIn(deck, "A") });
   click(deck, { on: elementIn(deck, "A") });
   click(deck, { on: elementIn(deck, "B"), shiftKey: true });
@@ -25,7 +25,7 @@ const groupInFlow = (deck: ViewedDeck): void => {
 
 test("[DECK-66] elements that flow and take no share of the row are grouped in a group that takes none", async () => {
   const deck = await editDeck('<section><div style="display:flex"><div><p>A</p></div><div><p>B</p></div></div></section>');
-  groupInFlow(deck);
+  groupPair(deck);
 
   expect(lookOf(deck, "AB")).toStrictEqual({ display: "flex" });
 });

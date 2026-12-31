@@ -2,7 +2,7 @@ import type { NewThing } from "@agentpages/deck";
 import { expect, test } from "vitest";
 import { inside } from "../support/opened-view.ts";
 import { slideEdit } from "../support/slides.ts";
-import { click, drag, editDeck, elementIn, letGo, lieAt, placeOf, point, pull, saidIn, savedBy, shownOver } from "../support/slides-edit.ts";
+import { click, drag, editDeck, elementIn, letGo, lieAt, placeOf, point, pull, saidIn, savedBy, selectElements, shownOver } from "../support/slides-edit.ts";
 import { onSlideIn, press, sectionIn, viewDeck, type ViewedDeck } from "../support/slides-view.ts";
 
 const BOX = "position:absolute;width:300px;height:200px";
@@ -33,8 +33,7 @@ test("[DECK-67] each click on an element goes one step further in, and then stay
 
 test("[DECK-67] a click on nothing selects nothing, and with Shift leaves what is selected", async () => {
   const deck = await editDeck(BOXES);
-  click(deck, { on: elementIn(deck, "A") });
-  click(deck, { on: elementIn(deck, "B"), shiftKey: true });
+  selectElements(deck, ["A", "B"]);
   click(deck, { on: sectionIn(deck), shiftKey: true });
   const kept = saidIn(deck);
   click(deck, { on: elementIn(deck, "B"), shiftKey: true });
@@ -199,11 +198,11 @@ test.each(NAMES)("[DECK-67] %s is said as what it is", async (html, said) => {
   expect(saidIn(deck)).toBe(`${said}, 1 of 1`);
 });
 
-const pinned = (id: string, left: number): NewThing => ({ id, kind: "shape", set: { position: "absolute", left: `${String(left)}px`, top: "200px", width: "300px", height: "200px" } });
+const absoluteBox = (id: string, left: number): NewThing => ({ id, kind: "shape", set: { position: "absolute", left: `${String(left)}px`, top: "200px", width: "300px", height: "200px" } });
 
 test("[DECK-67] a group without a size has the outline of what it holds, and is dragged by that", async () => {
   const deck = await editDeck("<section></section>");
-  await deck.commit(slideEdit("s1", { ops: [{ op: "insert", root: "elements", things: [{ id: "g", kind: "group", set: { position: "absolute", left: "0px", top: "0px" }, holds: [pinned("a", 200), pinned("b", 800)] }], at: { side: "end" } }] }));
+  await deck.commit(slideEdit("s1", { ops: [{ op: "insert", root: "elements", things: [{ id: "g", kind: "group", set: { position: "absolute", left: "0px", top: "0px" }, holds: [absoluteBox("a", 200), absoluteBox("b", 800)] }], at: { side: "end" } }] }));
   await deck.pass();
   const shape = (): HTMLElement => onSlideIn(deck, "shape");
   click(deck, { on: shape() });
