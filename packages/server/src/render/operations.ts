@@ -66,8 +66,11 @@ const resultOf = (beginning: Beginning, picture: Picture): Outcome<RenderResult>
   return { ...ok({ version: beginning.job.version, seq: inspection?.seq ?? beginning.seq, settled, image: { mimeType, ...size }, page, ...diagnosed(picture) }), image: { mimeType, data } };
 };
 
+const BOTH: { error: "InvalidParams"; message: string } = { error: "InvalidParams", message: "`part` is a slide and `block` a block of a document: send one of them, not both." };
+
 const pagesRender = ({ renderer, queue }: Rendering): Handler<RenderInput, RenderResult, Agent> =>
   slowQuery<RenderInput, Page, Beginning, RenderResult, Agent>(TOOL_SCHEMAS.pages_render, {
+    malformed: ({ part, block }) => (part !== undefined && block !== undefined ? BOTH : undefined),
     target: readablePage(),
     limits: ({ viewport = RENDER_DEFAULTS.viewport }) => viewportProblem({ viewport, limits: renderer.limits }),
     run: async (context, tx) => {

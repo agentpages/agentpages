@@ -58,3 +58,15 @@ test("[RENDER-31] a part of a page that has no parts is refused, and no browser 
   expect(jobs).toStrictEqual([]);
   expect(failureOf((await renderingPart({})).answer)).toMatchObject(refusal);
 });
+
+test("[RENDER-30] sending both part and block is refused before page lookup and viewport limits", async () => {
+  const { renderer, jobs } = rendererOf(PICTURE);
+  const target = world({ ports: { renderer } });
+  const both = { pageId: PAGE, part: "s2", block: { id: "b1" } };
+  const refusal = { error: "InvalidParams", message: "`part` is a slide and `block` a block of a document: send one of them, not both." };
+
+  expect(failureOf(await call(target, ["pages_render", both]))).toMatchObject(refusal);
+  await callEach(target, TYPED_PAGE);
+  expect(failureOf(await call(target, ["pages_render", { ...both, viewport: { width: 99999, height: 99999 } }]))).toMatchObject(refusal);
+  expect(jobs).toStrictEqual([]);
+});
