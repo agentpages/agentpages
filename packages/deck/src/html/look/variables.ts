@@ -100,7 +100,7 @@ export class Expander {
     const variable = variables.get(name);
     if (variable !== undefined) return this.#valueOf(variable, isFont);
     if (instead === undefined) throw new Unfit(`var(${name}) is not set: ${named(variables)}`, "token_none");
-    return this.expand(instead.flatMap((part) => (part.type === "Raw" ? partsOf(part.value) : [part])), { variables, isFont });
+    return this.expand(partsOf(textOfAll(instead)), { variables, isFont });
   }
 
   #valueOf(variable: Variable, isFont: boolean): CssPart[] {

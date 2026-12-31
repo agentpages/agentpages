@@ -33,9 +33,9 @@ const sizeText = (parts: readonly CssPart[], around: Surroundings): string | und
 };
 
 const repeatText = (parts: readonly CssPart[]): string => {
-  const word = wordOf(parts[0]);
-  if (parts.length > 1 || (word !== undefined && !/^(?:no-)?repeat$/u.test(word))) throw new Unfit("A pattern repeats both ways or not at all: write repeat or no-repeat");
-  return word === "no-repeat" ? " no-repeat" : "";
+  const text = textOfAll(parts);
+  if (!/^(?:no-)?repeat$/u.test(text)) throw new Unfit("A pattern repeats both ways or not at all: write repeat or no-repeat");
+  return text === "no-repeat" ? " no-repeat" : "";
 };
 
 interface LayerParts {
@@ -53,7 +53,7 @@ const gradientText = ({ image, position, size, repeat }: LayerParts, around: Sur
 };
 
 const pictureOf = ({ position, size }: LayerParts, { source, around }: { source: string; around: Surroundings }): BackedPicture => {
-  const wanted = isSaid(size) ? printed(size, around) : "auto";
+  const wanted = printed(size, around);
   if (!/^(?:cover|contain|100%(?: 100%)?)$/u.test(wanted)) throw new Unfit("A picture behind something is url(file:<id>) with the size cover, contain or 100%. For another size, place an <img>");
   return { source, fit: wanted.startsWith("100%") ? "fill" : wanted, at: isSaid(position) ? positionText(position, around) : "0% 0%" };
 };

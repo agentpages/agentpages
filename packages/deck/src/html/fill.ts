@@ -41,7 +41,7 @@ const quoted = (value: string): string => value.replaceAll("&", "&amp;").replace
 /** What a box says first, so that it has the look of the element whose place it takes under its own. */
 const attributesFor = ({ name, classes, style }: NamedSlot, { tag, attributes }: LoneTag): string => {
   const fit = tag === "img" || tag === "video" ? "object-fit:cover;" : "";
-  return ` id="${name}" class="${quoted(`${classes} ${attributes["class"] ?? ""}`)}" style="${quoted(`${fit}${style};${attributes["style"] ?? ""}`)}"`;
+  return ` id="${name}" class="${quoted([classes, attributes["class"]].join(" "))}" style="${quoted(fit + [style, attributes["style"]].join(";"))}"`;
 };
 
 const putIn = (slot: NamedSlot, sent: string): Put => {
@@ -88,7 +88,7 @@ const offsetOf = (html: string, { line, column }: HtmlFault): number => html.spl
 export const faultIn = ({ html, parts }: Pick<Filled, "html" | "parts">, fault: HtmlFault): string => {
   const at = offsetOf(html, fault);
   const part = parts.find((one) => at >= one.start && at < one.start + textOf(one).length);
-  const reason = fault.message.replace(/^line \d+, column \d+, /u, "");
+  const reason = fault.message.slice(`line ${String(fault.line)}, column ${String(fault.column)}, `.length);
   if (part === undefined) return reason;
   const before = part.sent.slice(0, part.instead === undefined ? part.from + at - part.start : part.from).split("\n");
   return `${part.field}: line ${String(before.length)}, column ${String((before.at(-1) ?? "").length + 1)}, ${reason}`;

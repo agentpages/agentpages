@@ -34,7 +34,7 @@ const classesOf = (value = ""): string[] => [...new Set(value.split(/\s+/u).filt
 /** Where a value starts, from where its attribute does. */
 const valueOffset = (html: string, from: number): number => {
   const before = /^[^\s=>]*\s*=\s*["']?/u.exec(html.slice(from, from + 200))?.[0];
-  return from + (before ?? "").length;
+  return from + (before?.length ?? 0);
 };
 
 /** Takes what the parser finds, as a tree. */

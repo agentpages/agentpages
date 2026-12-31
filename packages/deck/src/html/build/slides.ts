@@ -1,7 +1,7 @@
 import type { SlideWords } from "../content.js";
 import { cut } from "../faults/faults.js";
 import type { HtmlLook } from "../look/look.js";
-import { isTag, type SourceNode, type TagNode } from "../source/nodes.js";
+import { isTag, type SourceNode, tagsIn, type TagNode } from "../source/nodes.js";
 import type { Surroundings } from "../values/amount.js";
 import { slideAttributesOf } from "./attributes.js";
 import { Blocks } from "./blocks.js";
@@ -107,10 +107,14 @@ export class Slides {
 
   /** The paragraphs of the notes. */
   #notes({ children, look }: HtmlBox): SlideWords[][] {
-    const paragraphs: HtmlInside[][] = [[]];
+    let paragraph: HtmlInside[] = [];
+    const paragraphs = [paragraph];
     for (const child of children) {
-      if (isWords(child)) paragraphs.at(-1)?.push(child);
-      else paragraphs.push(this.#paragraph(child), []);
+      if (isWords(child)) paragraph.push(child);
+      else {
+        paragraph = [];
+        paragraphs.push(this.#paragraph(child), paragraph);
+      }
     }
     return paragraphs.filter((one) => !one.every(isBlank)).map((one) => this.#blocks.wording.of(one, { around: look.environment }));
   }
@@ -127,10 +131,12 @@ const hasSection = ({ children }: TagNode): boolean => children.some((child) => 
 
 /** A slide that says nothing of what is behind it shows what the page has there. */
 const withBackground = (look: HtmlLook, above: readonly HtmlLook[]): HtmlLook => {
-  const behind = above.find(({ entries }) => entries.has("background"));
-  const entry = behind?.entries.get("background");
-  if (look.entries.has("background") || behind === undefined || entry === undefined) return look;
-  return { ...look, behind: behind.behind, entries: new Map([...look.entries, ["background", { ...entry, isOwn: false }]]) };
+  if (look.entries.has("background")) return look;
+  for (const { behind, entries } of above) {
+    const entry = entries.get("background");
+    if (entry !== undefined) return { ...look, behind, entries: new Map([...look.entries, ["background", { ...entry, isOwn: false }]]) };
+  }
+  return look;
 };
 
 const onCanvas = (look: HtmlLook): HtmlLook => {
@@ -145,6 +151,6 @@ export const wrapped = (making: HtmlMaking, body: TagNode): void => {
     if (isTag(node) && node.tag === "section") refuse(making, { node, code: "tag_unknown", reason: "<section> is a slide, and these go on one. Send what is in it, or put it beside a slide or in the deck" });
   }
   const section: TagNode = { tag: "section", attributes: new Map(), classes: [], children: body.children, parent: body, position: 1, place: body.place };
-  for (const child of section.children) if (isTag(child)) child.parent = section;
+  for (const child of tagsIn(section)) child.parent = section;
   body.children = [section];
 };
