@@ -11,7 +11,7 @@ type LayoutName = "display" | "flex-direction" | "row-gap" | "column-gap" | "jus
 
 type PaintName = "background" | `border-${Side}` | `border-${Corner}-radius` | "box-shadow" | "opacity" | "filter" | "transform" | "object-fit" | "object-position" | "mix-blend-mode";
 
-type WordName = "color" | "font-family" | "font-size" | "font-weight" | "font-style" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "text-shadow" | "text-decoration" | "text-decoration-color" | "text-decoration-thickness" | "white-space" | "writing-mode";
+type WordName = "color" | "font-family" | "font-size" | "font-weight" | "font-style" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "text-shadow" | "text-decoration" | "text-decoration-color" | "text-decoration-thickness" | "white-space" | "text-wrap" | "writing-mode";
 
 /** A property of how something looks, named as in CSS. A side or a corner is a property of its own, so that two people who change two of them both keep theirs. */
 export type StyleName = PlaceName | LayoutName | PaintName | WordName;
@@ -85,5 +85,6 @@ export const STYLES: Readonly<Record<StyleName, Rule<string>>> = {
   "text-decoration-color": values.COLOURS,
   "text-decoration-thickness": values.THICKNESS,
   "white-space": oneOf("normal", "nowrap", "pre", "pre-wrap"),
+  "text-wrap": oneOf("wrap", "balance"),
   "writing-mode": oneOf("horizontal-tb", "vertical-rl", "vertical-lr"),
 };

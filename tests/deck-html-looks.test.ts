@@ -25,6 +25,7 @@ const BY_INITIAL: readonly [value: string, names: readonly string[]][] = [
   ["16px", ["font-size"]],
   ["400", ["font-weight"]],
   ["start", ["text-align"]],
+  ["wrap", ["text-wrap"]],
   ["horizontal-tb", ["writing-mode"]],
 ];
 
@@ -44,7 +45,7 @@ test.for([...INITIALS, ["position", "relative"], ["display", "block"], ["backgro
 /** Each property that CSS hands down, with a value that is not its first. */
 const HANDED_DOWN: Style = {
   color: "#ff0000", "font-family": "Georgia", "font-size": "30px", "font-weight": "700", "font-style": "italic", "font-variant-numeric": "tabular-nums",
-  "line-height": "1.2", "letter-spacing": "2px", "text-align": "center", "text-transform": "uppercase", "text-shadow": "1px 1px 1px #ff0000", "white-space": "nowrap", "writing-mode": "vertical-rl",
+  "line-height": "1.2", "letter-spacing": "2px", "text-align": "center", "text-transform": "uppercase", "text-shadow": "1px 1px 1px #ff0000", "white-space": "nowrap", "text-wrap": "balance", "writing-mode": "vertical-rl",
 };
 
 test.for(Object.entries(HANDED_DOWN))("[DECK-3] %s: %s goes from an element to those in it, which do not keep it again", ([name, value]) => {

@@ -18,7 +18,7 @@ test("[DECK-42] a slide is called by its largest heading, else its first words, 
 
   expect(await shownBy(deck, { kind: "outline" })).toMatchInlineSnapshot(`
     "@deck {}
-    @layouts title(title, subtitle) section(title, subtitle) title-body(title, body) two-columns(title, left, right) picture-caption(picture, caption) quote(quote, by) big-number(number, label) closing(title, subtitle)
+    @layouts title(title, subtitle) section(title, subtitle) title-body(title, body) two-columns(title, left, right) wide(title, main) numbers(title, first, first-is, second, second-is, third, third-is, fourth, fourth-is) big-number(number, label) picture-caption(picture, caption) quote(quote, by) closing(title, subtitle)
     @section q1 "Part q1" of 1 slide
     @t2 hash 2 elements "two" skipped
     @t3 hash 2 elements "three"
@@ -51,7 +51,7 @@ test("[DECK-55] a section that is deleted leaves its slides where they are, and 
 
   expect(await shownBy(deck, { kind: "outline" })).toMatchInlineSnapshot(`
     "@deck {}
-    @layouts title(title, subtitle) section(title, subtitle) title-body(title, body) two-columns(title, left, right) picture-caption(picture, caption) quote(quote, by) big-number(number, label) closing(title, subtitle)
+    @layouts title(title, subtitle) section(title, subtitle) title-body(title, body) two-columns(title, left, right) wide(title, main) numbers(title, first, first-is, second, second-is, third, third-is, fourth, fourth-is) big-number(number, label) picture-caption(picture, caption) quote(quote, by) closing(title, subtitle)
     @section q2 "Part q2" of 1 slide
     @s1 hash 2 elements "Kestrel pilot"
     @s2 hash 5 elements "Six weeks"
@@ -96,7 +96,7 @@ test("[DECK-42] [DECK-52] the theme shows the layouts of the deck after its CSS,
   expect([said, await shownBy(deck, { kind: "theme" })]).toMatchInlineSnapshot(`
     [
       "@theme changed
-    notice: The deck has layouts of its own now: agenda, end. Those it had before any was set are not there any more: title, section, title-body, two-columns, picture-caption, quote, big-number, closing.",
+    notice: The deck has layouts of its own now: agenda, end. Those it had before any was set are not there any more: title, section, title-body, two-columns, wide, numbers, big-number, picture-caption, quote, closing.",
       "<style>
     :root{--accent:#cc3311; --ink:#102030}
     .title{color:var(--ink); font-size:120px}
@@ -125,7 +125,7 @@ test("[DECK-52] a deck is told that the starters are gone only when it gets its 
     [
       "@deck {"title":"Pilot"}",
       "@theme changed
-    notice: The deck has layouts of its own now: agenda, end. Those it had before any was set are not there any more: title, section, title-body, two-columns, picture-caption, quote, big-number, closing.",
+    notice: The deck has layouts of its own now: agenda, end. Those it had before any was set are not there any more: title, section, title-body, two-columns, wide, numbers, big-number, picture-caption, quote, closing.",
       "@theme changed",
     ]
   `);
@@ -143,17 +143,19 @@ test("[DECK-53] a slide from a layout has what was sent for it, and a notice nam
       "@theme changed
     @order s1 s2 s3 n1 n2
     @n1 hash 0 elements
-    @n2 hash 2 elements "Two"
+    @n2 hash 1 element "Two"
+    notice: Slides from these layouts use the colors paper, ink, accent and muted and the fonts head and body. The theme got those it did not have: paper #f7f3ea; muted #586569; head Avenir Next, Segoe UI, Roboto, Helvetica Neue, sans-serif; body Avenir Next, Segoe UI, Roboto, Helvetica Neue, sans-serif. To give the deck its own look, set them in the theme.
     notice: Left out, for nothing was sent for them: title, body of n1; left, right of n2.",
       "@theme changed
     @order s1 s2 s3 n1 n2 n3
-    @n3 hash 2 elements "Said"",
-      "@n3 hash 2 elements "Said"
-    @new1 hash p "Said"
-    @new2 hash p "Ana"
-    <section id="n3" style="padding:96px 128px; display:flex; flex-direction:column; row-gap:32px; justify-content:center">
-      <p id="new1" class="quote">Said</p>
-      <p id="new2" class="subtitle">Ana</p>
+    @n3 hash 3 elements "Said"",
+      "@n3 hash 3 elements "Said"
+    @new1 hash group of 2
+    <section id="n3" style="padding:104px 120px; display:flex; flex-direction:column; justify-content:center; background:var(--paper); color:var(--ink); font-family:var(--body); font-size:44px; line-height:1.35">
+      <div id="new1" style="padding-left:64px; display:flex; flex-direction:column; row-gap:48px; border-left:16px solid var(--accent)">
+        <p id="new2" class="quote">Said</p>
+        <p id="new3" class="label">Ana</p>
+      </div>
       <aside><p>Say it slowly</p></aside>
     </section>",
     ]
@@ -165,7 +167,7 @@ test("[DECK-38] a set of the theme does colours and fonts before the styles that
     [
       "@theme changed
     notice: The theme has a new style, lead.
-    notice: The deck has layouts of its own now: agenda. Those it had before any was set are not there any more: title, section, title-body, two-columns, picture-caption, quote, big-number, closing.",
+    notice: The deck has layouts of its own now: agenda. Those it had before any was set are not there any more: title, section, title-body, two-columns, wide, numbers, big-number, picture-caption, quote, closing.",
     ]
   `);
 });
