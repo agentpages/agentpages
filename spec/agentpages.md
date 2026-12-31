@@ -1526,7 +1526,7 @@ A person who may write the page changes the deck in the same view:
 - `losses` names the slides that were left out, that have notes the file lacks, a video, another page, steps or a transition, and in a PNG those with links. `[DECK-95]`
 - In a ZIP the pictures are named by their place in it, `001.png` and on. `[DECK-96]`
 - A PowerPoint file has a slide for each slide of the deck, hidden where it is skipped, or only the slide that `part` names. Each text is a text box that can be changed, in the place and size that the view draws it. `losses` names what it does not carry, by slide. `[DECK-108]`
-- A deck with no slide to show has no file: `InvalidParams`. A slide that is not there returns `NotFound`, which names those there are. `[DECK-97]`
+- A deck with no slide — or, for a PDF or PNG, no slide to show — has no file: `InvalidParams`. A slide that is not there returns `NotFound`, which names those there are. `[DECK-97]`
 
 ## 7. Reliability
 

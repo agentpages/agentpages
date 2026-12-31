@@ -59,10 +59,20 @@ test("[FILES-15] [DECK-108] a deck is a PowerPoint file that its view makes in t
   expect(answer).toMatchObject({ kind: "result", result: { file: { mimeType: DECK_EXPORTS.pptx.mimeType, size: 4 }, losses } });
 });
 
-test("[FILES-15] a view that makes no file leaves none, and says what to check", async () => {
+test("[FILES-15] a view that makes no file leaves none as invalid params", async () => {
   const { answer } = await exporting(PICTURE, { format: "pptx" });
 
-  expect(failureOf(answer)).toMatchObject({ error: "Unavailable", message: "The view of this page made no file of it: it took too long, or the page has no such part. Check `part`, and repeat the call." });
+  expect(failureOf(answer)).toMatchObject({ error: "InvalidParams", message: "The view of this page makes no file of this format. Ask for another format." });
+});
+
+test("[DECK-97] there is no pptx of an empty deck or of a slide that is not there", async () => {
+  const empty = await exporting({ ...PICTURE, inspection: { seq: 4, parts: [], reports: [] } }, { format: "pptx" });
+  const missing = await exporting({ ...PICTURE, inspection: { seq: 4, parts: ["s1", "s2"], reports: [] } }, { format: "pptx", part: "s9" });
+
+  expect([empty, missing].map(({ answer }) => failureOf(answer))).toMatchObject([
+    { error: "InvalidParams", message: "The page shows no part, so there is no file of it to make." },
+    { error: "NotFound", message: "The page has no part s9. Its parts are s1, s2." },
+  ]);
 });
 
 test("[DECK-97] there is no file of a deck that shows nothing, of a slide that is not there, or of a part of a view that lays out none", async () => {

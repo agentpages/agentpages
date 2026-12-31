@@ -34,7 +34,10 @@ const transform = (item: LaidOutElement, flip: { flipH?: boolean | undefined; fl
   });
 };
 
-const geometry = (prst: string): string => tag("a:prstGeom", { prst, $: "<a:avLst/>" });
+const geometry = (prst: string, guides?: string): string => tag("a:prstGeom", { prst, $: tag("a:avLst", guides === undefined ? undefined : { $: guides }) });
+
+const radius = ({ width, height }: Placement["box"]): string =>
+  tag("a:gd", { name: "adj", fmla: `val ${String(Math.min(50000, Math.round(24 / Math.min(width, height) * 100000)))}` });
 
 const fixed = (type: string, { name, extra }: { name: string; extra: string }): string =>
   tag(`p:nv${type}Pr`, { $: name + extra + "<p:nvPr/>" });
@@ -63,8 +66,7 @@ const percent = (share: number): number => Math.round(measure(share, [0, 1]) * 1
 
 const source = ({ mediaType, bytes, kind, crop }: LaidOutImage, { key, loss, links, archive }: DrawingContext): string => {
   if (kind !== "picture") loss(`${kind} exported as a static picture`);
-  const path = `media/image${key}.${mediaType.slice(6)}`;
-  archive.part(`ppt/${path}`, { type: mediaType, data: bytes });
+  const path = archive.media(`media/image${key}.${mediaType.slice(6)}`, { type: mediaType, data: bytes });
   const blip = tag("a:blip", { "r:embed": links.add("image", `../${path}`) });
   const rect = crop && { l: percent(crop.left), t: percent(crop.top), r: percent(crop.right), b: percent(crop.bottom) };
   if (rect && (rect.l + rect.r >= 100000 || rect.t + rect.b >= 100000)) throw new RangeError("Empty crop");
@@ -83,8 +85,9 @@ const shapeOf = (item: Extract<LaidOutElement, { kind: "text" | "shape" }>, cont
   const { name, loss } = context;
   const extra = tag("p:cNvSpPr", { txBox: item.kind === "text" });
   const preset = item.kind === "text" ? "rect" : PRESETS[item.shape];
+  const guides = preset === "roundRect" ? radius(item.box) : undefined;
   const look = fillOf(item.fill, loss) + strokeOf(item.stroke);
-  const props = tag("p:spPr", { $: transform(item) + geometry(preset) + look });
+  const props = tag("p:spPr", { $: transform(item) + geometry(preset, guides) + look });
   const text = item.paragraphs === undefined ? "" : tag("p:txBody", { $: body({ ...item, paragraphs: item.paragraphs }, context) });
   return tag("p:sp", { $: fixed("Sp", { name, extra }) + props + text });
 };

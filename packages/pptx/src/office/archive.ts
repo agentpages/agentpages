@@ -10,6 +10,7 @@ type Data = string | Uint8Array | Promise<Uint8Array>;
 
 export class Archive {
   readonly #zip = new JSZip();
+  readonly #media = new Map<string, Map<Uint8Array, string>>();
   readonly #types: string[] = [tag("Default", { Extension: "rels", ContentType: "application/vnd.openxmlformats-package.relationships+xml" })];
 
   #write(path: string, content: Data): void {
@@ -21,6 +22,16 @@ export class Archive {
     this.#types.push(tag("Override", { PartName: `/${path}`, ContentType: mime }));
     this.#write(path, data);
     if (links !== undefined) this.#relationships(path, links);
+  }
+
+  media(path: string, { type, data }: { type: string; data: Uint8Array }): string {
+    const byType = this.#media.get(type) ?? new Map<Uint8Array, string>();
+    const kept = byType.get(data);
+    if (kept !== undefined) return kept;
+    this.part(`ppt/${path}`, { type, data });
+    byType.set(data, path);
+    this.#media.set(type, byType);
+    return path;
   }
 
   #relationships(path: string, links: Relationships): void {

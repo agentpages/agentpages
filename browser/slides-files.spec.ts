@@ -164,18 +164,27 @@ test("[VIEW-6] [DECK-108] an agent exports a deck as PowerPoint, which its view 
   expect(losses).toEqual(["Element opacity: slide 1 (s1)."]);
 });
 
-test("[DECK-91] [DECK-97] a slide that is named has a file of its own, skipped or not, and one that is not there has none", async ({ command }) => {
+test("[DECK-91] [DECK-97] [DECK-108] a slide that is named has a file of its own, skipped or not, and one that is not there has none", async ({ command }) => {
   const { pageId } = await publishDeck(command, { html: COLOURS, ...SKIPPING });
   const pdf = await madeOf(command, { pageId, part: "s2" });
+  const pptx = await madeOf(command, { pageId, format: "pptx", part: "s2" });
+  const slide = await (await JSZip.loadAsync(pptx.bytes)).file("ppt/slides/slide1.xml")?.async("string");
 
   expect([pagesOf(pdf.bytes).map(({ words }) => words), pdf.losses]).toEqual([["Green"], []]);
+  expect([slide?.includes('show="false"'), slide?.includes("<a:t>Green</a:t>"), pptx.losses]).toEqual([true, true, []]);
   expect(await printedOf(command, { pageId, part: "s9" })).toEqual({ error: "NotFound", message: "The page has no part s9. Its parts are s1, s2, s3." });
+  expect(await printedOf(command, { pageId, format: "pptx", part: "s9" })).toEqual({ error: "NotFound", message: "The page has no part s9. Its parts are s1, s2, s3." });
 });
 
-test("[DECK-97] a deck that shows no slide has no file", async ({ command }) => {
+test("[DECK-97] [DECK-108] a deck that shows no slide has no pdf, while pptx keeps a hidden slide and rejects an empty deck", async ({ command }) => {
   const { pageId } = await publishDeck(command, { html: "<section><p>One</p></section>", outline: [{ id: "s1", kind: "slide", set: { skipped: true } }] });
+  const pptx = await madeOf(command, { pageId, format: "pptx" });
+  const slide = await (await JSZip.loadAsync(pptx.bytes)).file("ppt/slides/slide1.xml")?.async("string");
+  const empty = await publishDeck(command, { html: "<section><p>One</p></section>", outline: [] });
 
   expect(await printedOf(command, { pageId })).toMatchObject({ error: "InvalidParams" });
+  expect(slide).toContain('show="false"');
+  expect(await printedOf(command, { pageId: empty.pageId, format: "pptx" })).toMatchObject({ error: "InvalidParams" });
 });
 
 test("[DECK-91] [DECK-92] a deck that a model made is whole in a PDF: each slide on one page, with every word of it", async ({ command }) => {

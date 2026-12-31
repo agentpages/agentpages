@@ -250,3 +250,29 @@ test("[SLIDE-44] a list without items is a box without words", async () => {
   expect(all(page, "txBody")).toHaveLength(1);
   expect(all(page, "pPr")).toHaveLength(0);
 });
+
+const SIZE_LOSS = "Font size adjusted to PowerPoint limits";
+const SPACING_LOSS = "Letter spacing adjusted to PowerPoint limits";
+const LEADING_LOSS = "Line height adjusted to PowerPoint limits";
+
+test.each([
+  { look: { "font-size": "0px" }, target: "rPr", key: "sz", expected: "100", losses: [SIZE_LOSS] },
+  { look: { "font-size": "1px" }, target: "rPr", key: "sz", expected: "100", losses: [SIZE_LOSS] },
+  { look: { "font-size": "1.333px" }, target: "rPr", key: "sz", expected: "100", losses: [SIZE_LOSS] },
+  { look: { "font-size": "1.334px" }, target: "rPr", key: "sz", expected: "100", losses: [] },
+  { look: { "font-size": "5333px" }, target: "rPr", key: "sz", expected: "399975", losses: [] },
+  { look: { "font-size": "5334px" }, target: "rPr", key: "sz", expected: "400000", losses: [SIZE_LOSS] },
+  { look: { "letter-spacing": "-5334px" }, target: "rPr", key: "spc", expected: "-400000", losses: [SPACING_LOSS] },
+  { look: { "letter-spacing": "-5333px" }, target: "rPr", key: "spc", expected: "-399975", losses: [] },
+  { look: { "letter-spacing": "5333px" }, target: "rPr", key: "spc", expected: "399975", losses: [] },
+  { look: { "letter-spacing": "5334px" }, target: "rPr", key: "spc", expected: "400000", losses: [SPACING_LOSS] },
+  { look: { "line-height": "0px" }, target: "spcPts", key: "val", expected: "0", losses: [] },
+  { look: { "line-height": "2112px" }, target: "spcPts", key: "val", expected: "158400", losses: [] },
+  { look: { "line-height": "2113px" }, target: "spcPts", key: "val", expected: "158400", losses: [LEADING_LOSS] },
+  { look: { "line-height": "2200px" }, target: "spcPts", key: "val", expected: "158400", losses: [LEADING_LOSS] },
+  { look: { "font-size": "1500px", "line-height": "2250px" }, target: "spcPts", key: "val", expected: "158400", losses: [LEADING_LOSS] },
+])("[SLIDE-44] extreme text metrics $look clamp to PowerPoint limits", async ({ look, target, key, expected, losses }) => {
+  const result = await exported([{ text: "One" }], look);
+
+  expect([attr(one(result.page, target), key), result.losses]).toStrictEqual([expected, losses]);
+});

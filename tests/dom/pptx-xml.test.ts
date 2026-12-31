@@ -172,6 +172,7 @@ test("[SLIDE-43] picture bytes, crop and descriptions survive, including static 
     expect(["l", "t", "r", "b"].map((side) => attr(one(picture, "srcRect"), side))).toEqual(["12500", "0", "6250", "25000"]);
   }
   const images = await Promise.all(deck.file(/\.png$/u).map((image) => image.async("uint8array")));
+  expect(images).toHaveLength(1);
   for (const image of images) expect(image).toEqual(new Uint8Array(landscape));
 });
 

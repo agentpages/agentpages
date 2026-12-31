@@ -27,7 +27,7 @@ export type Asked = Context<PagesDownloadParams, Page>;
 
 const LOADING = "The page was still loading when it was printed.";
 
-const NO_SHEETS: Refusal = { error: "InvalidParams", message: "The page shows no part, so there is no file of it to make." };
+export const NO_SHEETS: Refusal = { error: "InvalidParams", message: "The page shows no part, so there is no file of it to make." };
 
 const NO_PICTURES: Refusal = { error: "InvalidParams", message: "format: png is a file of the sheets that a view lays out, and this page has none. Ask for pdf." };
 

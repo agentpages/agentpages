@@ -41,12 +41,23 @@ const letters = (text: string, { css, after }: { css: CSSStyleDeclaration; after
   return text;
 };
 
+const MIN_SIZE = 4 / 3;
+const MAX_SIZE = 400_000 / 75;
+const MAX_LEADING = 2112;
+
+const clamped = (value: number, { limits: [min, max], loss, losses }: { limits: readonly [number, number]; loss: string; losses: string[] }): number => {
+  const kept = Math.min(max, Math.max(min, value));
+  if (kept !== value) losses.push(loss);
+  return kept;
+};
+
 const lookOf = (node: Element, { paint, lines }: Reading): Omit<Run, "text"> => {
   const css = getComputedStyle(node);
   const spacing = css.letterSpacing;
-  const letterSpacing = spacing === "normal" ? 0 : px(spacing);
+  const letterSpacing = clamped(spacing === "normal" ? 0 : px(spacing), { limits: [-MAX_SIZE, MAX_SIZE], loss: "Letter spacing adjusted to PowerPoint limits", losses: paint.losses });
+  const size = clamped(px(css.fontSize), { limits: [MIN_SIZE, MAX_SIZE], loss: "Font size adjusted to PowerPoint limits", losses: paint.losses });
   typography(css, paint.losses);
-  return { size: px(css.fontSize), color: paint.palette.ink(css.color), letterSpacing, ...face(css, paint), ...marks(node, css), ...lines };
+  return { size, color: paint.palette.ink(css.color), letterSpacing, ...face(css, paint), ...marks(node, css), ...lines };
 };
 
 interface Lines {
@@ -130,7 +141,8 @@ const paragraph = (node: Element, paint: Paint) => {
   read(node, { metrics, paint, runs, gap: 0, lines: { underline: false, strike: false } });
   const { first, leading } = metrics.measure(css);
   if (first?.single === false && new Set(runs.map((part) => part.size)).size > 1) paint.losses.push("Mixed sizes share one line height per paragraph");
-  const text: Paragraph = { align: align(css), runs, lineSpacing: leading === undefined ? undefined : { px: leading } };
+  const lineSpacing = leading === undefined ? undefined : { px: clamped(leading, { limits: [0, MAX_LEADING], loss: "Line height adjusted to PowerPoint limits", losses: paint.losses }) };
+  const text: Paragraph = { align: align(css), runs, lineSpacing };
   return { text, first };
 };
 

@@ -1,8 +1,8 @@
-import type { LaidOutElement } from "@agentpages/pptx";
+import { type LaidOutElement, writePptx } from "@agentpages/pptx";
 import JSZip from "jszip";
 import { assert, expect, test } from "vitest";
 import { all, attr, example, one, order, pageWith, xml } from "../support/pptx-xml.ts";
-import { beach, box, stroke, survey } from "../support/pptx.ts";
+import { beach, box, sample, stroke, survey } from "../support/pptx.ts";
 
 const { deck, slide, second } = await example();
 
@@ -119,4 +119,42 @@ test("[SLIDE-43] the theme has the names that PowerPoint lists its colours, font
   const theme = await xml(deck, "ppt/theme/theme1.xml");
 
   expect(["clrScheme", "fontScheme", "fmtScheme"].map((name) => attr(one(theme, name), "name"))).toStrictEqual(["Deck", "Deck", "Office"]);
+});
+
+const pictureOf = (id: string, { bytes, mediaType = "image/png" }: { bytes: Uint8Array; mediaType?: "image/png" | "image/jpeg" }): LaidOutElement => ({ id, kind: "picture", box, bytes, mediaType });
+
+const shapeOf = (id: string, { width, height, shape = "rounded" }: { width: number; height: number; shape?: "rounded" | "rect" }): LaidOutElement => ({ id, kind: "shape", shape, box: { x: 0, y: 0, width, height } });
+
+test("[SLIDE-43] repeated picture bytes with the same type are stored once across slides", async () => {
+  const shared = new Uint8Array([137, 80, 78, 71]);
+  const copy = new Uint8Array(shared);
+  const { bytes } = await writePptx({
+    ...sample,
+    slides: [
+      { id: "first", elements: [pictureOf("a", { bytes: shared }), pictureOf("b", { bytes: shared, mediaType: "image/jpeg" })] },
+      { id: "second", elements: [pictureOf("c", { bytes: shared }), pictureOf("d", { bytes: copy })] },
+    ],
+  });
+  const zip = await JSZip.loadAsync(bytes);
+  const firstRels = all(await xml(zip, "ppt/slides/_rels/slide1.xml.rels"), "Relationship").filter((entry) => attr(entry, "Type").endsWith("/image"));
+  const secondRels = all(await xml(zip, "ppt/slides/_rels/slide2.xml.rels"), "Relationship").filter((entry) => attr(entry, "Type").endsWith("/image"));
+
+  expect(zip.file(/^ppt\/media\//u).map(({ name }) => name).toSorted()).toStrictEqual(["ppt/media/image1-2.png", "ppt/media/image1-3.jpeg", "ppt/media/image2-3.png"]);
+  expect([firstRels, secondRels].map((rels) => rels.map((entry) => attr(entry, "Target")))).toStrictEqual([
+    ["../media/image1-2.png", "../media/image1-3.jpeg"],
+    ["../media/image1-2.png", "../media/image2-3.png"],
+  ]);
+});
+
+test("[SLIDE-43] rounded shapes write the viewer corner radius as an adj guide", async () => {
+  const { page } = await pageWith([
+    shapeOf("wide", { width: 1200, height: 800 }),
+    shapeOf("tall", { width: 200, height: 800 }),
+    shapeOf("chip", { width: 125, height: 38 }),
+    shapeOf("flat", { width: 0, height: 100 }),
+    shapeOf("box", { width: 200, height: 200, shape: "rect" }),
+  ]);
+  const guides = all(page, "prstGeom").map((node) => all(node, "gd").map((gd) => [attr(gd, "name"), attr(gd, "fmla")]));
+
+  expect(guides).toStrictEqual([[["adj", "val 3000"]], [["adj", "val 12000"]], [["adj", "val 50000"]], [["adj", "val 50000"]], []]);
 });
