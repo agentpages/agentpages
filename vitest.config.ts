@@ -1,28 +1,26 @@
-import { readdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { defineConfig } from "vitest/config";
+import { stringList } from "./scripts/shared.ts";
+import { DRY_RUN, entries, isDom, SCREEN } from "./scripts/mutation/sources.ts";
 
-const packagesDir = new URL("./packages/", import.meta.url);
-
+const selection = process.env.TEST_FILES;
+const files = selection === undefined ? undefined : stringList(readFileSync(selection, "utf8"));
 const domTests = "tests/dom/**/*.test.ts";
-
-const packageName = (folder: string): string => (folder === "agentpages" ? folder : `@agentpages/${folder}`);
-
-const sourceEntry = (folder: string): [string, string] => [
-  packageName(folder),
-  fileURLToPath(new URL(`${folder}/src/index.ts`, packagesDir)),
-];
+const noCoverageProbe = ["tests/mutation-deadline.test.ts"];
+const node = process.env.MUTATION_RUN !== undefined && files?.length === 0 ? noCoverageProbe : files?.filter((file) => !isDom(file));
+const dom = files?.filter(isDom) ?? [domTests];
 
 export default defineConfig({
-  resolve: { alias: Object.fromEntries(readdirSync(packagesDir).map(sourceEntry)) },
+  resolve: { alias: Object.fromEntries([...entries].map(([name, file]) => [name, path.resolve(file)])) },
   test: {
     exclude: ["**/node_modules/**", "**/dist/**", "reports/**", "browser/**"],
     expect: { requireAssertions: true, poll: { timeout: 10_000 } },
     testTimeout: 60_000,
-    setupFiles: ["scripts/mutation/dry-run.ts"],
+    setupFiles: process.env.MUTATION_RUN === undefined ? [] : [DRY_RUN],
     projects: [
-      { extends: true, test: { name: "node", exclude: [domTests] } },
-      { extends: true, test: { name: "dom", include: [domTests], environment: "jsdom", setupFiles: ["tests/support/screen.ts"] } },
-    ],
+      { extends: true, test: { name: "node", exclude: [domTests], ...(node === undefined ? {} : { include: node }) } },
+      { extends: true, test: { name: "dom", include: dom, environment: "jsdom", setupFiles: [SCREEN] } },
+    ].filter(({ test }) => test.include?.length !== 0),
   },
 });

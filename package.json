@@ -18,10 +18,13 @@
     "check:upstream": "bash scripts/check-upstream.sh",
     "test:mutation": "node scripts/mutation/mutate.ts",
     "test:mutation:plan": "node scripts/mutation/plan.ts",
+    "test:mutation:report": "node scripts/mutation/report.ts",
     "lint": "oxlint --deny-warnings",
     "lint:source": "node scripts/check-source.ts",
     "lint:names": "node scripts/check-names.ts",
     "lint:duplicates": "jscpd",
+    "ci:scope": "node scripts/ci-scope.ts",
+    "test:changed": "node scripts/ci-scope.ts run-tests",
     "test": "vitest run",
     "test:browser": "pnpm build && playwright test",
     "lint:packages": "pnpm -r exec publint --strict && pnpm -r exec attw --pack . --profile esm-only",
@@ -31,6 +34,11 @@
     "check": "pnpm check:quick && pnpm test:mutation changed",
     "changeset": "changeset",
     "release": "pnpm build && changeset publish"
+  },
+  "knip": {
+    "workspaces": {
+      ".": { "entry": ["scripts/mutation/dry-run.ts"] }
+    }
   },
   "size-limit": [
     {

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { stringList } from "../shared.ts";
 
 /**
  * What the tests of one mutant took, and the test that noticed it. A test file that failed as a whole, or never ended, has no name after its `#`.
@@ -31,7 +32,8 @@ export const FOLDER = path.resolve(import.meta.dirname, "../../reports/mutation"
 /** What each test took in the run without a mutant. Only one of Stryker's test runners does that run, and it leaves this file for the others and for the tests. */
 export const TESTS = path.join(FOLDER, "tests.json");
 const KNOWN = path.join(FOLDER, "known");
-const LEARNED = path.join(FOLDER, "learned");
+export const LEARNED = path.join(FOLDER, "learned");
+const OPEN = path.join(KNOWN, "open-sources.json");
 const RUNS = "runs";
 const UNFINISHED = path.join(FOLDER, "unfinished");
 
@@ -47,27 +49,34 @@ const linesIn = (file: string): unknown[] =>
 
 const outcomesIn = (file: string): Outcome[] => linesIn(file).filter(isOutcome);
 
-const filesIn = (folder: string): string[] => {
+const filesIn = (root: string, kind: string): string[] => {
+  const folder = path.join(root, kind);
   mkdirSync(folder, { recursive: true });
   return readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"))
     .map((entry) => path.join(entry.parentPath, entry.name));
 };
 
-const isOfRuns = (file: string): boolean => path.basename(path.dirname(file)) === RUNS;
+export const openSources = (): string[] => existsSync(OPEN) ? stringList(readFileSync(OPEN, "utf8")) : [];
+
+export const saveProgress = (sources: string[], verified: string | undefined): void => {
+  mkdirSync(KNOWN, { recursive: true });
+  writeFileSync(OPEN, JSON.stringify(sources));
+  if (verified !== undefined) writeFileSync(path.join(KNOWN, "verified.txt"), verified);
+};
 
 /** Every outcome that earlier runs left. */
-export const remembered = (): Outcome[] => filesIn(KNOWN).filter((file) => !isOfRuns(file)).flatMap(outcomesIn);
+export const remembered = (): Outcome[] => filesIn(KNOWN, "packages").flatMap(outcomesIn);
 
 /** What earlier runs took on the clock. */
-export const rememberedRuns = (): Run[] => filesIn(KNOWN).filter(isOfRuns).flatMap((file) => linesIn(file).filter(isRun));
+export const rememberedRuns = (): Run[] => filesIn(KNOWN, RUNS).flatMap((file) => linesIn(file).filter(isRun));
 
 export const learnRun = (run: Run & { id: string }): void => {
   mkdirSync(path.join(LEARNED, RUNS), { recursive: true });
   writeFileSync(path.join(LEARNED, RUNS, `${run.id}.jsonl`), `${JSON.stringify({ wallMs: run.wallMs, ms: run.ms })}\n`);
 };
 
-const learnedFiles = (): string[] => filesIn(LEARNED).filter((file) => !isOfRuns(file));
+const learnedFiles = (): string[] => filesIn(LEARNED, "packages");
 
 export type Passed = Outcome & { passed: string; at: string; commit: string };
 
@@ -134,15 +143,21 @@ export const learn = (outcome: Outcome): void => {
 };
 
 /** Runs something that learns, and remembers what it learned in place of what was known about the same sources. It fails if the run stopped early. */
-export const learning = (run: () => string[]): string[] => {
+export const learning = (id: string, run: () => string[]): string[] => {
   rmSync(LEARNED, { recursive: true, force: true });
   rmSync(UNFINISHED, { force: true });
   mkdirSync(LEARNED, { recursive: true });
   const problems = run();
   const isUnfinished = existsSync(UNFINISHED);
-  if (isUnfinished) keepUnreached();
+  if (isUnfinished) {
+    keepUnreached();
+    mkdirSync(path.join(LEARNED, "unfinished"), { recursive: true });
+    writeFileSync(path.join(LEARNED, "unfinished", id), "");
+  }
   settle();
-  cpSync(LEARNED, KNOWN, { recursive: true });
+  for (const file of [...learnedFiles(), ...filesIn(LEARNED, RUNS)]) {
+    cpSync(file, path.join(KNOWN, path.relative(LEARNED, file)));
+  }
   return isUnfinished ? [...problems, "Unfinished: the time ran out. What this run decided is remembered, and the next run goes on from there."] : problems;
 };
 

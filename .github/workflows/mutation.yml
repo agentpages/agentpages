@@ -1,0 +1,136 @@
+name: Mutation
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Compare with this ref (defaults to a full run on main and origin/main elsewhere)
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: mutation-${{ github.event_name == 'schedule' && 'weekly' || github.ref }}
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.plan.outputs.base }}
+      shards: ${{ steps.plan.outputs.shards }}
+      has_shards: ${{ steps.plan.outputs.has_shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/install
+      - &restore
+        uses: actions/cache/restore@v4
+        with:
+          path: reports/mutation/known
+          key: mutation-${{ github.run_id }}
+          restore-keys: mutation-
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+          INPUT_BASE: ${{ inputs.base }}
+        run: |
+          base=""
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            verified=reports/mutation/known/verified.txt
+            if [[ -f "$verified" ]] && git merge-base --is-ancestor "$(cat "$verified")" HEAD; then
+              base=$(cat "$verified")
+            elif [[ -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]]; then
+              base=HEAD^1
+            else
+              base="$BEFORE"
+            fi
+          elif [ -n "$INPUT_BASE" ]; then
+            base=$(git rev-parse --verify --end-of-options "$INPUT_BASE^{commit}")
+          elif [ "$GITHUB_REF" != refs/heads/main ]; then
+            base=origin/main
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          shards=$(MUTATION_BASE="$base" pnpm --silent test:mutation:plan)
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "has_shards=$(jq 'length > 0' <<< "$shards")" >> "$GITHUB_OUTPUT"
+  mutation:
+    needs: plan
+    if: needs.plan.outputs.has_shards == 'true'
+    name: mutation ${{ strategy.job-index }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        sources: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/install
+      - *restore
+      - env:
+          SOURCES: ${{ matrix.sources }}
+          MUTATION_BASE: ${{ needs.plan.outputs.base }}
+          MUTATION_MINUTES: 40
+        run: pnpm test:mutation $SOURCES
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learned-${{ strategy.job-index }}
+          path: reports/mutation/learned
+          overwrite: true
+          retention-days: 14
+  remember:
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.has_shards == 'true' || github.ref == 'refs/heads/main') }}
+    needs: [plan, mutation]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - *restore
+      - &download
+        uses: actions/download-artifact@v4
+        if: needs.plan.outputs.has_shards == 'true'
+        with:
+          pattern: learned-*
+          merge-multiple: true
+          path: reports/mutation/learned
+      - run: |
+          mkdir -p reports/mutation/known reports/mutation/learned
+          cd reports/mutation/learned
+          find . -type f \( -path './packages/*.jsonl' -o -path './runs/*.jsonl' \) -exec cp --parents -t ../known/ {} +
+      - run: node scripts/mutation/report.ts remember
+        env:
+          MUTATION_FULL: ${{ needs.plan.outputs.base == '' }}
+          MUTATION_SHARDS: ${{ needs.plan.outputs.shards }}
+          MUTATION_PLAN: ${{ needs.plan.result }}
+      - uses: actions/cache/save@v4
+        with:
+          path: reports/mutation/known
+          key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
+  report:
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    needs: [plan, mutation]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - *download
+      - run: node scripts/mutation/report.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MUTATION_FULL: ${{ needs.plan.outputs.base == '' }}
+          MUTATION_SHARDS: ${{ needs.plan.outputs.shards }}
+          MUTATION_PLAN: ${{ needs.plan.result }}

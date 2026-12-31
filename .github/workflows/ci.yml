@@ -1,156 +1,135 @@
 name: CI
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
-  schedule:
-    - cron: "0 6 * * 1"
 permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  plan:
-    if: ${{ github.event_name != 'push' }}
+  scope:
     runs-on: ubuntu-latest
     outputs:
+      full: ${{ steps.plan.outputs.full }}
+      packages: ${{ steps.plan.outputs.packages }}
+      has_tests: ${{ steps.plan.outputs.has_tests }}
+      test_shards: ${{ steps.plan.outputs.test_shards }}
+      test_total: ${{ steps.plan.outputs.test_total }}
+      has_browser: ${{ steps.plan.outputs.has_browser }}
+      browser_shards: ${{ steps.plan.outputs.browser_shards }}
+      browser_total: ${{ steps.plan.outputs.browser_total }}
+      browser_specs: ${{ steps.plan.outputs.browser_specs }}
+      has_speed: ${{ steps.plan.outputs.has_speed }}
+      speed_specs: ${{ steps.plan.outputs.speed_specs }}
       base: ${{ steps.plan.outputs.base }}
-      shards: ${{ steps.plan.outputs.shards }}
-      has_shards: ${{ steps.plan.outputs.has_shards }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - uses: ./.github/actions/install
-      - uses: actions/cache/restore@v4
-        with:
-          path: reports/mutation/known
-          key: mutation-${{ github.run_id }}
-          restore-keys: mutation-
       - id: plan
-        name: Share the mutants to test out over shards that take equally long
-        env:
-          BASE_REF: ${{ github.base_ref }}
+        shell: bash
         run: |
-          if [ -n "$BASE_REF" ]; then base="origin/$BASE_REF"
-          elif [ "$GITHUB_REF" = refs/heads/main ]; then base=""
-          else base="origin/main"; fi
-          echo "base=$base" >> "$GITHUB_OUTPUT"
-          shards=$(MUTATION_BASE="$base" pnpm --silent test:mutation:plan)
-          echo "shards=$shards" >> "$GITHUB_OUTPUT"
-          if [ "$shards" = "[]" ]; then
-            echo "has_shards=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_shards=true" >> "$GITHUB_OUTPUT"
-          fi
-  quick:
+          BASE=""
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then BASE="origin/$GITHUB_BASE_REF"; fi
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          node scripts/ci-scope.ts plan "$BASE" | jq -r '{
+            full, packages, has_tests: .hasTests, test_shards: .testShards, test_total: .testTotal,
+            has_browser: .hasBrowser, browser_shards: .browserShards, browser_total: .browserTotal,
+            browser_specs: .browserSpecs, has_speed: .hasSpeed, speed_specs: .speedSpecs
+          } | to_entries[] | "\(.key)=\(.value)"' >> "$GITHUB_OUTPUT"
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/install
-      - run: pnpm check:quick
-  mutation:
-    needs: plan
-    if: ${{ needs.plan.outputs.has_shards == 'true' }}
-    name: mutation ${{ strategy.job-index }}
+      - run: node scripts/check.ts lint
+  packages:
+    needs: scope
+    if: needs.scope.outputs.packages == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/install
+      - run: node scripts/check.ts packages
+  test:
+    needs: scope
+    if: needs.scope.outputs.has_tests == 'true'
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        sources: ${{ fromJSON(needs.plan.outputs.shards) }}
+        shard: ${{ fromJSON(needs.scope.outputs.test_shards) }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ needs.scope.outputs.full == 'true' && '1' || '0' }}
       - uses: ./.github/actions/install
-      - uses: actions/cache/restore@v4
-        with:
-          path: reports/mutation/known
-          key: mutation-${{ github.run_id }}
-          restore-keys: mutation-
-      - env:
-          SOURCES: ${{ matrix.sources }}
-          MUTATION_BASE: ${{ needs.plan.outputs.base }}
-          MUTATION_MINUTES: 40
-        run: pnpm test:mutation $SOURCES
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: learned-${{ strategy.job-index }}
-          path: reports/mutation/learned
-          overwrite: true
-          retention-days: 14
-  remember:
-    if: ${{ !cancelled() && needs.quick.result == 'success' && github.event_name != 'push' }}
-    needs: [quick, mutation]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/cache/restore@v4
-        with:
-          path: reports/mutation/known
-          key: mutation-${{ github.run_id }}
-          restore-keys: mutation-
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: learned-*
-          merge-multiple: true
-          path: reports/mutation/known
-      - uses: actions/cache/save@v4
-        with:
-          path: reports/mutation/known
-          key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
-  store:
-    if: ${{ github.event_name == 'push' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: read
-    steps:
-      - uses: actions/cache/restore@v4
-        with:
-          path: reports/mutation/known
-          key: mutation-${{ github.run_id }}
-          restore-keys: mutation-
-      - name: Take the outcomes from the last run of the merged pull request
+      - run: pnpm build
+      - if: needs.scope.outputs.full == 'true'
+        run: pnpm test --shard=${{ matrix.shard }}/${{ needs.scope.outputs.test_total }}
+      - if: needs.scope.outputs.full != 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.scope.outputs.base }}
         run: |
-          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha')
-          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow CI --commit "$head" --event pull_request --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --jq '[.artifacts[] | select((.name | startswith("learned-")) and (.expired | not))] | length')
-          echo "Run $run of ${head:0:8} learned in $count shards."
-          mkdir -p reports/mutation/known
-          if [ "$count" -gt 0 ]; then
-            gh run download "$run" -R "$GITHUB_REPOSITORY" --pattern 'learned-*' --dir learned
-            for shard in learned/*/; do cp -R "$shard." reports/mutation/known/; done
-          fi
-      - uses: actions/cache/save@v4
-        with:
-          path: reports/mutation/known
-          key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
+          node scripts/ci-scope.ts write-tests "$BASE" reports/ci-tests.json
+          TEST_FILES=reports/ci-tests.json pnpm test --shard=${{ matrix.shard }}/${{ needs.scope.outputs.test_total }} --passWithNoTests
   browser:
+    needs: scope
+    if: needs.scope.outputs.has_browser == 'true'
     runs-on: ubuntu-latest
-    steps:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.scope.outputs.browser_shards) }}
+    env:
+      BROWSER_SPECS: ${{ needs.scope.outputs.browser_specs }}
+    steps: &browser-steps
       - uses: actions/checkout@v4
       - uses: ./.github/actions/install
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache@v4
+        id: chromium
         with:
           path: ~/.cache/ms-playwright
-          key: chromium-whole-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm exec playwright install --with-deps chromium
-      - name: Let Chromium have its sandbox
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: pnpm test:browser
+          key: chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: steps.chromium.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+      - if: steps.chromium.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: pnpm build
+      - if: github.job == 'browser'
+        run: |
+          mapfile -t specs < <(jq -r '.[]' <<< "$BROWSER_SPECS")
+          pnpm exec playwright test --project=behaviour --shard=${{ matrix.shard }}/${{ needs.scope.outputs.browser_total }} "${specs[@]}"
+      - if: github.job == 'browser-speed'
+        env:
+          SPEC: ${{ matrix.spec }}
+        run: pnpm exec playwright test --project=speed --no-deps "$SPEC"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ${{ github.job }}-${{ strategy.job-index }}
+          path: reports/browser
+          if-no-files-found: ignore
+          retention-days: 3
+  browser-speed:
+    needs: scope
+    if: needs.scope.outputs.has_speed == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: ${{ fromJSON(needs.scope.outputs.speed_specs) }}
+    steps: *browser-steps
   check:
     if: always()
-    needs: [plan, quick, mutation, store, browser]
+    needs: [scope, lint, packages, test, browser, browser-speed]
     runs-on: ubuntu-latest
     steps:
-      - name: Every part of pnpm check and the browser tests passed
-        env:
+      - env:
           RESULTS: ${{ toJSON(needs) }}
         run: echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")'

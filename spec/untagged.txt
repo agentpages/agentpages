@@ -1,4 +1,5 @@
 browser/smoke.spec.ts
+tests/ci-scope.test.ts
 tests/doc-session.test.ts
 tests/dom/doc-editor.test.ts
 tests/dom/doc-keys.test.ts
@@ -8,4 +9,6 @@ tests/dom/doc-rules.test.ts
 tests/dom/doc-view.test.ts
 tests/mutation-deadline.test.ts
 tests/mutation-plan.test.ts
+tests/mutation-reach.test.ts
+tests/mutation-report.test.ts
 tests/mutation-resume.test.ts
