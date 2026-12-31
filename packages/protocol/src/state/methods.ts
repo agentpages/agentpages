@@ -17,6 +17,7 @@ export interface StateListParams {
   collection: string;
   cursor?: string;
   limit?: number;
+  states?: boolean;
 }
 
 export interface StateListResult {

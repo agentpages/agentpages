@@ -1,4 +1,4 @@
-import { isOfNew, sayRedone, spansOf, threadsHeld, undoneNow, weightOf, yjsOf } from "@agentpages/prose";
+import { isLaterPart, isOfNew, sayRedone, spansOf, threadsHeld, undoneNow, weightOf, yjsOf } from "@agentpages/prose";
 import { keymap } from "prosemirror-keymap";
 import type { Command, Plugin } from "prosemirror-state";
 import * as Y from "yjs";
@@ -8,6 +8,9 @@ import { BINDING, type Bound } from "./binding.js";
 const TOGETHER_MS = 500;
 
 type StackItem = Y.UndoManager["undoStack"][number];
+
+/** Whether a change comes so soon after the one before it that it is undone with it, as each part of a change after the first does. */
+const isTogether = (transaction: Y.Transaction, manager: Y.UndoManager): boolean => isLaterPart(transaction) || Date.now() - manager.lastChange < TOGETHER_MS;
 
 /** Whether a change is undone or redone with the one before it. */
 const joined = new WeakMap<StackItem, boolean | undefined>();
@@ -22,14 +25,15 @@ const historyOf = ({ text, most }: Bound): Y.UndoManager => {
   const manager = new Y.UndoManager([text, spansOf(yjsOf(text))], {
     trackedOrigins: new Set([BINDING]),
     deleteFilter: (item) => !isOfNew(text, item),
-    captureTimeout: TOGETHER_MS,
+    captureTimeout: Infinity,
     captureTransaction: (transaction) => {
       if (transaction.origin !== BINDING) return true;
       const added = weightOf(transaction);
-      const isTogether = Date.now() - manager.lastChange < TOGETHER_MS;
-      isJoined = isTogether && weight + added > most;
-      if (isJoined) manager.stopCapturing();
-      weight = isTogether && !isJoined ? weight + added : added;
+      const isSoon = isTogether(transaction, manager);
+      const isOver = added > 0 && weight + added > most;
+      if (!isSoon || isOver) manager.stopCapturing();
+      isJoined = isSoon && isOver;
+      weight = isSoon && !isOver ? weight + added : added;
       return true;
     },
   });

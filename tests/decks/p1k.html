@@ -1,0 +1,84 @@
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#222}
+section{width:1920px;height:1080px;position:relative;overflow:hidden;font-family:"Avenir Next","Helvetica Neue",sans-serif;color:#10303a;background:#f6efe3}
+.serif{font-family:Georgia,"Hoefler Text",serif}
+.dark{background:#0d2f3a;color:#f6efe3}
+.kicker{position:absolute;left:120px;top:96px;font-size:28px;letter-spacing:6px;text-transform:uppercase;font-weight:600;color:#e2583e}
+.dark .kicker{color:#f2a07b}
+.foot{position:absolute;left:120px;bottom:70px;font-size:26px;letter-spacing:3px;opacity:.6}
+.pg{position:absolute;right:120px;bottom:70px;font-size:26px;letter-spacing:3px;opacity:.6}
+h2{position:absolute;left:120px;top:170px;width:1700px;font-family:Georgia,serif;font-weight:400;font-size:92px;line-height:1.08}
+svg{position:absolute}
+
+/* 1 */
+#s1 h1{position:absolute;left:120px;top:330px;font-family:Georgia,serif;font-weight:400;font-size:260px;line-height:1;letter-spacing:-6px}
+#s1 .tag{position:absolute;left:128px;top:640px;font-size:66px;font-weight:300;color:#f2a07b}
+#s1 .meta{position:absolute;left:128px;bottom:90px;font-size:30px;letter-spacing:6px;text-transform:uppercase;opacity:.7}
+
+/* 2 */
+.stat{position:absolute;top:470px;width:520px}
+.stat b{display:block;font-family:Georgia,serif;font-weight:400;font-size:200px;line-height:1;color:#e2583e;letter-spacing:-4px}
+.stat span{display:block;margin-top:20px;font-size:38px;line-height:1.3;width:460px}
+.rule{position:absolute;top:470px;width:2px;height:420px;background:#10303a;opacity:.2}
+
+/* 3 */
+.step{position:absolute;top:430px;width:500px;height:460px;border-top:4px solid #f2a07b;padding-top:34px}
+.step i{font-style:normal;font-family:Georgia,serif;font-size:130px;line-height:1;color:#f2a07b}
+.step p{margin-top:26px;font-size:46px;line-height:1.2}
+.step em{position:absolute;top:400px;font-style:normal;font-size:32px;letter-spacing:3px;text-transform:uppercase;color:#f2a07b}
+
+/* 4 */
+.num{position:absolute;width:420px}
+.num b{display:block;font-family:Georgia,serif;font-weight:400;font-size:150px;line-height:1;letter-spacing:-3px}
+.num span{display:block;margin-top:14px;font-size:34px;line-height:1.25;opacity:.8}
+.ask{position:absolute;left:1120px;top:0;width:800px;height:1080px;background:#e2583e;color:#fff}
+.ask small{position:absolute;left:100px;top:170px;font-size:28px;letter-spacing:6px;text-transform:uppercase;font-weight:600}
+.ask b{position:absolute;left:96px;top:250px;font-family:Georgia,serif;font-weight:400;font-size:300px;line-height:1;letter-spacing:-6px}
+.ask p{position:absolute;left:100px;top:620px;width:640px;font-size:52px;line-height:1.25}
+</style>
+
+<section id="s1" class="dark">
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" stroke="#f2a07b">
+<circle cx="1480" cy="540" r="90" stroke-width="6"/>
+<circle cx="1480" cy="540" r="220" stroke-width="4" opacity=".7"/>
+<circle cx="1480" cy="540" r="350" stroke-width="3" opacity=".5"/>
+<circle cx="1480" cy="540" r="480" stroke-width="2" opacity=".35"/>
+<circle cx="1480" cy="540" r="610" stroke-width="2" opacity=".2"/>
+<circle cx="1480" cy="540" r="26" fill="#f2a07b" stroke="none"/>
+</svg>
+<div class="kicker">Pitch &middot; March 2027</div>
+<h1>Tidewell</h1>
+<div class="tag">Leak detection that listens</div>
+<div class="meta">Seed round</div>
+</section>
+
+<section id="s2">
+<div class="kicker">The problem</div>
+<h2>Water is leaving your building, and nobody can see it.</h2>
+<div class="stat" style="left:120px"><b>14%</b><span>of a building&rsquo;s water lost to leaks nobody sees</span></div>
+<div class="rule" style="left:700px"></div>
+<div class="stat" style="left:780px"><b>73</b><span>days the average leak runs before it is found</span></div>
+<div class="rule" style="left:1360px"></div>
+<div class="stat" style="left:1440px"><b>$41k</b><span>a year paid for it by a mid&#8209;size office</span></div>
+<div class="foot">Tidewell</div><div class="pg">2 / 4</div>
+</section>
+
+<section id="s3" class="dark">
+<div class="kicker">How it works</div>
+<h2>Three steps from sensor to shut-off valve.</h2>
+<div class="step" style="left:120px"><i>1</i><p>Clip a sensor on the main pipe.</p><em>4 minutes, no plumber</em></div>
+<div class="step" style="left:710px"><i>2</i><p>The model learns the building&rsquo;s normal sound.</p><em>48 hours</em></div>
+<div class="step" style="left:1300px"><i>3</i><p>The manager gets one text with the floor and the valve.</p><em>One text</em></div>
+<div class="foot">Tidewell</div><div class="pg">3 / 4</div>
+</section>
+
+<section id="s4">
+<div class="kicker">Traction &amp; ask</div>
+<h2 style="width:900px;font-size:84px">Buildings that try Tidewell keep it.</h2>
+<div class="num" style="left:120px;top:480px"><b>212</b><span>buildings</span></div>
+<div class="num" style="left:660px;top:480px"><b>96%</b><span>of pilots convert</span></div>
+<div class="num" style="left:120px;top:750px"><b>$1.8M</b><span>annual revenue</span></div>
+<div class="num" style="left:660px;top:750px"><b>3.1x</b><span>growth in 12 months</span></div>
+<div class="ask"><small>The ask</small><b>$6M</b><p>to put installers in<br>8 cities.</p></div>
+</section>

@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { QUOTE_PATTERN } from "../common/patterns.js";
-import { closed, CountSchema, described, oneOf, type Raw, told } from "../common/schemas.js";
+import { closed, described, oneOf, OrdinalSchema, type Raw, told } from "../common/schemas.js";
 import { LettersSchema } from "./letters.js";
 import type { DocAnchor, DocBlocks, DocPlaces, DocQuote } from "./types.js";
 
@@ -9,8 +9,6 @@ export const SoughtSchema: Raw<string> = told(v.pipe(v.string(), v.regex(QUOTE_P
 export const BlockIdSchema: Raw<string> = told(v.string(), 'the id of a block, such as "k3f9a"');
 
 export const TabSchema: Raw<string> = told(v.string(), 'the id of a tab, as the view "tabs" of doc_read lists it, such as "main"');
-
-export const OrdinalSchema: Raw<number> = told(v.pipe(CountSchema, v.minValue(1)), "a whole number from 1");
 
 export const QuoteSchema: Raw<DocQuote> = closed({
   find: described(SoughtSchema, "Words of one block, quoted as they are, a chip by what it shows."),

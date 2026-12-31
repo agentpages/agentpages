@@ -149,7 +149,7 @@ const STATE = [
 
 /** What it proves of one that also has the model `letters`. */
 const LIVE = [
-  "[LIVE-2] the data of a live document is empty, and get alone returns its state, also once it is deleted",
+  "[LIVE-2] the data of a live document is empty, and get returns its state, also once it is deleted, and so does a list that is asked for states",
   "[LIVE-3] a merge creates a live document or merges into it, and the order of updates leaves the same state",
   "[LIVE-4] a put into a live collection, and a merge or a restore into any other, is malformed",
   "[LIVE-5] an update the model cannot read, or that builds on one the document does not hold, is malformed",
@@ -159,6 +159,7 @@ const LIVE = [
   "[LIVE-8] what the model repairs is in the update and in the notices of the change",
   "[LIVE-12] an update of more than maxUpdateBytes is beyond the limit, which is decided before the update is read",
   "[LIVE-13] a state of more than maxLiveBytes is beyond the limit, after what is wrong with an op and before a conflict",
+  "[LIVE-19] a page of a list with states ends before they are more than maxLiveBytes, and the next one goes on from there",
   "[REL-2] [REL-3] a merge repeated with its opId is applied once and gets the first commit again, and other ops under it are malformed",
   "[STATE-9] a commit that is refused makes no revision of a live document",
   "[TYPES-12] a type version that leaves a live collection out does not change it: its documents stay live",

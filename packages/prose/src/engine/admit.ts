@@ -6,7 +6,7 @@ import { isComplete, textOf } from "./fold.js";
 import { tooLargeIn } from "./large-tables.js";
 import { isOutOfPlace } from "./order.js";
 import type { MergeEffect } from "./touched.js";
-import { unreadIn } from "./unread.js";
+import { type ReadEffect, unreadIn } from "./unread.js";
 
 /** Whether an item is where a document holds what it is: letters, atoms, marks and markers in the text, and the rest in a marker, in the look, among the spans or among what is written again. */
 const isPlaced =
@@ -44,11 +44,11 @@ const faultIn = (yjs: Y.Doc, { brought, removed }: MergeEffect): string | undefi
 };
 
 /** Whether an update marks letters that the document does not have. */
-const strayIn = (yjs: Y.Doc, { brought }: MergeEffect): string | undefined =>
+const unheldIn = (yjs: Y.Doc, { brought }: MergeEffect): string | undefined =>
   brought.some((item) => !item.deleted && isOfNone(yjs)(item)) ? "The update is not one of a document: it marks letters that the document does not have." : undefined;
 
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
 
 /** Why a document cannot have what an update did, if it cannot. */
-export const faultBy = (yjs: Y.Doc, touched: MergeEffect): string | undefined =>
-  faultIn(yjs, touched) ?? unreadIn(yjs, touched) ?? strayIn(yjs, touched) ?? (touched.markers.size > 0 ? tooLargeIn(textOf(yjs)) : undefined);
+export const faultBy = (yjs: Y.Doc, touched: ReadEffect): string | undefined =>
+  faultIn(yjs, touched) ?? unreadIn(yjs, touched) ?? unheldIn(yjs, touched) ?? (touched.markers.size > 0 ? tooLargeIn(textOf(yjs)) : undefined);

@@ -32,4 +32,7 @@ export const isRequired = (schema: Any): boolean => !isOptional(schema);
 /** The schema of a field, whether it may be left out or not. */
 export const fieldOf = (schema: Any): Any => (isOptional(schema) ? schema.wrapped : schema);
 
+/** A schema that knows the names of what only a later version takes, each with what to do until then. */
+export const hasLater = (schema: Any): schema is Any & { later: ReadonlyMap<string, string> } => "later" in schema;
+
 export const isJsonObject = (input: unknown): input is JsonObject => typeof input === "object" && input !== null && !Array.isArray(input);
