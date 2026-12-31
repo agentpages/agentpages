@@ -7,7 +7,7 @@ import { mutatedSources } from "./sources.ts";
 
 const ADDITIONAL = "Additional files pending a full run";
 const TITLE = "Mutation survivors on main";
-const STATUSES = new Set(["Survived", "NoCoverage", "CompileError", "RuntimeError"]);
+const STATUSES = new Set(["Survived", "NoCoverage"]);
 
 interface Finding {
   file: string;
@@ -63,11 +63,11 @@ const results = (result: Result, value: unknown): void => {
   const { file } = result;
   const mutant = record(value);
   if (typeof mutant.status !== "string") throw new TypeError(`Missing mutant status for ${file}`);
-  if (!STATUSES.has(mutant.status)) return;
   if (mutant.status === "RuntimeError" && typeof mutant.statusReason === "string" && mutant.statusReason.startsWith("Unfinished:")) {
     result.pending = true;
     return;
   }
+  if (!STATUSES.has(mutant.status)) return;
   const { line } = record(record(mutant.location).start);
   result.findings.push(finding(file, { ...mutant, line }));
 };

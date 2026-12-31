@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { testsReaching } from "../scripts/mutation/reach.ts";
 import { type Scope, scopeSince, sourcesIn } from "../scripts/mutation/scope.ts";
 import { MAX_SHARDS, shardsOf } from "../scripts/mutation/shards.ts";
 import { mutatedSources } from "../scripts/mutation/sources.ts";
@@ -76,4 +77,11 @@ test("a large package splits across shards within the job limit", () => {
 
 test("computing scope since HEAD skips directory paths matched as imports", () => {
   expect(scopeSince("HEAD").since).toBe(true);
+});
+
+test("a full run orders packages by test reach so most shards avoid the whole test suite", () => {
+  const shards = shardsOf({ since: false }, { chosen: mutatedSources(), outcomes: [], runs: [] });
+  const reaches = shards.map(({ sources }) => testsReaching(sources).length);
+  expect(shards).toHaveLength(MAX_SHARDS);
+  expect(reaches.filter((count) => count <= 250).length).toBeGreaterThanOrEqual(MAX_SHARDS / 2);
 });
