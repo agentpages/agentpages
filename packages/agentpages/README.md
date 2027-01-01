@@ -4,12 +4,26 @@ A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server a
 
 ## The command
 
-`agentpages [--port 4747] [--origin http://localhost:4747] [--data ~/.agentpages] [--max-wait 25]` serves until it gets SIGINT or SIGTERM. Then it gives the requests it has 5 seconds.
+`agentpages mcp [--port 4747] [--data ~/.agentpages] [--max-wait 25]` connects any stdio MCP client without handling a token. Until the package is published to npm, run `node packages/agentpages/bin/agentpages.js mcp` from a built checkout:
+
+```sh
+codex mcp add agentpages -- npx -y agentpages mcp
+claude mcp add agentpages -- npx -y agentpages mcp
+```
+
+- It starts the local server in the background if it is not already running, safely even when several clients launch at once. The background server keeps running until you stop it with SIGTERM or SIGINT (`pkill -f "agentpages.js --port"` or your OS process list); stop it before upgrading so the new version binds the port.
+- It reads the token from `<data>/secrets.json` (creating `<data>` and `secrets.json` atomically on first use) and relays MCP over stdio to `http://localhost:<port>/mcp`. It only connects to a local `http://localhost:<port>` server; for a server started with `--origin` behind a proxy, use HTTP + bearer token.
+- On first use it opens `http://localhost:<port>/signin#<token>` in your browser and records a hash of the origin and token in `<data>/signed-in` so later runs do not open another tab. If launching the browser fails, the mark is cleared and stderr reminds you to run `agentpages signin`.
+- It keeps standard output strictly for MCP JSON-RPC messages; errors go to standard error.
+
+`agentpages signin [--port 4747] [--data ~/.agentpages]` prints the browser sign-in link for `<data>` without starting a server, so it works even while the background server holds the port.
+
+`agentpages [--port 4747] [--origin http://localhost:4747] [--data ~/.agentpages] [--max-wait 25]` runs the HTTP server in the foreground until it gets SIGINT or SIGTERM. Then it gives the requests it has 5 seconds. It fails with `EADDRINUSE` if the background server already holds the port.
 
 - It listens on 127.0.0.1 and ::1 only, and serves `http://localhost:<port>`, or the `--origin` of a proxy in front of it. A link holds the origin, so keep one for one data directory.
-- The data directory holds `pages.sqlite` and `secrets.json`, which is made once. It is made for its user alone.
+- The data directory holds `pages.sqlite`, `secrets.json` (made once), `signed-in` (hash of the origin and token after first browser open), and transient `start.lock` / `signin.lock` directories while starting or claiming sign-in. It is made for its user alone.
 - It takes pictures of pages when Chromium is installed: `pnpm exec playwright install --only-shell chromium`, about 100 MB. It looks once, at its start, and without it agents have no `pages_render`.
-- It writes how to connect an agent and a browser to the standard error, and the log to the standard output, as JSON, one object a line.
+- It writes how to connect an agent over HTTP with a bearer token and a browser sign-in link to the standard error, and the log to the standard output, as JSON, one object a line.
 
 `bin/agentpages.js` calls `run`. The build bundles `browser` with [@agentpages/shell](../shell/README.md) into `dist/assets`, and copies the views of [@agentpages/doc](../doc/README.md), [@agentpages/slides](../slides/README.md) and [@agentpages/whiteboard](../whiteboard/README.md) there. `run` reads them at its start.
 
@@ -87,6 +101,7 @@ Any other host is refused with 403, in words that name the origin.
 - **The pass.** A render proves with a pass that it may read one page, for a minute, as a viewer nobody knows. It is sealed as a ticket is, with a key of its own: a page can read its ticket, and a ticket is never a pass. It is in the address of the document around the page, which the page cannot read, and goes with each request as `Authorization: Render <pass>`.
 - **The policy.** A view gets the content security policy MCP Apps builds from its `csp`. A source that is not a plain scheme, host and port is left out, and so is one that covers the deployment. Every page may frame the origins of pages, and may be framed by the origin of the page it was opened `within`. What a frame holds first may be framed by any page: nothing of a page is in it.
 - **Who is who.** An `Authenticator` says which person a request is from. `tokenAuthenticator` knows one person, as an agent by the token and as a viewer by the session, which is made from the token. So they read and write in a browser what their agent published.
+- **First-use sign-in.** `agentpages mcp` assumes a single-user machine: it passes `http://localhost:<port>/signin#<token>` to the OS browser opener (`open`, `xdg-open`, or `cmd /c start`), matching the foreground server printing the link. Before sending the bearer token to `POST /mcp`, it checks `GET /signin` without credentials so foreign servers on the port do not receive the token.
 - **Logs.** The logger gets every record of the Store, and one `HttpRecord` for each other HTTP request, which names the route and never the path. A request that `/open`, `/host` or `/view` passed to the Store has the record of the Store alone, and a cursor that moves has none.
 
 ## Where things are

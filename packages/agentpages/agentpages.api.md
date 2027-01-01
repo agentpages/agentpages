@@ -55,21 +55,51 @@ export interface Authenticator {
     visitor(request: Request): Promise<Visitor | undefined>;
 }
 
+// @public
+export interface BackgroundServer {
+    detach(): void;
+    exited: Promise<number | null>;
+}
+
 // Warning: (ae-forgotten-export) The symbol "ServeOptions" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "McpOptions" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export type Browser = Pick<ServeOptions, "assets" | "startBrowser">;
+export type Browser = Pick<ServeOptions, "assets" | "startBrowser"> & Pick<McpOptions, "entry" | "startServer" | "openBrowser">;
 
 // @public
 export const CAPABILITY: Omit<Capability, "version" | "render">;
+
+// @public
+export interface CliInput {
+    // (undocumented)
+    off(event: "data", listener: (chunk: Uint8Array | string) => void): unknown;
+    // (undocumented)
+    off(event: "end" | "close", listener: () => void): unknown;
+    // (undocumented)
+    off(event: "error", listener: (error: Error) => void): unknown;
+    // (undocumented)
+    on(event: "data", listener: (chunk: Uint8Array | string) => void): unknown;
+    // (undocumented)
+    on(event: "end" | "close", listener: () => void): unknown;
+    // (undocumented)
+    on(event: "error", listener: (error: Error) => void): unknown;
+    // (undocumented)
+    pause(): unknown;
+    // (undocumented)
+    readableEnded?: boolean;
+}
 
 // @public
 export interface CliProcess {
     // (undocumented)
     argv: readonly string[];
     // (undocumented)
+    off?(signal: "SIGINT" | "SIGTERM", stop: () => void): unknown;
+    // (undocumented)
     once(signal: "SIGINT" | "SIGTERM", stop: () => void): unknown;
     stderr: Output;
+    stdin?: CliInput;
     stdout: Output;
     // (undocumented)
     versions: {

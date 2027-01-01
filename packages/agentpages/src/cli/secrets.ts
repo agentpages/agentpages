@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import * as v from "valibot";
 import { MIN_LENGTH, type TokenUser } from "../auth/secrets.js";
@@ -22,6 +22,8 @@ const random = (bytes: number): string => randomBytes(bytes).toString("base64url
 
 const newSecrets = (): Secrets => ({ subject: random(32), name: userInfo().username, token: random(32), key: random(48) });
 
+const isEacces = (error: unknown): boolean => typeof error === "object" && error !== null && "code" in error && error.code === "EACCES";
+
 const parsed = (path: string): Secrets => {
   const text = readFileSync(path, "utf8");
   try {
@@ -31,12 +33,24 @@ const parsed = (path: string): Secrets => {
   }
 };
 
-/** The secrets in the file, which is made the first time. It throws when the file holds none. */
+const handleCreateError = (path: string, { content, error }: { content: string; error: unknown }): void => {
+  if (existsSync(path)) return;
+  if (isEacces(error)) writeFileSync(path, content, { flag: "wx", mode: 0o600 });
+  else throw error;
+};
+
+/** The secrets in the file, which is made atomically the first time. It throws when the file holds none. */
 export const secretsAt = (path: string): Secrets => {
+  if (existsSync(path)) return parsed(path);
+  const content = JSON.stringify(newSecrets());
+  const tmp = `${path}.${process.pid}.${random(8)}.tmp`;
   try {
-    writeFileSync(path, JSON.stringify(newSecrets()), { flag: "wx", mode: 0o600 });
+    writeFileSync(tmp, content, { flag: "wx", mode: 0o600 });
+    linkSync(tmp, path);
   } catch (error) {
-    if (!existsSync(path)) throw error;
+    handleCreateError(path, { content, error });
+  } finally {
+    rmSync(tmp, { force: true });
   }
   return parsed(path);
 };
