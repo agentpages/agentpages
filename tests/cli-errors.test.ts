@@ -36,17 +36,22 @@ test.each(["0", "65536", "1.5", "a"])("[CMD-2] --port %s ends it", async (port) 
   expect(result).toStrictEqual(said(`--port is a number from 1 to 65535, not '${port}'.`));
 });
 
+const oneLineError = async (args: string[]): Promise<{ code: number; text: string; singleLine: boolean }> => {
+  const { code, said: line } = await ended({ folder: newFolder(), args });
+  return { code, text: line.slice(0, -1), singleLine: line.indexOf("\n") === line.length - 1 };
+};
+
 test.each([
   [["--nope"], "Unknown option '--nope'"],
   [["nope"], "Unexpected argument 'nope'"],
   [["--port"], "Option '--port <value>' argument missing"],
   [["--a\n\nb"], "Unknown option '--a b'"],
 ])("[CMD-2] the arguments %j end it, with one line", async (args, why) => {
-  const { code, said: line } = await ended({ folder: newFolder(), args });
-
-  expect(code).toBe(1);
-  expect(line.slice(0, -1)).toContain(`agentpages: Run agentpages --help: ${why}`);
-  expect(line.indexOf("\n")).toBe(line.length - 1);
+  expect(await oneLineError(args)).toStrictEqual({
+    code: 1,
+    text: expect.stringContaining(`agentpages: Run agentpages --help: ${why}`) as unknown,
+    singleLine: true,
+  });
 });
 
 test("[CMD-2] an --origin that pages cannot be under ends it", async () => {
@@ -64,11 +69,22 @@ test.each(["-1", "30", "1.5", "a"])("[CMD-2] --max-wait %s ends it", async (seco
 const helpOn = ({ port, origin, data, wait = "25" }: Record<"port" | "origin" | "data", string> & { wait?: string }): string => `Serves the pages that agents publish, on this computer.
 
 Usage: agentpages [--port <number>] [--origin <url>] [--data <directory>] [--max-wait <seconds>]
+       agentpages mcp [--port <number>] [--data <directory>] [--max-wait <seconds>]
 
   --port      The port to listen on: ${port}
   --origin    Where browsers and agents reach it, when a proxy with TLS is in front: ${origin}
   --data      The directory of the pages and the secrets: ${data}
   --max-wait  How long it holds a request of a page that waits for a change, for a proxy that cuts off sooner: ${wait}
+  --help      Show this
+`;
+
+const mcpHelpOn = ({ port, data, wait = "25" }: Record<"port" | "data", string> & { wait?: string }): string => `Connects an MCP client over stdio to the local agentpages server.
+
+Usage: agentpages mcp [--port <number>] [--data <directory>] [--max-wait <seconds>]
+
+  --port      The port of the local server: ${port}
+  --data      The directory of the pages and the secrets: ${data}
+  --max-wait  How long the server holds a waiting page request, in seconds: ${wait}
   --help      Show this
 `;
 
@@ -84,6 +100,33 @@ test.each([
 
   expect(result).toStrictEqual({ code: 0, said: "", output: helpOn(flags) });
   expect(existsSync(resolve("here"))).toBe(false);
+});
+
+test.each([
+  [[], { port: "4747", data: join(homedir(), ".agentpages") }],
+  [["--port", "5123", "--data", "here-mcp", "--max-wait", "12"], { port: "5123", data: resolve("here-mcp"), wait: "12" }],
+])("[CMD-2] mcp --help after %j shows the mcp flags and starts nothing", async (args, flags) => {
+  const result = await ended({ folder: newFolder(), args: ["mcp", ...args, "--help"] });
+
+  expect(result).toStrictEqual({ code: 0, said: "", output: mcpHelpOn(flags) });
+  expect(existsSync(resolve("here-mcp"))).toBe(false);
+});
+
+test.each([
+  [["mcp", "--origin", "https://pages.example"], "Unknown option '--origin'"],
+  [["mcp", "extra"], "Unexpected argument 'extra'"],
+])("[CMD-2] mcp arguments %j end it, with one line", async (args, why) => {
+  expect(await oneLineError(args)).toStrictEqual({
+    code: 1,
+    text: expect.stringContaining(`agentpages: Run agentpages mcp --help: ${why}`) as unknown,
+    singleLine: true,
+  });
+});
+
+test("[CMD-2] mcp --port 0 ends it", async () => {
+  const result = await ended({ folder: newFolder(), args: ["mcp", "--port", "0"] });
+
+  expect(result).toStrictEqual(said("--port is a number from 1 to 65535, not '0'."));
 });
 
 const endedAt = (folder: string, data: string): Promise<Ended> => ended({ folder, args: ["--data", data] });

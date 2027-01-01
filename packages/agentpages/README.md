@@ -4,12 +4,26 @@ A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server a
 
 ## The command
 
-`agentpages [--port 4747] [--origin http://localhost:4747] [--data ~/.agentpages] [--max-wait 25]` serves until it gets SIGINT or SIGTERM. Then it gives the requests it has 5 seconds.
+`agentpages mcp [--port 4747] [--data ~/.agentpages] [--max-wait 25]` connects any stdio MCP client without handling a token:
+
+```sh
+codex mcp add agentpages -- npx -y agentpages mcp
+claude mcp add agentpages -- npx -y agentpages mcp
+```
+
+Until the package is published to npm, run `node packages/agentpages/bin/agentpages.js mcp` from a built checkout.
+
+- It starts the local server in the background if it is not already running, safely even when several clients launch at once.
+- It reads the token from `<data>/secrets.json` (creating `<data>` and `secrets.json` on first use) and relays MCP over stdio to `http://localhost:<port>/mcp`.
+- On first use it opens `http://localhost:<port>/signin#<token>` in your browser and records `<data>/signed-in` so later runs do not open another tab.
+- It keeps standard output strictly for MCP JSON-RPC messages; errors go to standard error.
+
+`agentpages [--port 4747] [--origin http://localhost:4747] [--data ~/.agentpages] [--max-wait 25]` runs the HTTP server in the foreground until it gets SIGINT or SIGTERM. Then it gives the requests it has 5 seconds.
 
 - It listens on 127.0.0.1 and ::1 only, and serves `http://localhost:<port>`, or the `--origin` of a proxy in front of it. A link holds the origin, so keep one for one data directory.
 - The data directory holds `pages.sqlite` and `secrets.json`, which is made once. It is made for its user alone.
 - It takes pictures of pages when Chromium is installed: `pnpm exec playwright install --only-shell chromium`, about 100 MB. It looks once, at its start, and without it agents have no `pages_render`.
-- It writes how to connect an agent and a browser to the standard error, and the log to the standard output, as JSON, one object a line.
+- It writes how to connect an agent over HTTP with a bearer token and a browser sign-in link to the standard error, and the log to the standard output, as JSON, one object a line.
 
 `bin/agentpages.js` calls `run`. The build bundles `browser` with [@agentpages/shell](../shell/README.md) into `dist/assets`, and copies the views of [@agentpages/doc](../doc/README.md), [@agentpages/slides](../slides/README.md) and [@agentpages/whiteboard](../whiteboard/README.md) there. `run` reads them at its start.
 

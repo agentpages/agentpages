@@ -298,6 +298,7 @@ What `agentpages` does for the person who runs it.
 | CMD-14 | Lock a picture's address | Frames a page for its picture at an address that works for a minute, for that page alone | Built |
 | CMD-15 | Serve behind a proxy | Is reached at the origin it is told, over TLS, and says what to change when a request is for another | Built |
 | CMD-16 | Take the parts of a host | Uses the login, the limits and the browser code that whoever hosts it brings | Built |
+| CMD-17 | Connect over stdio | Starts the local server in the background if needed, opens the browser signed in on first use, and relays MCP over stdio with the saved token | Built |
 
 ## Taking pictures
 
