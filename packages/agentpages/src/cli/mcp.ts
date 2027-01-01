@@ -10,7 +10,7 @@ export interface McpOptions extends Omit<Flags, "help" | "command"> {
   /** Starts the local server in the background when it is not running. */
   startServer?: (args: readonly string[]) => BackgroundServer;
   /** Opens the first-use sign-in URL in the browser. */
-  openBrowser?: (url: string) => void;
+  openBrowser?: (url: string) => void | Promise<void>;
 }
 
 interface Session {
@@ -25,7 +25,7 @@ const serveSession = async (process: CliProcess, { options, reader, signal }: Se
   const openBrowser = options.openBrowser ?? openSystemBrowser;
   const secrets = await ensureServer({ ...options, startServer, signal });
   if (secrets === undefined || signal.aborted) return;
-  openOnce({ data: options.data, origin: options.origin, token: secrets.token, openBrowser });
+  openOnce({ data: options.data, origin: options.origin, token: secrets.token, openBrowser, stderr: process.stderr });
   await relayStdio({ reader, stdout: process.stdout, stderr: process.stderr, origin: options.origin, token: secrets.token, signal });
 };
 
@@ -37,6 +37,7 @@ export const runMcp = async (process: CliProcess, options: McpOptions): Promise<
     abort.abort();
   });
   const reader = openStdioReader(process.stdin, {
+    stdout: process.stdout,
     stderr: process.stderr,
     onIdleEnd: () => {
       abort.abort();

@@ -70,11 +70,21 @@ const helpOn = ({ port, origin, data, wait = "25" }: Record<"port" | "origin" | 
 
 Usage: agentpages [--port <number>] [--origin <url>] [--data <directory>] [--max-wait <seconds>]
        agentpages mcp [--port <number>] [--data <directory>] [--max-wait <seconds>]
+       agentpages signin [--port <number>] [--data <directory>]
 
   --port      The port to listen on: ${port}
   --origin    Where browsers and agents reach it, when a proxy with TLS is in front: ${origin}
   --data      The directory of the pages and the secrets: ${data}
   --max-wait  How long it holds a request of a page that waits for a change, for a proxy that cuts off sooner: ${wait}
+  --help      Show this
+`;
+
+const signinHelpOn = ({ port, data }: Record<"port" | "data", string>): string => `Prints the browser sign-in link for the local agentpages server.
+
+Usage: agentpages signin [--port <number>] [--data <directory>]
+
+  --port      The port of the local server: ${port}
+  --data      The directory of the pages and the secrets: ${data}
   --help      Show this
 `;
 
@@ -121,6 +131,13 @@ test.each([
     text: expect.stringContaining(`agentpages: Run agentpages mcp --help: ${why}`) as unknown,
     singleLine: true,
   });
+});
+
+test("[CMD-2] signin --help shows the signin flags and starts nothing", async () => {
+  const result = await ended({ folder: newFolder(), args: ["signin", "--port", "5123", "--data", "here-signin", "--help"] });
+
+  expect(result).toStrictEqual({ code: 0, said: "", output: signinHelpOn({ port: "5123", data: resolve("here-signin") }) });
+  expect(existsSync(resolve("here-signin"))).toBe(false);
 });
 
 test("[CMD-2] mcp --port 0 ends it", async () => {

@@ -1,9 +1,10 @@
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import type { Revision } from "./support/app.ts";
-import { connectOverStdio, jsonLine, mcpArgs, newMcpSetup, parsedLines, startMcpRun } from "./support/cli-mcp.ts";
-import { newPlace, tokenOf } from "./support/cli.ts";
+import { connectOverStdio, isRecord, jsonLine, mcpArgs, newMcpSetup, parsedLines, startMcpRun } from "./support/cli-mcp.ts";
+import { ended, newPlace, tokenOf } from "./support/cli.ts";
+import { until } from "./support/sockets.ts";
 import { publishing } from "./support/store.ts";
 
 const modeOf = (path: string): number => statSync(path).mode % 0o1000;
@@ -56,8 +57,15 @@ test("[CMD-17] auto-starts the local server in the background on an empty data d
 
 test("[CMD-17] buffers piped messages written before startup completes and exits cleanly after draining", async () => {
   const { folder, port, data, server } = await newMcpSetup("piped");
-  const initialInput = jsonLine({ jsonrpc: "2.0", id: 7, method: "tools/list", params: {} });
-  const mcp = startMcpRun({ folder, args: mcpArgs(port, data), initialInput, endImmediately: true, startServer: server.startServer, openBrowser: () => {} });
+  const request = { jsonrpc: "2.0", id: 7, method: "tools/list", params: {} };
+  const mcp = startMcpRun({
+    folder,
+    args: mcpArgs(port, data),
+    initialInput: jsonLine(request),
+    endImmediately: true,
+    startServer: server.startServer,
+    openBrowser: () => {},
+  });
 
   expect(await mcp.exit).toBe(0);
   expect(parsedLines(mcp.stdoutLines)).toMatchObject([{ jsonrpc: "2.0", id: 7, result: { tools: expect.any(Array) as unknown } }]);
@@ -80,18 +88,50 @@ test("[CMD-17] concurrent launches start one server, share one token, and open t
   expect(replies).toMatchObject(Array.from({ length: 5 }, () => [{ jsonrpc: "2.0", id: 1, result: { tools: expect.any(Array) as unknown } }]));
 });
 
-test("[CMD-17] a second run skips browser sign-in, and browser opener errors do not break MCP", async () => {
+const tokenInFile = (data: string): string => {
+  const saved: unknown = JSON.parse(readFileSync(join(data, "secrets.json"), "utf8"));
+  return isRecord(saved) ? String(saved.token) : "";
+};
+
+test("[CMD-17] a failed browser open clears signed-in and logs a token-free hint so the next run retries", async () => {
   const { folder, port, data, server } = await newMcpSetup("once");
   const first = await connectOverStdio({ folder, args: mcpArgs(port, data), startServer: server.startServer, openBrowser: throwNoBrowser });
   const firstCount = (await first.client.listTools()).tools.length;
   await first.client.close();
+  await until(() => first.mcp.stderrText().includes("agentpages signin"));
+  const token = tokenInFile(data);
   const openedAgain: string[] = [];
   const second = await connectOverStdio({ folder, args: mcpArgs(port, data), startServer: server.startServer, openBrowser: pushTo(openedAgain) });
-  const secondCount = (await second.client.listTools()).tools.length;
+  await second.client.listTools();
   await second.client.close();
+  const openedThird: string[] = [];
+  const third = await connectOverStdio({ folder, args: mcpArgs(port, data), startServer: server.startServer, openBrowser: pushTo(openedThird) });
+  await third.client.listTools();
+  await third.client.close();
 
   expect(firstCount).toBeGreaterThan(0);
-  expect(secondCount).toBe(firstCount);
+  expect(first.mcp.stderrText()).not.toContain(token);
   expect(server.calls).toHaveLength(1);
-  expect(openedAgain).toStrictEqual([]);
+  expect(openedAgain).toStrictEqual([`http://localhost:${port}/signin#${token}`]);
+  expect(openedThird).toStrictEqual([]);
+});
+
+test("[CMD-17] rotating secrets.json opens the browser again with the new token, and agentpages signin prints the link", async () => {
+  const { folder, port, data, server } = await newMcpSetup("rotate");
+  const firstOpened: string[] = [];
+  const first = await connectOverStdio({ folder, args: mcpArgs(port, data), startServer: server.startServer, openBrowser: pushTo(firstOpened) });
+  const firstToken = tokenInFile(data);
+  await first.client.close();
+  const printed = await ended({ folder, args: ["signin", ...mcpArgs(port, data)] });
+  await server.stopAll();
+  rmSync(join(data, "secrets.json"));
+  const nextOpened: string[] = [];
+  const next = await connectOverStdio({ folder, args: mcpArgs(port, data), startServer: server.startServer, openBrowser: pushTo(nextOpened) });
+  const secondToken = tokenInFile(data);
+  await next.client.close();
+
+  expect(printed).toStrictEqual({ code: 0, said: "", output: `http://localhost:${port}/signin#${firstToken}\n` });
+  expect(firstOpened).toStrictEqual([`http://localhost:${port}/signin#${firstToken}`]);
+  expect(secondToken).not.toBe(firstToken);
+  expect(nextOpened).toStrictEqual([`http://localhost:${port}/signin#${secondToken}`]);
 });

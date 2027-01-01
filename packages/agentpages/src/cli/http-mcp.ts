@@ -20,11 +20,14 @@ const PLAIN_HEADER_VALUE = /^[\u0021-\u007E](?:[\u0020-\u007E]*[\u0021-\u007E])?
 
 const META_KEY = "_meta";
 
+const DEFAULT_PROBE_TIMEOUT_MS = 2000;
+
 const PING: JSONRPCMessage = { jsonrpc: "2.0", id: 0, method: "ping" };
 
 export interface McpEndpoint {
   origin: string;
   token: string;
+  protocolVersion?: string;
 }
 
 export interface McpPost {
@@ -33,7 +36,12 @@ export interface McpPost {
   onMessage: (reply: JSONRPCMessage) => void;
 }
 
-export type ProbeOutcome = { kind: "ready" } | { kind: "down" } | { kind: "conflict"; status: number };
+export interface ProbeOptions {
+  signal: AbortSignal;
+  timeoutMs?: number;
+}
+
+export type ProbeOutcome = { kind: "ready" } | { kind: "down" } | { kind: "timeout" } | { kind: "conflict"; status: number };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -62,11 +70,18 @@ const modernHeadersFor = (message: JSONRPCMessage): Record<string, string> => {
   return { "mcp-protocol-version": version, "mcp-method": message.method, ...nameHeaderFor(message.method, message.params) };
 };
 
-const headersFor = (message: JSONRPCMessage, token: string): Record<string, string> => ({
+const versionHeaderFor = (message: JSONRPCMessage, protocolVersion: string | undefined): Record<string, string> => {
+  const modern = modernHeadersFor(message);
+  if (Object.keys(modern).length > 0) return modern;
+  const isInitialize = isJSONRPCRequest(message) && message.method === "initialize";
+  return protocolVersion !== undefined && !isInitialize ? { "mcp-protocol-version": protocolVersion } : {};
+};
+
+const headersFor = (message: JSONRPCMessage, { token, protocolVersion }: Omit<McpEndpoint, "origin">): Record<string, string> => ({
   authorization: `Bearer ${token}`,
   "content-type": "application/json",
   accept: "application/json, text/event-stream",
-  ...modernHeadersFor(message),
+  ...versionHeaderFor(message, protocolVersion),
 });
 
 interface SseState {
@@ -157,10 +172,10 @@ const forwardError = async (response: Response, { message, onMessage }: Omit<Mcp
 };
 
 /** Posts one MCP JSON-RPC message to `/mcp` and delivers every reply message from JSON or SSE. */
-export const postMcp = async ({ origin, token }: McpEndpoint, { message, signal, onMessage }: McpPost): Promise<void> => {
+export const postMcp = async ({ origin, token, protocolVersion }: McpEndpoint, { message, signal, onMessage }: McpPost): Promise<void> => {
   const response = await fetch(`${origin}/mcp`, {
     method: "POST",
-    headers: headersFor(message, token),
+    headers: headersFor(message, { token, ...(protocolVersion === undefined ? {} : { protocolVersion }) }),
     body: JSON.stringify(message),
     signal,
   });
@@ -173,31 +188,76 @@ export const postMcp = async ({ origin, token }: McpEndpoint, { message, signal,
   }
 };
 
-/** Checks whether `/mcp` on `origin` is ready and accepts `token`. */
-export const probeServer = async ({ origin, token }: McpEndpoint, signal: AbortSignal): Promise<ProbeOutcome> => {
+interface ProbeSignals {
+  signal: AbortSignal;
+  probeAbort: AbortController;
+  combined: AbortSignal;
+}
+
+const classifyFetchError = (error: unknown, { signal, probeAbort }: ProbeSignals): ProbeOutcome => {
+  if (signal.aborted) throw error;
+  return probeAbort.signal.aborted ? { kind: "timeout" } : { kind: "down" };
+};
+
+const readOrConflict = async (read: () => Promise<ProbeOutcome | "agentpages">, signals: ProbeSignals): Promise<ProbeOutcome | "agentpages"> => {
+  try {
+    return await read();
+  } catch (error) {
+    return signals.signal.aborted || signals.probeAbort.signal.aborted ? classifyFetchError(error, signals) : { kind: "conflict", status: 200 };
+  }
+};
+
+const fetchOk200 = async (request: [string, RequestInit], signals: ProbeSignals): Promise<ProbeOutcome | Response> => {
   let response: Response;
   try {
-    response = await fetch(`${origin}/mcp`, {
-      method: "POST",
-      headers: headersFor(PING, token),
-      body: JSON.stringify(PING),
-      signal,
-    });
+    response = await fetch(request[0], { ...request[1], signal: signals.combined });
   } catch (error) {
-    if (signal.aborted) throw error;
-    return { kind: "down" };
+    return classifyFetchError(error, signals);
   }
   if (response.status !== 200) {
     await response.body?.cancel();
     return { kind: "conflict", status: response.status };
   }
-  try {
+  return response;
+};
+
+const readSignInOutcome = async (response: Response, signals: ProbeSignals): Promise<ProbeOutcome | "agentpages"> => {
+  if (mediaTypeOf(response) !== "text/html") {
+    await response.body?.cancel();
+    return { kind: "conflict", status: 200 };
+  }
+  return readOrConflict(async () => ((await response.text()).includes("/assets/signin.js") ? "agentpages" : { kind: "conflict", status: 200 }), signals);
+};
+
+const fetchSignIn = async (origin: string, signals: ProbeSignals): Promise<ProbeOutcome | "agentpages"> => {
+  const result = await fetchOk200([`${origin}/signin`, { method: "GET" }], signals);
+  return result instanceof Response ? readSignInOutcome(result, signals) : result;
+};
+
+const pingMcp = async ({ origin, token }: McpEndpoint, signals: ProbeSignals): Promise<ProbeOutcome> => {
+  const result = await fetchOk200([`${origin}/mcp`, { method: "POST", headers: headersFor(PING, { token }), body: JSON.stringify(PING) }], signals);
+  if (!(result instanceof Response)) return result;
+  const outcome = await readOrConflict(async () => {
     const replies: JSONRPCMessage[] = [];
-    await deliverResponse(response, (reply) => {
+    await deliverResponse(result, (reply) => {
       replies.push(reply);
     });
     return replies.some((reply) => isJSONRPCResultResponse(reply) && reply.id === 0) ? { kind: "ready" } : { kind: "conflict", status: 200 };
-  } catch {
-    return { kind: "conflict", status: 200 };
+  }, signals);
+  return outcome === "agentpages" ? { kind: "conflict", status: 200 } : outcome;
+};
+
+/** Verifies an agentpages server via `GET /signin` before sending the bearer token to `POST /mcp`. */
+export const probeServer = async (endpoint: McpEndpoint, { signal, timeoutMs = DEFAULT_PROBE_TIMEOUT_MS }: ProbeOptions): Promise<ProbeOutcome> => {
+  const probeAbort = new AbortController();
+  const timer = setTimeout(() => {
+    probeAbort.abort();
+  }, timeoutMs);
+  const signals: ProbeSignals = { signal, probeAbort, combined: AbortSignal.any([signal, probeAbort.signal]) };
+  try {
+    const identity = await fetchSignIn(endpoint.origin, signals);
+    return identity === "agentpages" ? await pingMcp(endpoint, signals) : identity;
+  } finally {
+    clearTimeout(timer);
   }
 };

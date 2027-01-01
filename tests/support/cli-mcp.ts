@@ -122,10 +122,12 @@ export interface FakeServerHooks {
   calls: (readonly string[])[];
   detached: () => number;
   startServer: (args: readonly string[]) => BackgroundServer;
+  stopAll: () => Promise<void>;
 }
 
 const fakeBackgroundServer = (folder: string): FakeServerHooks => {
   const calls: (readonly string[])[] = [];
+  const stoppers: (() => Promise<void>)[] = [];
   let detached = 0;
   const startServer = (args: readonly string[]): BackgroundServer => {
     calls.push(args);
@@ -139,10 +141,12 @@ const fakeBackgroundServer = (folder: string): FakeServerHooks => {
       off: hub.off,
     };
     const exited = run(ran, { assets: pathToFileURL(`${folder}/`), startBrowser: () => startedProcess() });
-    onTestFinished(async () => {
+    const stop = async (): Promise<void> => {
       hub.signal("SIGTERM");
       await exited;
-    });
+    };
+    stoppers.push(stop);
+    onTestFinished(stop);
     return {
       exited,
       detach: () => {
@@ -150,10 +154,13 @@ const fakeBackgroundServer = (folder: string): FakeServerHooks => {
       },
     };
   };
-  return { calls, detached: () => detached, startServer };
+  const stopAll = async (): Promise<void> => {
+    await Promise.all(stoppers.splice(0).map((stop) => stop()));
+  };
+  return { calls, detached: () => detached, startServer, stopAll };
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 export const parsedLines = (lines: string[]): Record<string, unknown>[] =>
   lines

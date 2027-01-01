@@ -8,28 +8,29 @@ An open protocol and runtime for pages that agents publish. A host renders the p
 
 You need Node 22.16 or later, pnpm, and Chrome or Firefox.
 
-Connect Codex or Claude Code with one line:
+Nothing is published to npm yet. Build from a checkout once and point Codex or Claude Code at the bin script:
+
+```sh
+pnpm install
+pnpm build
+codex mcp add agentpages -- node /path/to/agentpages/packages/agentpages/bin/agentpages.js mcp
+claude mcp add agentpages -- node /path/to/agentpages/packages/agentpages/bin/agentpages.js mcp
+```
+
+Once published to npm, the setup is one line:
 
 ```sh
 codex mcp add agentpages -- npx -y agentpages mcp
 claude mcp add agentpages -- npx -y agentpages mcp
 ```
 
-`agentpages mcp` starts the local server in the background if it is not running (safe when several clients launch it at once), reads the token from `~/.agentpages/secrets.json`, opens your browser already signed in on first use, and relays MCP over stdio.
-
-Nothing is published to npm yet. Until then, build from a checkout once and point your client at the bin script:
-
-```sh
-pnpm install
-pnpm build
-codex mcp add agentpages -- node /path/to/agentpages/packages/agentpages/bin/agentpages.js mcp
-```
+`agentpages mcp` starts the local server in the background if it is not running (safe when several clients launch it at once), reads the token from `~/.agentpages/secrets.json`, opens your browser already signed in on first use, and relays MCP over stdio. Run `agentpages signin` if you ever need the browser sign-in link again.
 
 Then ask the agent: "Make a document on agentpages with a launch plan, and give me its link." Open the link and type while it works.
 
 `pnpm exec playwright install --only-shell chromium` lets the agent see its pages.
 
-To run the server in the foreground and connect over HTTP with a bearer token (or self-host behind a proxy with `--origin`), run `pnpm start`. `pnpm start --help` shows the flags. More in [packages/agentpages](packages/agentpages/README.md).
+To run the server in the foreground and connect over HTTP with a bearer token (or self-host behind a proxy with `--origin`), stop the background server first (otherwise `pnpm start` fails with `EADDRINUSE`) or pass `--port`, then run `pnpm start`. `pnpm start --help` shows the flags. More in [packages/agentpages](packages/agentpages/README.md).
 
 ## Read on
 

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { homedir } from "node:os";
 
 /** A local server started in the background. */
 export interface BackgroundServer {
@@ -12,7 +13,7 @@ export interface BackgroundServer {
 export const spawnServer =
   (entry: string) =>
   (args: readonly string[]): BackgroundServer => {
-    const child = spawn(process.execPath, [entry, ...args], { detached: true, stdio: "ignore" });
+    const child = spawn(process.execPath, [entry, ...args], { cwd: homedir(), detached: true, stdio: "ignore", windowsHide: true });
     const exited = new Promise<number | null>((resolve) => {
       child.once("exit", (code) => {
         resolve(code);
@@ -35,10 +36,16 @@ const browserCommandFor = (url: string): [string, string[]] => {
   return ["xdg-open", [url]];
 };
 
-/** Opens a URL in the default browser without tying the caller's lifetime or exit status to it. */
-export const openSystemBrowser = (url: string): void => {
+/** Opens a URL in the default browser without keeping the caller alive, rejecting if launching fails. */
+export const openSystemBrowser = (url: string): Promise<void> => {
   const [command, args] = browserCommandFor(url);
-  const child = spawn(command, args, { detached: true, stdio: "ignore" });
-  child.on("error", () => {});
+  const child = spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
   child.unref();
+  return new Promise<void>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`Browser opener exited with code ${code ?? "unknown"}`));
+    });
+  });
 };
