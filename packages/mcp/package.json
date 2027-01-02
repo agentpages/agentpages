@@ -1,6 +1,6 @@
 {
   "name": "@agentpages/mcp",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The MCP server of a Store",
   "license": "AGPL-3.0-only",
   "repository": {

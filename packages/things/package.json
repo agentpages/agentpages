@@ -1,6 +1,6 @@
 {
   "name": "@agentpages/things",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "What live documents of things share: their ids, kinds, places and properties, and how the edits of several people to them merge",
   "license": "AGPL-3.0-only",
   "repository": {

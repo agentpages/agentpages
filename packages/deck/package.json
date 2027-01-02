@@ -1,6 +1,6 @@
 {
   "name": "@agentpages/deck",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The model of slides: their elements, properties and theme, and how the edits of several people merge",
   "license": "AGPL-3.0-only",
   "repository": {

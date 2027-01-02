@@ -1,6 +1,6 @@
 {
   "name": "@agentpages/parts",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "What the views of the types are made of: elements, pictures, a status line, and how a view opens",
   "license": "AGPL-3.0-only",
   "repository": {

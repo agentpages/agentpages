@@ -1,6 +1,6 @@
 {
   "name": "@agentpages/conformance",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Conformance tests for Stores and storage adapters",
   "license": "AGPL-3.0-only",
   "repository": {

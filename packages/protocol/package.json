@@ -1,6 +1,6 @@
 {
   "name": "@agentpages/protocol",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Wire protocol types and validators for agentpages",
   "license": "AGPL-3.0-only",
   "repository": {

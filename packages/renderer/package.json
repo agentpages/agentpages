@@ -1,6 +1,6 @@
 {
   "name": "@agentpages/renderer",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The renderer of a Store: pictures of pages, taken in Chromium",
   "license": "AGPL-3.0-only",
   "repository": {
