@@ -31,7 +31,7 @@ const resolveFrom = (file: string, target: string): string[] => {
   if (target.startsWith(".")) return [localFile(path.join(path.dirname(file), target))];
   const entry = entries.get(target);
   if (entry !== undefined) return [entry];
-  if (/^(?:@agentpages|agentpages)\//u.test(target)) throw new Error(`Unknown workspace entry: ${target}`);
+  if (target.startsWith("@agentpages/")) throw new Error(`Unknown workspace entry: ${target}`);
   return [];
 };
 

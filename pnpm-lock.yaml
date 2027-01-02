@@ -11,6 +11,9 @@ importers:
       '@agentpages/board':
         specifier: workspace:*
         version: link:packages/board
+      '@agentpages/cli':
+        specifier: workspace:*
+        version: link:packages/cli
       '@agentpages/client':
         specifier: workspace:*
         version: link:packages/client
@@ -101,9 +104,6 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
-      agentpages:
-        specifier: workspace:*
-        version: link:packages/agentpages
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -159,7 +159,19 @@ importers:
         specifier: ^13.6.33
         version: 13.6.33
 
-  packages/agentpages:
+  packages/board:
+    dependencies:
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+      '@agentpages/things':
+        specifier: workspace:^
+        version: link:../things
+      yjs:
+        specifier: ^13.6.33
+        version: 13.6.33
+
+  packages/cli:
     dependencies:
       '@agentpages/board':
         specifier: workspace:^
@@ -210,18 +222,6 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
-
-  packages/board:
-    dependencies:
-      '@agentpages/protocol':
-        specifier: workspace:^
-        version: link:../protocol
-      '@agentpages/things':
-        specifier: workspace:^
-        version: link:../things
-      yjs:
-        specifier: ^13.6.33
-        version: 13.6.33
 
   packages/client:
     dependencies:

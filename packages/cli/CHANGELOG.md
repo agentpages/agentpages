@@ -1,4 +1,4 @@
-# agentpages
+# @agentpages/cli
 
 ## 0.1.0
 

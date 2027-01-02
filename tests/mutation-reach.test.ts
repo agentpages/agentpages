@@ -7,24 +7,24 @@ const imports = (code: string): string[] => runtimeImports("tests/example.test.t
 
 test("type declarations and lists of only types add no runtime dependencies", () => {
   expect(imports(`
-    import type { A } from "agentpages";
+    import type { A } from "@agentpages/cli";
     import { type B, type C } from "./support/app.ts";
     export type * from "@agentpages/host";
-    export type { D } from "agentpages";
+    export type { D } from "@agentpages/cli";
     export { type E, type F } from "./support/app.ts";
   `)).toStrictEqual([]);
 });
 
 test("mixed lists, side effects and empty lists evaluate the target module", () => {
   expect(imports(`
-    import { type A, open } from "agentpages";
+    import { type A, open } from "@agentpages/cli";
     export { type B, retryWaitMs } from "@agentpages/protocol";
     export * from "./support/app.js";
     import "./support/screen";
     import {} from "./support/sqlite.ts";
     export {} from "../packages/sqlite/src";
   `)).toStrictEqual([
-    "packages/agentpages/src/index.ts", "packages/protocol/src/index.ts", "tests/support/app.ts",
+    "packages/cli/src/index.ts", "packages/protocol/src/index.ts", "tests/support/app.ts",
     "tests/support/screen.ts", "tests/support/sqlite.ts", "packages/sqlite/src/index.ts",
   ]);
 });

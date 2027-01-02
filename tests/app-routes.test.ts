@@ -1,4 +1,4 @@
-import type { HttpRecord } from "agentpages";
+import type { HttpRecord } from "@agentpages/cli";
 import { expect, test } from "vitest";
 import { ALICE, ASSETS, get, KEY, opened, ORIGIN, post, type Post, published, signIn, started, wrongHost } from "./support/app.ts";
 import { PAGE, START } from "./support/store.ts";

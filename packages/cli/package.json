@@ -1,12 +1,12 @@
 {
-  "name": "agentpages",
+  "name": "@agentpages/cli",
   "version": "0.1.0",
   "description": "A Store, its host and the document editor, as one local server",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agentpages/agentpages.git",
-    "directory": "packages/agentpages"
+    "directory": "packages/cli"
   },
   "type": "module",
   "sideEffects": false,

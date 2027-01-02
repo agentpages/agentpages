@@ -1,5 +1,5 @@
 import { docType } from "@agentpages/doc";
-import { open, type SeededType } from "agentpages";
+import { open, type SeededType } from "@agentpages/cli";
 import { expect, test } from "vitest";
 import { called, DOWN, get, ORIGIN, published, type Server, started } from "./support/app.ts";
 import { declaring, op, PAGE, world } from "./support/store.ts";

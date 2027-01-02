@@ -1,4 +1,4 @@
-import { type Authenticator, CAPABILITY, readAssets, tokenAuthenticator } from "agentpages";
+import { type Authenticator, CAPABILITY, readAssets, tokenAuthenticator } from "@agentpages/cli";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "vitest";
 import { agentOf, ALICE, ASSETS, BOB, called, get, opened, ORIGIN, post, published, started, wrongHost } from "./support/app.ts";

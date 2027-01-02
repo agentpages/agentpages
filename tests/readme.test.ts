@@ -42,7 +42,7 @@ test("[PKG-11] the code in the README of each package compiles", async () => {
 });
 
 test("[PKG-11] a snippet that leaves out what an option needs does not compile", async () => {
-  const problems = await problemsOf([["lacking", 'import { open } from "agentpages";\n\nconst app = await open({ storage });\n']]);
+  const problems = await problemsOf([["lacking", 'import { open } from "@agentpages/cli";\n\nconst app = await open({ storage });\n']]);
 
   expect(problems).toHaveLength(1);
   expect(problems[0]).toContain("missing the following properties");

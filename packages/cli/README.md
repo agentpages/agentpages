@@ -1,14 +1,14 @@
-# agentpages
+# @agentpages/cli
 
 A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server and its host. The command serves one person, and [a server of your own](#hosting-it-yourself) whoever your login knows.
 
 ## The command
 
-`agentpages mcp [--port 4747] [--data ~/.agentpages] [--max-wait 25]` connects any stdio MCP client without handling a token. Until the package is published to npm, run `node packages/agentpages/bin/agentpages.js mcp` from a built checkout:
+`agentpages mcp [--port 4747] [--data ~/.agentpages] [--max-wait 25]` connects any stdio MCP client without handling a token. Until the package is published to npm, run `node packages/cli/bin/agentpages.js mcp` from a built checkout:
 
 ```sh
-codex mcp add agentpages -- npx -y agentpages mcp
-claude mcp add agentpages -- npx -y agentpages mcp
+codex mcp add agentpages -- npx -y @agentpages/cli mcp
+claude mcp add agentpages -- npx -y @agentpages/cli mcp
 ```
 
 - It starts the local server in the background if it is not already running, safely even when several clients launch at once. The background server keeps running until you stop it with SIGTERM or SIGINT (`pkill -f "agentpages.js --port"` or your OS process list); stop it before upgrading so the new version binds the port.
@@ -30,7 +30,7 @@ claude mcp add agentpages -- npx -y agentpages mcp
 ## The handler
 
 ```ts
-import { HOLD_LIMITS, open } from "agentpages";
+import { HOLD_LIMITS, open } from "@agentpages/cli";
 
 const app = await open({ storage, wake, presences, holds: HOLD_LIMITS, origin: "https://pages.example", key, authenticator, capability, limiter, clock, logger, assets, types });
 
@@ -67,10 +67,10 @@ For more than that, call `open` with parts of your own:
 | `holds` | `HOLD_LIMITS` | `{ perPage, total }`: how many viewers one process lets wait |
 | `assets`, `types` | `readAssets(folder)` | The same with your own CSS after `shellCss`, or with more types |
 
-The files of `readAssets` are at `agentpages/assets/*`:
+The files of `readAssets` are at `@agentpages/cli/assets/*`:
 
 ```ts
-const { assets, types } = readAssets(new URL(".", import.meta.resolve("agentpages/assets/shell.js")));
+const { assets, types } = readAssets(new URL(".", import.meta.resolve("@agentpages/cli/assets/shell.js")));
 ```
 
 ## What it serves

@@ -2,7 +2,7 @@ import { type Answer, browserTimers, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { createMemoryPresences, createMemoryStorage, createMemoryWake, unlimited } from "@agentpages/server";
 import { SESSION_SCHEME } from "@agentpages/shell";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { type App, CAPABILITY, HOLD_LIMITS, open, type OpenedView, type Options, tokenAuthenticator, type TokenUser } from "agentpages";
+import { type App, CAPABILITY, HOLD_LIMITS, open, type OpenedView, type Options, tokenAuthenticator, type TokenUser } from "@agentpages/cli";
 import { randomUUID } from "node:crypto";
 import { isObject } from "./json.ts";
 import { fakeProcess, type FakeProcess } from "./render-process.ts";
