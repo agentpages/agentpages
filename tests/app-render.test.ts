@@ -1,4 +1,4 @@
-import { type App, CAPABILITY } from "agentpages";
+import { type App, CAPABILITY } from "@agentpages/cli";
 import { createDecipheriv, createHmac } from "node:crypto";
 import { expect, test } from "vitest";
 import { agentOf, answerOf, called, get, KEY, opened, ORIGIN, POLICY, post, published, signIn, started } from "./support/app.ts";

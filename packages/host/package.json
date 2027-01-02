@@ -1,6 +1,6 @@
 {
   "name": "@agentpages/host",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Framework-free host runtime that embeds and talks to pages",
   "license": "AGPL-3.0-only",
   "repository": {

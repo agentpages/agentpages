@@ -1,6 +1,6 @@
 {
   "name": "@agentpages/client",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Page-side bridge injected into the sandboxed iframe",
   "license": "AGPL-3.0-only",
   "repository": {

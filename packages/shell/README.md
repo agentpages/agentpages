@@ -1,6 +1,6 @@
 # @agentpages/shell
 
-The browser shell around a view of the [agentpages protocol](../../spec/agentpages.md): the frame, its notices and its comments. It needs no framework. It is private and ships inside [agentpages](../agentpages/README.md).
+The browser shell around a view of the [agentpages protocol](../../spec/agentpages.md): the frame, its notices and its comments. It needs no framework. It is private and ships inside [@agentpages/cli](../cli/README.md).
 
 ```ts
 import { mountShell } from "@agentpages/shell";

@@ -13,15 +13,15 @@ Nothing is published to npm yet. Build from a checkout once and point Codex or C
 ```sh
 pnpm install
 pnpm build
-codex mcp add agentpages -- node /path/to/agentpages/packages/agentpages/bin/agentpages.js mcp
-claude mcp add agentpages -- node /path/to/agentpages/packages/agentpages/bin/agentpages.js mcp
+codex mcp add agentpages -- node /path/to/agentpages/packages/cli/bin/agentpages.js mcp
+claude mcp add agentpages -- node /path/to/agentpages/packages/cli/bin/agentpages.js mcp
 ```
 
 Once published to npm, the setup is one line:
 
 ```sh
-codex mcp add agentpages -- npx -y agentpages mcp
-claude mcp add agentpages -- npx -y agentpages mcp
+codex mcp add agentpages -- npx -y @agentpages/cli mcp
+claude mcp add agentpages -- npx -y @agentpages/cli mcp
 ```
 
 `agentpages mcp` starts the local server in the background if it is not running (safe when several clients launch it at once), reads the token from `~/.agentpages/secrets.json`, opens your browser already signed in on first use, and relays MCP over stdio. Run `agentpages signin` if you ever need the browser sign-in link again.
@@ -30,7 +30,7 @@ Then ask the agent: "Make a document on agentpages with a launch plan, and give 
 
 `pnpm exec playwright install --only-shell chromium` lets the agent see its pages.
 
-To run the server in the foreground and connect over HTTP with a bearer token (or self-host behind a proxy with `--origin`), stop the background server first (otherwise `pnpm start` fails with `EADDRINUSE`) or pass `--port`, then run `pnpm start`. `pnpm start --help` shows the flags. More in [packages/agentpages](packages/agentpages/README.md).
+To run the server in the foreground and connect over HTTP with a bearer token (or self-host behind a proxy with `--origin`), stop the background server first (otherwise `pnpm start` fails with `EADDRINUSE`) or pass `--port`, then run `pnpm start`. `pnpm start --help` shows the flags. More in [packages/cli](packages/cli/README.md).
 
 ## Read on
 
@@ -52,7 +52,7 @@ To run the server in the foreground and connect over HTTP with a bearer token (o
 | `@agentpages/sqlite` | A storage adapter that keeps a Store in a SQLite file | storage |
 | `@agentpages/conformance` | Tests that every Store and storage adapter must pass | protocol, storage |
 | `@agentpages/mcp` | MCP server of a Store, for agents | protocol, server |
-| `@agentpages/shell` | The browser shell around a view. Private: it ships inside `agentpages` | protocol, host |
+| `@agentpages/shell` | The browser shell around a view. Private: it ships inside `@agentpages/cli` | protocol, host |
 | `@agentpages/prose` | The document model: its schema, Markdown, and how an agent reads and edits it | protocol |
 | `@agentpages/things` | What live documents of things share: ids, kinds, places and properties, and how edits merge | protocol |
 | `@agentpages/board` | The model of whiteboards: their elements and where they are, and how an agent edits and reads them | protocol, things |
@@ -63,7 +63,7 @@ To run the server in the foreground and connect over HTTP with a bearer token (o
 | `@agentpages/pptx` | Writes a measured deck as an editable PowerPoint file | nothing |
 | `@agentpages/slides` | The type of slides, their view and the browser export | protocol, client, prose, deck, parts, pptx |
 | `@agentpages/renderer` | The renderer of a Store: pictures of pages, taken in Chromium | protocol, server |
-| `agentpages` | A Store, its host, the document editor and the views of slides and whiteboards as one local server | protocol, storage, server, sqlite, mcp, prose, deck, doc, slides, board, whiteboard, shell, renderer |
+| `@agentpages/cli` | A Store, its host, the document editor and the views of slides and whiteboards as one local server | protocol, storage, server, sqlite, mcp, prose, deck, doc, slides, board, whiteboard, shell, renderer |
 
 ## License
 

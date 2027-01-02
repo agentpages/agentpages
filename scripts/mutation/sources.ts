@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { trackedFiles } from "../shared.ts";
 
-const packageName = (folder: string): string => (folder === "agentpages" ? folder : `@agentpages/${folder}`);
+const packageName = (folder: string): string => `@agentpages/${folder}`;
 
 export const entries = new Map<string, string>([
   ["@agentpages/renderer/chromium", "packages/renderer/browser/chromium.ts"],

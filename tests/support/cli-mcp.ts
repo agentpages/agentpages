@@ -1,6 +1,6 @@
 import { Client, type Transport } from "@modelcontextprotocol/client";
 import { ReadBuffer, serializeMessage } from "@modelcontextprotocol/server";
-import { type BackgroundServer, type Browser, type CliProcess, run } from "agentpages";
+import { type BackgroundServer, type Browser, type CliProcess, run } from "@agentpages/cli";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";

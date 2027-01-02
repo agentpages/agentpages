@@ -1,0 +1,55 @@
+{
+  "name": "@agentpages/cli",
+  "version": "0.1.0",
+  "description": "A Store, its host and the document editor, as one local server",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agentpages/agentpages.git",
+    "directory": "packages/cli"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.16"
+  },
+  "bin": {
+    "agentpages": "./bin/agentpages.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./assets/*": "./dist/assets/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@agentpages/board": "workspace:^",
+    "@agentpages/deck": "workspace:^",
+    "@agentpages/doc": "workspace:^",
+    "@agentpages/mcp": "workspace:^",
+    "@agentpages/prose": "workspace:^",
+    "@agentpages/protocol": "workspace:^",
+    "@agentpages/renderer": "workspace:^",
+    "@agentpages/server": "workspace:^",
+    "@agentpages/slides": "workspace:^",
+    "@agentpages/sqlite": "workspace:^",
+    "@agentpages/storage": "workspace:^",
+    "@agentpages/whiteboard": "workspace:^",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "valibot": "^1.5.0"
+  },
+  "devDependencies": {
+    "@agentpages/shell": "workspace:^",
+    "@types/node": "^22.20.7"
+  }
+}

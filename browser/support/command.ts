@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { Deployment } from "../../tests/support/agent.ts";
 import { freePort } from "../../tests/support/sockets.ts";
 
-const BIN = fileURLToPath(new URL("../../packages/agentpages/bin/agentpages.js", import.meta.url));
+const BIN = fileURLToPath(new URL("../../packages/cli/bin/agentpages.js", import.meta.url));
 
 export interface Command extends Deployment {
   /** The process. */

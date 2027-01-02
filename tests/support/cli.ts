@@ -1,5 +1,5 @@
 import type { Client } from "@modelcontextprotocol/client";
-import { type CliProcess, run } from "agentpages";
+import { type CliProcess, run } from "@agentpages/cli";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { type App, open, tokenAuthenticator } from "agentpages";
+import { type App, open, tokenAuthenticator } from "@agentpages/cli";
 import { expect, test } from "vitest";
 import { ALICE, answerOf, BOB, get, KEY, opened, opening, ORIGIN, post, published, type Server, sessionOf, signIn, started, type Viewing } from "./support/app.ts";
 import { COMMIT, committing, errorOf, op, PAGE, put, uuid, viewerId } from "./support/store.ts";
